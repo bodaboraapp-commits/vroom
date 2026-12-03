@@ -80,6 +80,7 @@ defmodule VirtualStageWeb.Router do
 
     # --- controllers --------------------------------------------------------
     get "/auth/confirm", SessionController, :confirm
+    get "/admin/esg_report.csv", AdminReportController, :export_esg
     get "/auth/role", SessionController, :choose_role
     delete "/logout", SessionController, :delete
     get "/logout", SessionController, :delete

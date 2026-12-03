@@ -58,7 +58,14 @@ defmodule VirtualStageWeb.ViewModels do
       rating: decimal_to_float(driver.rating_avg),
       rides: driver.rating_count,
       verified: driver.kyc_status == :verified,
-      ai_summary: driver.ai_review_summary
+      ai_summary: driver.ai_review_summary,
+      co2_saved_kg: Decimal.round(driver.total_co2_saved_kg || Decimal.new("0.00"), 1),
+      shared_rides: driver.total_shared_rides || 0,
+      eco?:
+        Decimal.compare(
+          driver.total_co2_saved_kg || Decimal.new("0.00"),
+          Decimal.new("0")
+        ) == :gt
     }
   end
 

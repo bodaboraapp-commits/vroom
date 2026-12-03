@@ -44,6 +44,8 @@ defmodule VirtualStage.Transit.Booking do
     field :live_share_token, :binary_id
     field :expiry_job_id, :integer
     field :ai_dispute_dossier, :map
+    field :segment_distance_km, :decimal, default: Decimal.new("0.00")
+    field :co2_saved_kg, :decimal, default: Decimal.new("0.00")
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -70,7 +72,9 @@ defmodule VirtualStage.Transit.Booking do
       :status,
       :expiry_job_id,
       :live_share_token,
-      :ai_dispute_dossier
+      :ai_dispute_dossier,
+      :segment_distance_km,
+      :co2_saved_kg
     ])
     |> validate_required([:trip_id, :traveler_id, :seats_booked, :pickup_point, :dropoff_point])
     |> validate_number(:seats_booked, greater_than: 0, less_than_or_equal_to: 4)

@@ -144,6 +144,10 @@ defmodule VirtualStageWeb.SettingsLive.Index do
                 do: "Verified",
                 else: "Unverified"}
             </p>
+            <VirtualStageWeb.UiComponents.eco_badge
+              user={@user}
+              class="mt-2 bg-white/20 text-white ring-white/30"
+            />
           </div>
         </div>
       </div>

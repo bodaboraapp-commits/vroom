@@ -411,6 +411,7 @@ Execute in this strict order:
 6.  **Phase 6 — Traveler AI Search, Swipe Deck, Top-Down Seat Map & M-Pesa STK:** Build `TravelerLive.Explore` (with NL search bar + `SwipeCardHook` using pointer/touch events with passive listeners and graceful mouse/keyboard support), `SeatSelectorComponent` (Right-Hand Drive), `WalletLive.Index`, and `Services.MpesaDaraja` + `WebhookController.mpesa_stk/2`. Include the Reconnecting pill, form-state preservation on flaky 3G/4G, the clipboard fallback and the desktop USSD helper badge (Sections 10.3 and 10.5).
 7.  **Phase 7 — 4-Digit PIN Handshake, Guarded Chat, Pochi Reveal & Live GPS:** Build `RideLive.Active` (Traveler PIN display, Driver PIN keypad, `PubSub` Pochi card reveal, AI-guarded LiveView chat) and `TripLive.PublicTrack` (`GeoTrackerHook` with `enableHighAccuracy: true`, `timeout: 10000`, manual search fallback if GPS is denied/times out, and a server-rendered map for emergency contacts on low-end browsers).
 8.  **Phase 8 — Cross-Browser & Device Compatibility Gate (Section 10):** Run the Section 10.8 acceptance matrix on Android Chrome `110+`, Samsung Internet, Brave, Opera/Opera Mini (data saver), iOS Safari `16.4+` (browser tab and installed), iOS Chrome/Firefox (WebKit), and desktop Chrome/Edge/Safari/Firefox. Verify install prompts, camera/file fallback, geolocation denial/timeout fallback, clipboard fallback, USSD helper, push/SMS fallback, reconnection pill, offline page and 3G-throttled image compression before sign-off.
+9.  **Phase 9 — Carbon & Impact Engine (Section 11):** Add the impact migration (users/bookings/platform_settings), `VirtualStage.Impact`, atomic `Transit.complete_booking/2` credits, the post-trip Green Receipt + Web Share, eco badges, wallet milestone widget, and the Admin Climate & ESG dashboard/CSV export. Verify the CO₂ maths, `FOR UPDATE` increments on both users, metric-ton aggregates, and CSV grouping by `verified_org_domain`.
 
 ---
 
@@ -640,3 +641,157 @@ throttling and offline mode.
 *   **Always** preserve the Cyan/Slate design system, 44px touch targets,
     `min-h-[100dvh]`, the centered device frame, and `text-xs` minimum typography
     across every browser and fallback screen.
+
+---
+
+## 11. Carbon & Impact Engine (Sustainability Telemetry & Feel-Good Gamification)
+
+Virtual Stage must prove its core promise with numbers: every completed shared
+ride removes a solo car from a Kenyan corridor and keeps CO₂ out of the air.
+Section 11 defines the schema, the exact calculation, the atomic crediting, the
+rider/driver celebration UI and the corporate/university ESG reporting.
+
+### 11.1 Database Schema (additive migration only)
+
+```sql
+-- users: lifetime sustainability ledger (maintained atomically on completion)
+ALTER TABLE users
+  ADD COLUMN total_co2_saved_kg NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+  ADD COLUMN total_shared_rides INT NOT NULL DEFAULT 0;
+
+-- bookings: immutable per-ride impact receipt
+ALTER TABLE bookings
+  ADD COLUMN segment_distance_km NUMERIC(10,2) DEFAULT 0.00,
+  ADD COLUMN co2_saved_kg NUMERIC(10,2) DEFAULT 0.00;
+
+-- platform_settings: admin-tunable emission baseline
+ALTER TABLE platform_settings
+  ADD COLUMN co2_factor_kg_per_km NUMERIC(6,4) NOT NULL DEFAULT 0.1800;
+```
+
+Rules:
+*   `co2_factor_kg_per_km` is the **only** emission constant; it defaults to
+    `0.1800` kg CO₂/km (a Kenyan petrol saloon baseline) and is editable by
+    admins alongside stage fees. Guard rails: `> 0` and `<= 1.0` kg/km.
+*   `bookings.segment_distance_km` and `bookings.co2_saved_kg` are written once,
+    at completion, and never mutated afterwards (the Green Receipt is immutable).
+*   `users.total_co2_saved_kg` / `total_shared_rides` are lifetime counters kept
+    in the same transaction as the booking completion.
+
+### 11.2 Impact Calculation & Atomic Completion
+
+New context: **`VirtualStage.Impact`** (`lib/virtual_stage/impact/impact.ex`).
+
+**Segment distance** — when a booking transitions to `:completed`:
+1.  Primary source: PostGIS
+    `ST_Distance(pickup_point, dropoff_point)` on the `GEOGRAPHY(Point, 4326)`
+    columns, divided by `1000.0` for kilometres.
+2.  Fallback: if the points are identical (distance `0`), compute a straight-line
+    **Haversine** distance from the two `Geo.Point` coordinates.
+3.  Clamp to a **minimum of `1.0 km`** so a same-stage handoff still records a
+    meaningful, honest segment.
+
+**CO₂ saved** — `co2_saved_kg = segment_distance_km * seats_booked * co2_factor_kg_per_km`
+using `Decimal` (no floats in the database write), rounded to 2 decimal places.
+
+**Atomic `Ecto.Multi` credit** inside `Transit.complete_booking/2`:
+*   lock and update the booking (`status: :completed`, `segment_distance_km`,
+    `co2_saved_kg`);
+*   lock both users (`FOR UPDATE`) and atomically add:
+    *   Traveler `total_co2_saved_kg += booking.co2_saved_kg`,
+        `total_shared_rides += 1`;
+    *   Driver `total_co2_saved_kg += booking.co2_saved_kg`,
+        `total_shared_rides += 1`;
+*   only after the transaction commits: mark the trip complete and broadcast
+    `{:booking_completed, booking}` over PubSub. Any failure rolls the whole
+    credit back — counters can never drift from completed bookings.
+
+**`Impact.humanize_impact/1`** — cumulative totals into relatable Kenyan
+metaphors:
+
+| Field | Formula | UI label |
+| :--- | :--- | :--- |
+| `trees_equivalent` | `floor(total_co2_saved_kg / 20.0)` | **Karura Forest Tree Equivalents** |
+| `fuel_liters_saved` | `round(total_co2_saved_kg / 2.31, 1)` | **Litres of Petrol Kept Off Rush Hour** |
+| `cars_off_road` | `total_shared_rides` | **Solo Cars Removed from Traffic** |
+
+Also return `next_tree_kg`, `kg_to_next_tree` and `tree_progress_percent`
+(`total_co2_saved_kg` modulo `20 kg`) for the milestone progress bar.
+
+### 11.3 Feel-Good Driver & Traveler UI
+
+Design guardrails remain Section 7: cyan `#6EC6E2`, slate `#3E4C5E`,
+`rounded-3xl` cards, `text-xs` minimum, 44px tap targets, `phx-disable-with`.
+
+*   **Post-Trip “Green Receipt” celebration (RideLive.Active):** rendered below
+    the Pochi summary when `booking.status == :completed` and
+    `co2_saved_kg > 0`:
+    *   Copy: *“Awesome commute! You saved `{co2_saved_kg} kg of CO₂` today —
+        removing a solo car from `{origin} → {destination}` traffic.”*
+    *   Show the segment distance, seats shared, and the local-tree equivalent.
+    *   **“Share My Eco-Impact”** button uses the Web Share API
+        (`navigator.share`) with a pre-formatted WhatsApp Status/social message
+        (route, kg CO₂, tree equivalent, Virtual Stage link). Feature-detect:
+        clipboard fallback with a “Copied!” toast when `navigator.share` is
+        unavailable; never fail silently.
+    *   Both rider and driver see the receipt (the ride removed a car either
+        way).
+*   **Eco badge on swipe cards & profiles:** a subtle pill
+    **🌱 {total_co2_saved_kg} kg CO₂ saved** appears on a driver's swipe card
+    (`TravelerLive.Explore` → `PreviewComponents.trip_card`) and on the user's
+    profile header (`SettingsLive.Index`) only when `total_co2_saved_kg > 0`.
+    Reusable `UiComponents.eco_badge/1` component; no layout shift when absent.
+*   **Eco-Impact Milestone Widget (WalletLive.Index):** a clean 3-stat card:
+    **CO₂ Saved (kg)**, **Karura Trees Equivalent**, **Litres of Fuel Saved**,
+    plus **Solo Cars Removed**, a progress bar toward the next 20 kg tree
+    milestone (`kg_to_next_tree` / `tree_progress_percent`), and an explainer
+    line (“Calculated from your completed rides × the platform CO₂ baseline”).
+
+### 11.4 Admin Sustainability & Corporate ESG Dashboard
+
+Add **“Platform Climate & Traffic Impact”** to the admin dashboard (`/admin`)
+using `VirtualStage.Admin` aggregates:
+*   **Total Platform CO₂ Avoided (metric tons)** = `SUM(users.total_co2_saved_kg) / 1000`, 2 dp.
+*   **Total Solo Cars Removed** = `SUM(users.total_shared_rides)`.
+*   **Total Litres of Fuel Saved** = `SUM(total_co2_saved_kg) / 2.31`, 1 dp.
+*   **Top 5 Greenest Commuter Corridors** = completed bookings joined to trips,
+    grouped by `origin_name → destination_name`, ordered by `SUM(co2_saved_kg)`.
+*   **ESG export:** `phx-click="export_esg_csv"` triggers a CSV download from
+    `GET /admin/esg_report.csv` (admin-guarded controller), grouped by
+    `users.verified_org_domain`: `org_domain, verified_users, shared_rides,
+    co2_saved_kg, trees_equivalent`. Only aggregate, non-PII fields leave the
+    platform; domains without rides are omitted.
+*   **CO₂ factor admin control:** Pricing (`/admin/pricing`) exposes
+    `co2_factor_kg_per_km` next to the stage fees with the default
+    `0.1800 kg/km` explained; saving updates the singleton settings row and all
+    future completions.
+
+### 11.5 Acceptance Criteria & Tests
+
+| Area | Acceptance criterion |
+| :--- | :--- |
+| Migration | All five columns exist with the defaults above; existing rows are backfilled by defaults |
+| Distance | `ST_Distance/1000` is used; identical points fall back to Haversine and clamp to `>= 1.0 km` |
+| CO₂ maths | `distance × seats × factor` matches to 2 dp, including multi-seat bookings, and respects an edited factor |
+| Atomicity | Completing a booking increments **both** users exactly once; repeated completion attempts return `{:error, :invalid_status}` and never double-credit |
+| Green receipt | Completed ride renders the CO₂ message, origin → destination and a working share button (share or clipboard fallback) |
+| Eco badges | Cards/profile show the badge only when `total_co2_saved_kg > 0` |
+| Wallet widget | Three stats + progress bar render and advance in 20 kg milestones |
+| Admin | Climate section sums match the users table; Top 5 corridors ordered by CO₂; CO₂ factor saves from Pricing |
+| ESG CSV | Admin download returns `text/csv` with one row per verified org domain and totals matching the dashboard |
+| Security | Non-admins cannot open `/admin/esg_report.csv`; CSV never contains phone numbers or individual user rows |
+
+### 11.6 Security, Privacy & Fairness Guardrails
+
+*   **No PII in shares or ESG:** the Web Share message contains only route, CO₂,
+    tree count and the app link. The ESG CSV groups by organisation domain and
+    exposes aggregate counters only — never names, phones or raw GPS.
+*   **Server-authoritative numbers:** the receipt, badges and widget all read
+    server-calculated columns; clients never submit distance or CO₂ values.
+*   **Atomic, idempotent credits:** only the `:in_transit → :completed`
+    transition may credit impact; the transaction and `FOR UPDATE` row locks
+    make retries safe.
+*   **Honest baseline:** the factor defaults to `0.1800 kg/km` and is bounded
+    (`0 < factor <= 1.0`); admins changing it cannot make the app claim
+    physically impossible savings. The UI labels the numbers as estimates based
+    on the platform baseline.

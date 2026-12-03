@@ -17,6 +17,8 @@ import PushSubscribe from "./hooks/push_subscribe"
 import PlacesPicker from "./hooks/places_picker"
 import ChatScroll from "./hooks/chat_scroll"
 import PwaInstall from "./hooks/pwa_install"
+import EcoShare from "./hooks/eco_share"
+import setupInstallBar from "./install_bar"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 
@@ -32,6 +34,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     PlacesPicker,
     ChatScroll,
     PwaInstall,
+    EcoShare,
   },
 })
 
@@ -41,6 +44,9 @@ window.addEventListener("phx:page-loading-stop", () => topbar.hide())
 
 liveSocket.connect()
 window.liveSocket = liveSocket
+
+// Persistent install bar above the marketing nav (controller-rendered pages).
+setupInstallBar()
 
 // PWA: register the service worker on every origin that supports it, including
 // localhost, so the installable app shell, offline fallback and web push work in

@@ -11,7 +11,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Billing, Chat, Transit}
+  alias VirtualStage.{Billing, Chat, Impact, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(%{"id" => booking_id}, _session, socket) do
@@ -60,6 +60,7 @@ defmodule VirtualStageWeb.RideLive.Active do
        |> assign(:booking, booking)
        |> assign(:driver_view, driver_view(booking, role))
        |> assign(:traveler_view, traveler_anonymous_view(booking, role))
+       |> assign(:receipt, receipt_for(booking, user))
        |> assign(:traveler_pin, if(role == :traveler, do: booking.meetup_pin))
        |> assign(:pochi, pochi_for(role, booking))
        |> assign(:seconds_left, seconds_left(booking))
@@ -333,8 +334,31 @@ defmodule VirtualStageWeb.RideLive.Active do
     |> assign(:seconds_left, seconds_left(booking))
     |> assign(:driver_view, driver_view(booking, role))
     |> assign(:traveler_view, traveler_anonymous_view(booking, role))
+    |> assign(:receipt, receipt_for(booking, socket.assigns.user))
     |> stream(:messages, Chat.list_messages(booking), reset: true)
   end
+
+  defp receipt_for(%{status: :completed} = booking, user) do
+    co2 = booking.co2_saved_kg || Decimal.new("0.00")
+
+    if Decimal.compare(co2, Decimal.new("0")) == :gt do
+      impact = Impact.humanize_impact(user)
+
+      %{
+        co2: Decimal.round(co2, 2),
+        origin: booking.trip.origin_name,
+        destination: booking.trip.destination_name,
+        distance: booking.segment_distance_km,
+        seats: booking.seats_booked,
+        trees: impact.trees_equivalent,
+        total_kg: impact.co2_saved_kg,
+        share_text:
+          Impact.share_text(booking.trip.origin_name, booking.trip.destination_name, co2)
+      }
+    end
+  end
+
+  defp receipt_for(_booking, _user), do: nil
 
   defp seconds_left(%{status: :pending_driver, inserted_at: inserted_at})
        when not is_nil(inserted_at) do
@@ -542,6 +566,65 @@ defmodule VirtualStageWeb.RideLive.Active do
           >
             Open live tracking
           </a>
+        </div>
+
+        <div
+          :if={@receipt}
+          id="green-receipt"
+          class="mt-4 rounded-3xl bg-brand-cyan-soft/70 p-4 ring-1 ring-brand-cyan/30"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="grid size-9 shrink-0 place-items-center rounded-2xl bg-brand-cyan text-base">
+              🌱
+            </span>
+            <div>
+              <p class="font-display text-sm font-bold text-brand-slate">Green receipt</p>
+              <p class="text-[11px] text-muted">Your impact from this shared ride</p>
+            </div>
+          </div>
+
+          <p class="mt-3 text-sm leading-relaxed text-brand-slate">
+            Awesome commute! You saved
+            <span class="font-bold text-brand-cyan-deep">{@receipt.co2} kg of CO₂</span>
+            today—removing a solo car from
+            <span class="font-semibold">{@receipt.origin} → {@receipt.destination}</span>
+            traffic.
+          </p>
+
+          <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-2xl bg-white px-2 py-2 ring-1 ring-brand-cyan/15">
+              <p class="font-display text-base font-bold tabular-nums text-brand-slate">
+                {@receipt.distance} km
+              </p>
+              <p class="text-[10px] text-muted">segment</p>
+            </div>
+            <div class="rounded-2xl bg-white px-2 py-2 ring-1 ring-brand-cyan/15">
+              <p class="font-display text-base font-bold tabular-nums text-brand-slate">
+                {@receipt.seats}
+              </p>
+              <p class="text-[10px] text-muted">seats shared</p>
+            </div>
+            <div class="rounded-2xl bg-white px-2 py-2 ring-1 ring-brand-cyan/15">
+              <p class="font-display text-base font-bold tabular-nums text-brand-slate">
+                {@receipt.trees}
+              </p>
+              <p class="text-[10px] text-muted">Karura tree(s)</p>
+            </div>
+          </div>
+
+          <div id="eco-share" phx-hook="EcoShare" data-share-text={@receipt.share_text} class="mt-3">
+            <button
+              type="button"
+              data-share
+              class="min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white shadow-sm transition active:scale-[0.98]"
+            >
+              Share my eco-impact
+            </button>
+          </div>
+
+          <p class="mt-2 text-center text-[10px] leading-relaxed text-muted">
+            Total lifetime: {Decimal.round(@receipt.total_kg, 1)} kg CO₂ saved · 20 kg = 1 Karura tree
+          </p>
         </div>
 
         <div

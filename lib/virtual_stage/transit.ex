@@ -14,7 +14,7 @@ defmodule VirtualStage.Transit do
 
   import Ecto.Query, warn: false
 
-  alias VirtualStage.{Accounts, Billing, Repo, RouteCatalog}
+  alias VirtualStage.{Accounts, Billing, Impact, Repo, RouteCatalog}
   alias VirtualStage.Accounts.User
   alias VirtualStage.Transit.{Booking, Review, RouteAlert, Trip, Vehicle}
   alias VirtualStage.Workers.{ExpireBookingWorker, GenerateDisputeDossierWorker, PushNotifyWorker}
@@ -780,6 +780,14 @@ defmodule VirtualStage.Transit do
 
   ## Completion and ratings
 
+  @doc """
+  Completes an `:in_transit` booking and credits the carbon impact atomically.
+
+  The booking's `segment_distance_km` / `co2_saved_kg` receipt and both users'
+  lifetime `total_co2_saved_kg` / `total_shared_rides` counters are written in a
+  single `Ecto.Multi` transaction with row locks, so a retry can never double
+  count. The trip completion and PubSub broadcast only happen after commit.
+  """
   def complete_booking(%User{} = actor, booking_id) do
     booking = Repo.one!(from b in Booking, where: b.id == ^booking_id, preload: [:trip])
     participant? = actor.id in [booking.traveler_id, booking.trip.driver_id]
@@ -792,19 +800,58 @@ defmodule VirtualStage.Transit do
         {:error, :invalid_status}
 
       true ->
-        booking
-        |> Booking.changeset(%{status: :completed})
-        |> Repo.update()
-        |> case do
-          {:ok, booking} ->
-            maybe_complete_trip(booking.trip_id)
-            broadcast_booking(booking.id, {:booking_completed, booking})
-            {:ok, booking}
+        settings = Billing.get_settings()
+        distance_km = Impact.segment_distance_km(booking)
 
-          error ->
-            error
+        co2_kg =
+          Impact.co2_saved_kg(distance_km, booking.seats_booked, settings.co2_factor_kg_per_km)
+
+        Ecto.Multi.new()
+        |> Ecto.Multi.run(:booking, fn repo, _changes ->
+          booking
+          |> Booking.changeset(%{
+            status: :completed,
+            segment_distance_km: distance_km,
+            co2_saved_kg: co2_kg
+          })
+          |> repo.update()
+        end)
+        |> Ecto.Multi.run(:traveler_impact, fn repo, %{booking: completed} ->
+          credit_impact(repo, completed.traveler_id, completed.co2_saved_kg)
+        end)
+        |> Ecto.Multi.run(:driver_impact, fn repo, %{booking: completed} ->
+          credit_impact(repo, booking.trip.driver_id, completed.co2_saved_kg)
+        end)
+        |> Repo.transaction()
+        |> case do
+          {:ok, %{booking: completed}} ->
+            maybe_complete_trip(completed.trip_id)
+            broadcast_booking(completed.id, {:booking_completed, completed})
+            {:ok, completed}
+
+          {:error, _step, reason, _changes} ->
+            {:error, reason}
         end
     end
+  end
+
+  defp credit_impact(repo, user_id, %Decimal{} = co2_kg) do
+    user =
+      repo.one!(
+        from u in User,
+          where: u.id == ^user_id,
+          lock: "FOR UPDATE"
+      )
+
+    total_kg = Decimal.add(user.total_co2_saved_kg || Decimal.new("0.00"), co2_kg)
+    total_rides = (user.total_shared_rides || 0) + 1
+
+    user
+    |> Ecto.Changeset.change(%{
+      total_co2_saved_kg: Decimal.round(total_kg, 2),
+      total_shared_rides: total_rides
+    })
+    |> repo.update()
   end
 
   defp maybe_complete_trip(trip_id) do

@@ -45,4 +45,25 @@ defmodule VirtualStageWeb.WalletLiveTest do
 
     assert [_] = Billing.list_transactions(user)
   end
+
+  test "wallet renders the eco-impact milestone widget", %{conn: conn} do
+    user =
+      Fixtures.user!(%{
+        full_name: "Wanjiku Kamau",
+        total_co2_saved_kg: Decimal.new("45.00"),
+        total_shared_rides: 7
+      })
+
+    {:ok, view, html} = live(sign_in(conn, user), "/wallet")
+
+    assert has_element?(view, "#eco-impact-widget")
+    assert html =~ "Eco-impact"
+    assert html =~ "Karura trees"
+    assert html =~ "Fuel saved"
+    assert html =~ "45.0"
+    assert html =~ "19.5"
+    assert html =~ "2"
+    assert html =~ "Next Karura tree"
+  end
+
 end

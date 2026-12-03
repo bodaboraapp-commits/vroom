@@ -134,6 +134,11 @@ defmodule VirtualStageWeb.AdminComponents do
     |> then(&Regex.replace(~r/(\d)(?=(\d{3})+(?!\d))/, &1, "\\1,"))
   end
 
+  @doc "Compact CO₂ label for admin tables (e.g. `2.7 kg`)."
+  def co2_label(%Decimal{} = kg), do: "#{Decimal.round(kg, 2)} kg"
+  def co2_label(kg) when is_number(kg), do: "#{Float.round(kg / 1, 2)} kg"
+  def co2_label(_), do: "0 kg"
+
   @doc "Human label for booking/trip statuses."
   def status_label(:swiped_left), do: "Swiped left"
   def status_label(:pending_payment), do: "Awaiting payment"

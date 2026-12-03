@@ -204,4 +204,49 @@ defmodule VirtualStageWeb.AdminLiveTest do
     html = render_click(view, "generate")
     assert html =~ "Generating" or html =~ "Daily digest"
   end
+
+  test "the dashboard renders climate impact and the ESG export action", %{
+    conn: conn,
+    admin: admin
+  } do
+    Fixtures.user!(%{
+      full_name: "Green Commuter",
+      total_co2_saved_kg: Decimal.new("250.00"),
+      total_shared_rides: 10
+    })
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin")
+
+    assert html =~ "Platform climate"
+    assert html =~ "CO₂ avoided"
+    assert html =~ "Solo cars removed"
+    assert html =~ "Fuel saved"
+    assert html =~ "Top 5 greenest corridors"
+    assert has_element?(view, "#export-esg-csv")
+
+    assert {:error, {:redirect, %{to: "/admin/esg_report.csv"}}} =
+             render_click(view, "export_esg_csv")
+  end
+
+  test "pricing saves the CO2 factor next to the stage fees", %{conn: conn, admin: admin} do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/pricing")
+
+    assert html =~ "CO₂ factor"
+    assert has_element?(view, "#pricing-form")
+
+    view
+    |> form("#pricing-form", %{
+      settings: %{
+        traveler_stage_fee_kes: "30",
+        driver_stage_fee_kes: "50",
+        launch_offer_active: "true",
+        launch_free_traveler_swipes: "3",
+        launch_free_driver_matches: "3",
+        co2_factor_kg_per_km: "0.2100"
+      }
+    })
+    |> render_submit()
+
+    assert Decimal.equal?(Billing.get_settings().co2_factor_kg_per_km, Decimal.new("0.2100"))
+  end
 end

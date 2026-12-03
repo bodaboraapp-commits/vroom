@@ -4,7 +4,7 @@ defmodule VirtualStageWeb.TravelerLiveTest do
   import Phoenix.LiveViewTest
   import Ecto.Query
 
-  alias VirtualStage.{Fixtures, Repo, Transit}
+  alias VirtualStage.{Fixtures, Repo}
 
   setup do
     Fixtures.settings!()
@@ -81,4 +81,25 @@ defmodule VirtualStageWeb.TravelerLiveTest do
 
     assert html =~ "AI parsed your request"
   end
+
+  test "swipe cards show the driver's eco badge once they have saved CO2", %{
+    conn: conn,
+    driver: driver,
+    traveler: traveler,
+    trip: trip
+  } do
+    driver
+    |> Ecto.Changeset.change(%{
+      total_co2_saved_kg: Decimal.new("12.50"),
+      total_shared_rides: 4
+    })
+    |> Repo.update!()
+
+    {:ok, view, html} = live(sign_in(conn, traveler), "/explore")
+
+    assert has_element?(view, "#trip-card-#{trip.id}")
+    assert html =~ "kg CO₂ saved"
+    assert html =~ "12.5"
+  end
+
 end

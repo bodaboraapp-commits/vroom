@@ -13,9 +13,13 @@ defmodule VirtualStageWeb.AdminLive.Dashboard do
      |> assign(:analytics, Insights.platform_analytics())
      |> assign(:bookings, Admin.recent_bookings(6))
      |> assign(:trips, Admin.recent_trips(6))
-     |> assign(:flagged, Insights.flagged_bookings(5))}
+     |> assign(:flagged, Insights.flagged_bookings(5))
+     |> assign(:climate, Admin.climate_stats())}
   end
 
+  def handle_event("export_esg_csv", _params, socket) do
+    {:noreply, redirect(socket, to: "/admin/esg_report.csv")}
+  end
 
   def render(assigns) do
     ~H"""
@@ -156,6 +160,85 @@ defmodule VirtualStageWeb.AdminLive.Dashboard do
             <p class="mt-2 text-sm font-bold text-brand-slate">AI operations</p>
             <p class="text-[11px] text-muted">Digests and dossiers</p>
           </a>
+        </div>
+      </section>
+
+      <%!-- Climate & traffic impact -------------------------------------------%>
+      <section
+        id="climate-impact"
+        class="rounded-3xl bg-brand-cyan-soft/70 p-4 ring-1 ring-brand-cyan/25 sm:p-5"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="font-display text-base font-bold text-brand-slate">
+              Platform climate &amp; traffic impact
+            </h2>
+            <p class="mt-0.5 text-[11px] text-brand-slate/65">
+              Measured from completed shared rides at the platform CO₂ baseline.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="export-esg-csv"
+            phx-click="export_esg_csv"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-slate px-3.5 text-[11px] font-semibold text-white"
+          >
+            <.icon name="hero-arrow-up-tray" class="size-3.5" /> Export ESG CSV
+          </button>
+        </div>
+
+        <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div class="rounded-2xl bg-white p-3.5 ring-1 ring-brand-cyan/20">
+            <p class="text-[11px] font-semibold text-muted">CO₂ avoided</p>
+            <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
+              {@climate.metric_tons}
+            </p>
+            <p class="text-[11px] text-muted">metric tons</p>
+          </div>
+          <div class="rounded-2xl bg-white p-3.5 ring-1 ring-brand-cyan/20">
+            <p class="text-[11px] font-semibold text-muted">Solo cars removed</p>
+            <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
+              {@climate.solo_cars_removed}
+            </p>
+            <p class="text-[11px] text-muted">shared rides</p>
+          </div>
+          <div class="rounded-2xl bg-white p-3.5 ring-1 ring-brand-cyan/20">
+            <p class="text-[11px] font-semibold text-muted">Fuel saved</p>
+            <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
+              {@climate.litres_saved}
+            </p>
+            <p class="text-[11px] text-muted">litres of petrol</p>
+          </div>
+          <div class="rounded-2xl bg-white p-3.5 ring-1 ring-brand-cyan/20">
+            <p class="text-[11px] font-semibold text-muted">Karura trees</p>
+            <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
+              {@climate.trees_equivalent}
+            </p>
+            <p class="text-[11px] text-muted">tree equivalents</p>
+          </div>
+        </div>
+
+        <div class="mt-3 rounded-2xl bg-white p-3.5 ring-1 ring-brand-cyan/20">
+          <p class="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
+            Top 5 greenest corridors
+          </p>
+          <div class="mt-2 space-y-1.5">
+            <p :if={@climate.top_corridors == []} class="text-xs text-muted">
+              No completed shared rides yet — the first Green Receipt will start this list.
+            </p>
+            <div
+              :for={corridor <- @climate.top_corridors}
+              class="flex items-center justify-between gap-2 rounded-xl bg-app-mist px-3 py-2"
+            >
+              <span class="min-w-0 flex-1 truncate text-xs font-semibold text-brand-slate">
+                {corridor.name}
+              </span>
+              <span class="text-[11px] text-muted">{corridor.rides} rides</span>
+              <span class="rounded-full bg-brand-cyan-soft px-2 py-0.5 text-[10px] font-bold text-brand-cyan-deep tabular-nums">
+                {AdminComponents.co2_label(corridor.co2_kg)}
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 

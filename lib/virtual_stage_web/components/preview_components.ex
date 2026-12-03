@@ -441,6 +441,10 @@ defmodule VirtualStageWeb.PreviewComponents do
       </div>
 
       <footer class="mt-4 flex flex-wrap items-center gap-1.5">
+        <VirtualStageWeb.UiComponents.eco_pill
+          :if={Map.get(@trip.driver, :eco?, false)}
+          kg={Map.get(@trip.driver, :co2_saved_kg)}
+        />
         <.vibe_chip
           :if={@trip.women_only}
           label="Women only"
@@ -1123,7 +1127,7 @@ defmodule VirtualStageWeb.PreviewComponents do
 
     ~H"""
     <nav class="app-mobile-nav border-t border-slate-200/70 bg-white/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur">
-      <div class={["grid", length(@tabs) == 4 && "grid-cols-4" || "grid-cols-5"]}>
+      <div class={["grid", (length(@tabs) == 4 && "grid-cols-4") || "grid-cols-5"]}>
         <button
           :for={{screen, icon, label} <- @tabs}
           type="button"

@@ -60,6 +60,7 @@ defmodule VirtualStage.AdminTest do
     for integration <- integrations do
       assert is_binary(integration.name)
       assert integration.mode in [:live, :simulated, :missing]
+
       assert Enum.all?(integration.env_status, fn {name, set?} ->
                is_binary(name) and is_boolean(set?)
              end)
@@ -68,4 +69,65 @@ defmodule VirtualStage.AdminTest do
       refute inspect(integration) =~ "api_key:"
     end
   end
+
+  test "climate_stats aggregates lifetime CO2 and the greenest corridors" do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+    traveler = Fixtures.user!(%{full_name: "Green Rider"})
+
+    trip = Fixtures.trip!(driver, vehicle)
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, accepted} = Transit.accept_booking(driver, booking.id)
+    {:ok, _} = Transit.verify_meetup_pin(driver, accepted.id, accepted.meetup_pin)
+    {:ok, completed} = Transit.complete_booking(traveler, accepted.id)
+
+    climate = Admin.climate_stats()
+
+    assert Decimal.compare(climate.co2_kg, Decimal.new("0")) == :gt
+    assert climate.solo_cars_removed == 2
+    assert climate.litres_saved > 0
+    assert [corridor | _] = climate.top_corridors
+    assert corridor.name =~ "Ruiru Stage"
+    assert corridor.rides == 1
+    assert Decimal.equal?(corridor.co2_kg, completed.co2_saved_kg)
+  end
+
+  test "ESG rows and CSV group verified domains into aggregate counters" do
+    Fixtures.user!(%{
+      full_name: "Alice Safaricom",
+      verified_org_domain: "safaricom.co.ke",
+      total_co2_saved_kg: Decimal.new("30.00"),
+      total_shared_rides: 3
+    })
+
+    Fixtures.user!(%{
+      full_name: "Brian Campus",
+      verified_org_domain: "safaricom.co.ke",
+      total_co2_saved_kg: Decimal.new("10.00"),
+      total_shared_rides: 1
+    })
+
+    Fixtures.user!(%{
+      full_name: "No Org",
+      total_co2_saved_kg: Decimal.new("99.00"),
+      total_shared_rides: 9
+    })
+
+    rows = Admin.esg_rows()
+
+    assert [row] = rows
+    assert row.org_domain == "safaricom.co.ke"
+    assert row.verified_users == 2
+    assert row.shared_rides == 4
+    assert Decimal.equal?(row.co2_saved_kg, Decimal.new("40.00"))
+    assert row.trees_equivalent == 2
+
+    csv = Admin.esg_csv()
+    assert csv =~ "org_domain,verified_users,shared_rides,co2_saved_kg,trees_equivalent"
+    assert csv =~ "safaricom.co.ke,2,4,40.00,2"
+    refute csv =~ "No Org"
+  end
+
 end

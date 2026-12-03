@@ -38,6 +38,8 @@ defmodule VirtualStage.Accounts.User do
     field :push_subscription, :map
     field :rating_avg, :decimal, default: Decimal.new("5.00")
     field :rating_count, :integer, default: 0
+    field :total_co2_saved_kg, :decimal, default: Decimal.new("0.00")
+    field :total_shared_rides, :integer, default: 0
 
     has_many :vehicles, VirtualStage.Transit.Vehicle, foreign_key: :driver_id
     has_many :trips, VirtualStage.Transit.Trip, foreign_key: :driver_id

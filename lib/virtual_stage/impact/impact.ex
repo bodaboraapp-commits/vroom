@@ -1,0 +1,149 @@
+defmodule VirtualStage.Impact do
+  @moduledoc """
+  Carbon & Impact engine (PROJECT_SPEC-v2 Section 11).
+
+  Turns a completed shared ride into an immutable per-booking impact receipt and
+  lifetime counters on the traveler and driver:
+
+    * `segment_distance_km` — PostGIS `ST_Distance(pickup, dropoff)` on the
+      geography columns (`/1000` for km), with a Haversine fallback and a 1 km
+      floor.
+    * `co2_saved_kg` — `distance × seats_booked × co2_factor_kg_per_km`, using
+      `Decimal` for the database write.
+    * `humanize_impact/1` — cumulative kg into Kenyan-friendly metaphors
+      (Karura trees, litres of petrol, solo cars off the road).
+
+  Nothing here mutates booking status; the atomic credit lives inside
+  `VirtualStage.Transit.complete_booking/2`.
+  """
+
+  import Ecto.Query, warn: false
+
+  alias VirtualStage.Repo
+  alias VirtualStage.RouteCatalog
+  alias VirtualStage.Transit.Booking
+
+  @min_segment_km 1.0
+  @tree_kg Decimal.new("20.0")
+  @petrol_kg_per_litre 2.31
+
+  @doc """
+  Distance of the booked pickup → dropoff segment in kilometres.
+
+  Primary source is PostGIS on the `GEOGRAPHY` columns (metres / 1000). If the
+  points are identical (distance 0) it falls back to a straight-line Haversine
+  and everything is clamped to a minimum of `1.0` km.
+  """
+  def segment_distance_km(%Booking{id: booking_id} = booking) do
+    distance_km =
+      case postgis_distance_km(booking_id) do
+        km when is_number(km) and km > 0.0 -> km
+        _ -> haversine_km(booking.pickup_point, booking.dropoff_point)
+      end
+
+    max(distance_km, @min_segment_km)
+    |> round_to(2)
+  end
+
+  @doc """
+  CO₂ avoided in kg for a segment: distance × seats × platform factor.
+  """
+  def co2_saved_kg(distance_km, seats_booked, %Decimal{} = factor) do
+    distance_km
+    |> to_decimal()
+    |> Decimal.mult(Decimal.new(max(seats_booked || 1, 1)))
+    |> Decimal.mult(factor)
+    |> Decimal.round(2)
+  end
+
+  def co2_saved_kg(distance_km, seats_booked, factor) when is_number(factor) do
+    co2_saved_kg(distance_km, seats_booked, Decimal.from_float(factor / 1))
+  end
+
+  @doc """
+  Cumulative impact into relatable local milestones plus the next tree target.
+
+  Accepts a `%User{}` or any map with `total_co2_saved_kg` / `total_shared_rides`.
+  """
+  def humanize_impact(%{total_co2_saved_kg: kg, total_shared_rides: rides}) do
+    kg = kg || Decimal.new("0.00")
+    rides = rides || 0
+    kg_float = Decimal.to_float(kg)
+    trees = kg |> Decimal.div(@tree_kg) |> Decimal.round(0, :floor) |> Decimal.to_integer()
+
+    remainder_kg = :math.fmod(kg_float, Decimal.to_float(@tree_kg))
+    progress = round(remainder_kg / Decimal.to_float(@tree_kg) * 100)
+    kg_to_next = round_to(Decimal.to_float(@tree_kg) - remainder_kg, 2)
+
+    %{
+      co2_saved_kg: Decimal.round(kg, 2),
+      trees_equivalent: trees,
+      fuel_liters_saved: Float.round(kg_float / @petrol_kg_per_litre, 1),
+      cars_off_road: rides,
+      tree_progress_percent: min(max(progress, 0), 100),
+      kg_to_next_tree: kg_to_next,
+      next_tree_kg: round_to((trees + 1) * Decimal.to_float(@tree_kg), 2)
+    }
+  end
+
+  @doc "Human CO₂ label, e.g. `2.7 kg`."
+  def co2_label(%Decimal{} = kg), do: "#{Decimal.round(kg, 2)} kg"
+  def co2_label(kg) when is_number(kg), do: "#{Float.round(kg / 1, 2)} kg"
+  def co2_label(_), do: "0 kg"
+
+  @doc """
+  Pre-formatted WhatsApp Status / social share text for a completed ride.
+  Contains no PII — only the route, CO₂, tree equivalent and app link.
+  """
+  def share_text(origin, destination, co2_kg) do
+    trees =
+      co2_kg
+      |> to_decimal()
+      |> Decimal.div(@tree_kg)
+      |> Decimal.round(0, :floor)
+      |> Decimal.to_integer()
+
+    """
+    🌱 I shared a ride from #{origin} to #{destination} on Virtual Stage and saved #{co2_label(co2_kg)} of CO₂ today — about #{trees} Karura tree(s) worth of clean air. 🚗➡️🤝
+
+    Commute together. Split the fare. Help Nairobi breathe.
+    https://virtualstage.co.ke
+    """
+    |> String.trim()
+  end
+
+  def total_tonnes(%Decimal{} = kg), do: kg |> Decimal.div(Decimal.new(1000)) |> Decimal.round(2)
+  def total_tonnes(kg) when is_number(kg), do: Float.round(kg / 1000, 2)
+
+  def litres_saved(%Decimal{} = kg),
+    do: kg |> Decimal.to_float() |> Kernel./(@petrol_kg_per_litre) |> Float.round(1)
+
+  def min_segment_km, do: @min_segment_km
+  def petrol_kg_per_litre, do: @petrol_kg_per_litre
+
+  defp postgis_distance_km(booking_id) do
+    Repo.one(
+      from b in Booking,
+        where: b.id == ^booking_id,
+        select: fragment("ST_Distance(?, ?) / 1000.0", b.pickup_point, b.dropoff_point)
+    )
+  end
+
+  defp haversine_km(%Geo.Point{coordinates: {lng_a, lat_a}}, %Geo.Point{
+         coordinates: {lng_b, lat_b}
+       }) do
+    RouteCatalog.haversine({lat_a, lng_a}, {lat_b, lng_b}) / 1000.0
+  end
+
+  defp haversine_km(_pickup, _dropoff), do: 0.0
+
+  defp to_decimal(value) when is_float(value), do: Decimal.from_float(value)
+  defp to_decimal(%Decimal{} = value), do: value
+  defp to_decimal(value) when is_integer(value), do: Decimal.new(value)
+
+  defp round_to(value, decimals) when is_float(value) do
+    Float.round(value, decimals)
+  end
+
+  defp round_to(value, _decimals), do: value
+end

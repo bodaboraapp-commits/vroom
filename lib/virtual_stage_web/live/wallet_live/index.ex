@@ -7,7 +7,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, Billing, Transit}
+  alias VirtualStage.{Accounts, Billing, Impact, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(_params, _session, socket) do
@@ -80,6 +80,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
     |> assign(:user, user)
     |> assign(:transactions, Billing.list_transactions(user))
     |> assign(:summary, Billing.wallet_summary(user))
+    |> assign(:impact, Impact.humanize_impact(user))
   end
 
   defp nav_path("wallet", _), do: "/wallet"
@@ -213,6 +214,59 @@ defmodule VirtualStageWeb.WalletLive.Index do
               </p>
               <p class="text-[11px] text-muted">only when accepting a match</p>
             </div>
+          </div>
+        </section>
+
+        <section
+          id="eco-impact-widget"
+          class="mt-5 rounded-3xl bg-brand-cyan-soft/70 p-4 ring-1 ring-brand-cyan/30"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-base font-bold text-brand-slate">Eco-impact</h2>
+            <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
+              🌱 {Decimal.round(@impact.co2_saved_kg, 1)} kg CO₂
+            </span>
+          </div>
+
+          <div class="mt-3 grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
+              <p class="text-[10px] font-semibold text-muted">CO₂ saved</p>
+              <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
+                {Decimal.round(@impact.co2_saved_kg, 1)}
+              </p>
+              <p class="text-[10px] text-muted">kg</p>
+            </div>
+            <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
+              <p class="text-[10px] font-semibold text-muted">Karura trees</p>
+              <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
+                {@impact.trees_equivalent}
+              </p>
+              <p class="text-[10px] text-muted">equivalents</p>
+            </div>
+            <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
+              <p class="text-[10px] font-semibold text-muted">Fuel saved</p>
+              <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
+                {@impact.fuel_liters_saved}
+              </p>
+              <p class="text-[10px] text-muted">litres</p>
+            </div>
+          </div>
+
+          <div class="mt-3">
+            <div class="flex items-center justify-between text-[11px] text-muted">
+              <span class="font-semibold text-brand-slate">Next Karura tree</span>
+              <span>{@impact.kg_to_next_tree} kg to go · {@impact.next_tree_kg} kg target</span>
+            </div>
+            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white ring-1 ring-brand-cyan/15">
+              <div
+                class="h-full rounded-full bg-brand-cyan transition-all"
+                style={"width: #{@impact.tree_progress_percent}%"}
+              >
+              </div>
+            </div>
+            <p class="mt-1 text-[10px] text-muted">
+              {@impact.cars_off_road} solo car(s) removed · 20 kg CO₂ saved = 1 Karura tree equivalent
+            </p>
           </div>
         </section>
 

@@ -34,7 +34,7 @@ defmodule VirtualStageWeb.RideLiveTest do
 
   test "the traveler sees the handshake PIN but not the Pochi number before verification",
        %{conn: conn, traveler: traveler, booking: booking, driver: driver} do
-    {:ok, view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Handshake PIN"
     assert length(Regex.scan(~r/grid h-16 w-14/, html)) == 4
@@ -110,4 +110,26 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert {:error, {:live_redirect, %{to: "/explore"}}} =
              live(sign_in(conn, stranger), "/rides/#{Ecto.UUID.generate()}")
   end
+
+  test "a completed ride shows the green receipt and eco share action", %{
+    conn: conn,
+    driver: driver,
+    traveler: traveler,
+    booking: booking
+  } do
+    {:ok, _} = Transit.verify_meetup_pin(driver, booking.id, booking.meetup_pin)
+    {:ok, completed} = Transit.complete_booking(traveler, booking.id)
+
+    assert Decimal.compare(completed.co2_saved_kg, Decimal.new("0")) == :gt
+
+    {:ok, view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+
+    assert html =~ "Green receipt"
+    assert html =~ "Awesome commute!"
+    assert html =~ "kg of CO₂"
+    assert html =~ "Share my eco-impact"
+    assert has_element?(view, "#green-receipt")
+    assert has_element?(view, "#eco-share[phx-hook='EcoShare']")
+  end
+
 end

@@ -44,7 +44,6 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
     end
   end
 
-
   defp normalize(params) do
     Map.put(params, "launch_offer_active", params["launch_offer_active"] == "true")
   end
@@ -110,6 +109,22 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
               step="1"
               min="0"
               label="Driver fee (KES)"
+            />
+          </div>
+
+          <div class="rounded-2xl bg-brand-cyan-soft/60 p-4 ring-1 ring-brand-cyan/25">
+            <p class="text-sm font-semibold text-brand-slate">Carbon baseline</p>
+            <p class="mb-3 text-xs text-muted">
+              Used for every Green Receipt and platform climate counter. Default
+              is <span class="font-semibold text-brand-slate">0.1800 kg CO₂/km</span>.
+            </p>
+            <.input
+              field={@form[:co2_factor_kg_per_km]}
+              type="number"
+              step="0.0001"
+              min="0.0001"
+              max="1"
+              label="CO₂ factor (kg per km)"
             />
           </div>
 

@@ -15,6 +15,7 @@ defmodule VirtualStage.Billing.PlatformSetting do
     field :launch_free_traveler_swipes, :integer, default: 3
     field :launch_free_driver_matches, :integer, default: 3
     field :ai_features_enabled, :boolean, default: true
+    field :co2_factor_kg_per_km, :decimal, default: Decimal.new("0.1800")
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -27,7 +28,8 @@ defmodule VirtualStage.Billing.PlatformSetting do
       :launch_offer_active,
       :launch_free_traveler_swipes,
       :launch_free_driver_matches,
-      :ai_features_enabled
+      :ai_features_enabled,
+      :co2_factor_kg_per_km
     ])
     |> validate_required([
       :driver_stage_fee_kes,
@@ -44,6 +46,10 @@ defmodule VirtualStage.Billing.PlatformSetting do
     |> validate_number(:launch_free_driver_matches,
       greater_than_or_equal_to: 0,
       less_than_or_equal_to: 100
+    )
+    |> validate_number(:co2_factor_kg_per_km,
+      greater_than: 0,
+      less_than_or_equal_to: 1.0
     )
   end
 end
