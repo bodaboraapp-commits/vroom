@@ -32,7 +32,9 @@ config :virtual_stage, VirtualStageWeb.Endpoint,
 # Configure LiveView
 config :phoenix_live_view,
   # the attribute set on all root tags. Used for Phoenix.LiveView.ColocatedCSS.
-  root_tag_attribute: "phx-r"
+  root_tag_attribute: "phx-r",
+  # Windows sandbox cannot create symlinks for colocated assets; harmless in dev.
+  colocated_assets: [disable_symlink_warning: true]
 
 # Configure esbuild (the version is required)
 config :esbuild,

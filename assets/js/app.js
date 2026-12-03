@@ -16,6 +16,7 @@ import GeoShare from "./hooks/geo_share"
 import PushSubscribe from "./hooks/push_subscribe"
 import PlacesPicker from "./hooks/places_picker"
 import ChatScroll from "./hooks/chat_scroll"
+import PwaInstall from "./hooks/pwa_install"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 
@@ -30,6 +31,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     PushSubscribe,
     PlacesPicker,
     ChatScroll,
+    PwaInstall,
   },
 })
 
@@ -40,10 +42,15 @@ window.addEventListener("phx:page-loading-stop", () => topbar.hide())
 liveSocket.connect()
 window.liveSocket = liveSocket
 
-// PWA: register the service worker in production builds only; in development it
-// would cache stale assets between reloads.
-if (process.env.NODE_ENV !== "development" && "serviceWorker" in navigator) {
+// PWA: register the service worker on every origin that supports it, including
+// localhost, so the installable app shell, offline fallback and web push work in
+// development too. The worker itself uses network-first caching so fresh
+// LiveView assets are never stale after a rebuild.
+if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {})
+    navigator.serviceWorker
+      .register("/sw.js", {updateViaCache: "none"})
+      .then((registration) => registration.update().catch(() => {}))
+      .catch(() => {})
   })
 }

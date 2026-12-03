@@ -1,0 +1,14 @@
+#!/bin/sh
+# Container entrypoint: run pending migrations, then start the Phoenix server.
+set -e
+
+if [ "${RUN_MIGRATIONS:-1}" = "1" ]; then
+  /app/bin/migrate
+fi
+
+if [ "${SEED_DEMO:-0}" = "1" ]; then
+  /app/bin/seed
+fi
+
+export PHX_SERVER=true
+exec /app/bin/virtual_stage start

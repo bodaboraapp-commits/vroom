@@ -13,7 +13,10 @@ defmodule VirtualStage.InsightsTest do
   end
 
   test "corridor stats compare unmatched demand with open trip supply", context do
-    Fixtures.trip!(context.driver, context.vehicle, %{origin_name: "Juja Stage", destination_name: "Afya Centre CBD"})
+    Fixtures.trip!(context.driver, context.vehicle, %{
+      origin_name: "Juja Stage",
+      destination_name: "Afya Centre CBD"
+    })
 
     tomorrow = Date.add(Date.utc_today(), 1)
 
@@ -44,7 +47,10 @@ defmodule VirtualStage.InsightsTest do
 
   test "flagged bookings surface PIN locked rides with a dossier", context do
     trip = Fixtures.trip!(context.driver, context.vehicle)
-    {:ok, {:pending_driver, booking}} = Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
     {:ok, accepted} = Transit.accept_booking(context.driver, booking.id)
 
     for _ <- 1..5 do
@@ -57,7 +63,10 @@ defmodule VirtualStage.InsightsTest do
 
   test "platform stats aggregate revenue from paid stage fees", context do
     trip = Fixtures.trip!(context.driver, context.vehicle)
-    {:ok, {:pending_driver, booking}} = Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
     {:ok, _} = Transit.accept_booking(context.driver, booking.id)
 
     stats = Insights.platform_stats()

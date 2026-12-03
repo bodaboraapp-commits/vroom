@@ -1,0 +1,5 @@
+#!/bin/sh
+# Seeds the demo commuter/driver data inside the release (opt-in).
+set -e
+export RELEASE_DISTRIBUTION="${RELEASE_DISTRIBUTION:-none}"
+exec /app/bin/virtual_stage eval "VirtualStage.Release.seed()"

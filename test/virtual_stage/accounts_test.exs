@@ -56,7 +56,9 @@ defmodule VirtualStage.AccountsTest do
       {:ok, code} = Accounts.send_otp("0712 000 333")
 
       {1, _} =
-        Repo.update_all(PhoneOtp, set: [expires_at: DateTime.add(DateTime.utc_now(), -60, :second)])
+        Repo.update_all(PhoneOtp,
+          set: [expires_at: DateTime.add(DateTime.utc_now(), -60, :second)]
+        )
 
       assert {:error, :expired} = Accounts.verify_otp("+254712000333", code)
     end
@@ -71,7 +73,11 @@ defmodule VirtualStage.AccountsTest do
       user = VirtualStage.Fixtures.user!()
 
       {:error, changeset} =
-        Accounts.update_profile(user, %{full_name: "Wanjiku Kamau", vibe_tags: ["Loud"], pochi_phone_number: "abc"})
+        Accounts.update_profile(user, %{
+          full_name: "Wanjiku Kamau",
+          vibe_tags: ["Loud"],
+          pochi_phone_number: "abc"
+        })
 
       errors = VirtualStage.DataCase.errors_on(changeset)
       assert errors.vibe_tags
@@ -83,7 +89,11 @@ defmodule VirtualStage.AccountsTest do
       Phoenix.PubSub.subscribe(VirtualStage.PubSub, "kyc:#{user.id}")
 
       assert {:ok, updated} =
-               Accounts.apply_kyc_webhook(%{"user_id" => user.id, "status" => "verified", "job_id" => "job-1"})
+               Accounts.apply_kyc_webhook(%{
+                 "user_id" => user.id,
+                 "status" => "verified",
+                 "job_id" => "job-1"
+               })
 
       assert updated.kyc_status == :verified
       assert updated.kyc_provider_ref == "job-1"

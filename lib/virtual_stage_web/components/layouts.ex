@@ -30,6 +30,21 @@ defmodule VirtualStageWeb.Layouts do
     <div class={["app-backdrop relative min-h-[100dvh] w-full overflow-x-hidden", @class]}>
       <div class="relative z-10 min-h-[100dvh]">{render_slot(@inner_block)}</div>
       <.flash_group flash={@flash} />
+
+      <div
+        id="vs-pwa-install"
+        phx-hook="PwaInstall"
+        hidden
+        class="fixed right-4 bottom-[max(env(safe-area-inset-bottom),16px)] z-40 translate-y-4 opacity-0 transition-all duration-300"
+      >
+        <button
+          data-install
+          type="button"
+          class="flex min-h-12 items-center gap-2 rounded-full bg-callout-navy px-4 text-sm font-semibold text-white shadow-float ring-1 ring-white/10 transition active:scale-95"
+        >
+          <.icon name="hero-arrow-up-tray" class="size-4 text-brand-cyan" /> Install app
+        </button>
+      </div>
     </div>
     """
   end

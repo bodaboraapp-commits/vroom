@@ -11,7 +11,9 @@ defmodule VirtualStage.Services.AITest do
 
   test "natural language commute parser extracts the corridor, date, time and preferences" do
     assert {:ok, result} =
-             AI.parse_commute_query("Women-only ride from Kahawa Wendani to Westlands tomorrow at 7:30 AM for 2 passengers")
+             AI.parse_commute_query(
+               "Women-only ride from Kahawa Wendani to Westlands tomorrow at 7:30 AM for 2 passengers"
+             )
 
     assert result["women_only"] == true
     assert result["date_offset_days"] == 1
@@ -76,7 +78,9 @@ defmodule VirtualStage.Services.AITest do
   end
 
   test "review summariser produces a one line summary" do
-    assert {:ok, result} = AI.summarize_reviews(["Great ride", "Very punctual", "Quiet car"], ["Quiet Ride"])
+    assert {:ok, result} =
+             AI.summarize_reviews(["Great ride", "Very punctual", "Quiet car"], ["Quiet Ride"])
+
     assert is_binary(result["one_line_summary"])
     assert String.length(result["one_line_summary"]) <= 120
   end
@@ -123,6 +127,11 @@ defmodule VirtualStage.Services.AITest do
     assert RouteCatalog.find_stage("Ruiru Stage")
     assert RouteCatalog.find_stage("ruiru")
     assert "Afya Centre CBD" in RouteCatalog.stage_names()
-    assert %Geo.LineString{} = RouteCatalog.route(Fixtures.stage_point("Ruiru Stage"), Fixtures.stage_point("Afya Centre CBD"))
+
+    assert %Geo.LineString{} =
+             RouteCatalog.route(
+               Fixtures.stage_point("Ruiru Stage"),
+               Fixtures.stage_point("Afya Centre CBD")
+             )
   end
 end

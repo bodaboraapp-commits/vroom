@@ -1,0 +1,264 @@
+defmodule VirtualStageWeb.WalletLive.Index do
+  @moduledoc """
+  Wallet: KES balance, launch promo credits, append-only ledger and M-Pesa STK
+  top up. Fuel money never touches this wallet; it only holds platform refunds
+  and top ups.
+  """
+
+  use VirtualStageWeb, :live_view
+
+  alias VirtualStage.{Accounts, Billing, Transit}
+  alias VirtualStageWeb.PreviewComponents, as: PC
+
+  def mount(_params, _session, socket) do
+    user = socket.assigns.current_user
+
+    if connected?(socket) do
+      Phoenix.PubSub.subscribe(VirtualStage.PubSub, "wallet:#{user.id}")
+    end
+
+    {:ok,
+     socket
+     |> assign(:page_title, "Wallet")
+     |> assign(:user, user)
+     |> assign(:settings, Billing.get_settings())
+     |> assign(:checkout, nil)
+     |> assign(:amount, 500)
+     |> assign(:error, nil)
+     |> reload()}
+  end
+
+  def handle_event("set_amount", %{"amount" => amount}, socket) do
+    case Integer.parse(amount) do
+      {value, _} -> {:noreply, assign(socket, :amount, value)}
+      :error -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("topup", _params, socket) do
+    case Billing.create_topup(socket.assigns.user, Decimal.new(socket.assigns.amount)) do
+      {:ok, checkout} ->
+        {:noreply,
+         socket
+         |> assign(:checkout, checkout)
+         |> assign(:error, nil)
+         |> put_flash(:info, "STK push sent to #{socket.assigns.user.phone_number}.")}
+
+      {:error, :minimum_topup} ->
+        {:noreply, assign(socket, :error, "Minimum top up is KES 10.")}
+
+      {:error, _} ->
+        {:noreply, assign(socket, :error, "Could not start the M-Pesa top up.")}
+    end
+  end
+
+  def handle_event("simulate_mpesa", _params, socket) do
+    case socket.assigns.checkout &&
+           Billing.simulate_checkout(socket.assigns.checkout.checkout_request_id) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(:checkout, nil)
+         |> reload()
+         |> put_flash(:info, "Payment received. Your wallet is updated.")}
+
+      _ ->
+        {:noreply, assign(socket, :error, "Could not confirm the payment.")}
+    end
+  end
+
+  def handle_event("goto", %{"screen" => screen}, socket) do
+    {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  end
+
+  def handle_info({:wallet_updated, _user_id}, socket), do: {:noreply, reload(socket)}
+
+  defp reload(socket) do
+    user = Accounts.get_user(socket.assigns.user.id)
+
+    socket
+    |> assign(:user, user)
+    |> assign(:transactions, Billing.list_transactions(user))
+    |> assign(:summary, Billing.wallet_summary(user))
+  end
+
+  defp nav_path("wallet", _), do: "/wallet"
+  defp nav_path("drive", _), do: "/driver"
+
+  defp nav_path("ride", user) do
+    case Transit.active_ride_for(user) do
+      nil -> "/explore"
+      booking -> "/rides/#{booking.id}"
+    end
+  end
+
+  defp nav_path(_, _), do: "/explore"
+
+  def render(assigns) do
+    ~H"""
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+      <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-9 text-white shadow-sm">
+        <PC.status_bar />
+        <div class="mt-4 flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">Wallet</p>
+            <h1 class="mt-1 font-display text-2xl font-extrabold">Your stage balance</h1>
+          </div>
+          <a href="/settings" class="grid size-11 place-items-center rounded-full bg-white/20">
+            <.icon name="hero-cog-6-tooth" class="size-5" />
+          </a>
+        </div>
+
+        <div class="mt-5 rounded-3xl bg-white/15 p-5 backdrop-blur">
+          <p class="text-xs font-semibold tracking-[0.14em] text-white/70 uppercase">
+            Available balance
+          </p>
+          <p class="mt-1 font-display text-4xl font-extrabold tabular-nums tracking-tight">
+            KES {@summary.balance}
+          </p>
+          <div class="mt-4 grid grid-cols-2 gap-2">
+            <div class="rounded-2xl bg-white/15 px-3 py-2.5">
+              <p class="text-xs text-white/70">Free traveler swipes</p>
+              <p class="font-display text-xl font-bold tabular-nums">
+                {@summary.free_traveler_credits}
+              </p>
+            </div>
+            <div class="rounded-2xl bg-white/15 px-3 py-2.5">
+              <p class="text-xs text-white/70">Free driver matches</p>
+              <p class="font-display text-xl font-bold tabular-nums">
+                {@summary.free_driver_credits}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+        <section class="rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="font-display text-sm font-bold text-brand-slate">Top up with M-Pesa</p>
+              <p class="text-xs text-muted">Stage fee balance, refunds and promos only.</p>
+            </div>
+            <PC.status_pill label="Lipa na M-Pesa" tone={:cyan} />
+          </div>
+
+          <form id="topup-form" phx-change="set_amount" phx-submit="topup" class="mt-3 space-y-3">
+            <div class="flex gap-2">
+              <button
+                :for={amount <- [300, 500, 1000]}
+                type="button"
+                phx-click="set_amount"
+                phx-value-amount={amount}
+                class={[
+                  "min-h-11 flex-1 rounded-full text-sm font-semibold ring-1 transition",
+                  (@amount == amount && "bg-brand-cyan text-white ring-brand-cyan") ||
+                    "bg-white text-brand-slate ring-slate-200"
+                ]}
+              >
+                KES {amount}
+              </button>
+            </div>
+
+            <input
+              type="number"
+              name="amount"
+              value={@amount}
+              min="10"
+              step="10"
+              class="min-h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+            />
+
+            <button
+              type="submit"
+              phx-disable-with="Sending STK push…"
+              class="min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white shadow-md"
+            >
+              Send STK push
+            </button>
+          </form>
+
+          <div :if={@checkout} class="mt-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+            <p class="text-xs text-muted">
+              STK push sent. In development use the simulator (production waits
+              for the Daraja callback).
+            </p>
+            <button
+              type="button"
+              phx-click="simulate_mpesa"
+              class="mt-2 min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
+            >
+              Simulate M-Pesa confirmation
+            </button>
+          </div>
+
+          <p :if={@error} class="mt-2 text-xs font-semibold text-rose-600">{@error}</p>
+        </section>
+
+        <section class="mt-5">
+          <h2 class="font-display text-base font-bold text-brand-slate">Stage fee</h2>
+          <div class="mt-2 flex gap-2">
+            <div class="flex-1 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100">
+              <p class="text-xs text-muted">Traveler</p>
+              <p class="font-display text-lg font-bold text-brand-slate">
+                KES {@settings.traveler_stage_fee_kes}
+              </p>
+              <p class="text-[11px] text-muted">per seat, paid once on match</p>
+            </div>
+            <div class="flex-1 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100">
+              <p class="text-xs text-muted">Driver</p>
+              <p class="font-display text-lg font-bold text-brand-slate">
+                KES {@settings.driver_stage_fee_kes}
+              </p>
+              <p class="text-[11px] text-muted">only when accepting a match</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-5 flex-1">
+          <h2 class="font-display text-base font-bold text-brand-slate">Activity</h2>
+
+          <div
+            :if={@transactions == []}
+            class="mt-2 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
+          >
+            No wallet activity yet. Top up or receive a declined-booking refund.
+          </div>
+
+          <div class="mt-2 space-y-2">
+            <article
+              :for={transaction <- @transactions}
+              class="flex items-center justify-between rounded-2xl bg-app-mist px-4 py-3 ring-1 ring-slate-100"
+            >
+              <div>
+                <p class="text-sm font-semibold text-brand-slate">
+                  {transaction.description || label_for(transaction.type)}
+                </p>
+                <p class="text-xs text-muted">
+                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} · {VirtualStageWeb.ViewModels.time_hhmm(
+                    transaction.inserted_at
+                  )}
+                </p>
+              </div>
+              <p class={[
+                "font-display text-sm font-bold tabular-nums",
+                (Decimal.negative?(transaction.amount_kes) && "text-rose-600") || "text-emerald-600"
+              ]}>
+                {if Decimal.negative?(transaction.amount_kes), do: "", else: "+"}{transaction.amount_kes}
+              </p>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <PC.bottom_nav active={:wallet} />
+    </div>
+    """
+  end
+
+  defp label_for(:topup), do: "M-Pesa top up"
+  defp label_for(:stage_fee_debit), do: "Stage fee"
+  defp label_for(:decline_refund_credit), do: "Refund"
+  defp label_for(_), do: "Wallet entry"
+end

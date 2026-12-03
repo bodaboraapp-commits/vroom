@@ -1,0 +1,201 @@
+defmodule VirtualStageWeb.AdminLive.Insights do
+  @moduledoc """
+  Admin AI operations center: route demand & supply-gap digest, flagged booking
+  dispute dossiers and live corridor demand stats.
+  """
+
+  use VirtualStageWeb, :live_view
+
+  alias VirtualStage.Insights
+  alias VirtualStageWeb.PreviewComponents, as: PC
+
+  def mount(_params, _session, socket) do
+    if connected?(socket) do
+      Phoenix.PubSub.subscribe(VirtualStage.PubSub, "admin:insights")
+    end
+
+    {:ok,
+     socket
+     |> assign(:page_title, "AI insights")
+     |> assign(:stats, Insights.platform_stats())
+     |> assign(:corridors, Insights.corridor_stats())
+     |> assign(:flagged, Insights.flagged_bookings())
+     |> assign(:digest, Insights.latest_daily_digest())
+     |> assign(:generating, false)}
+  end
+
+  def handle_event("generate", _params, socket) do
+    send(self(), :generate_digest)
+    {:noreply, assign(socket, :generating, true)}
+  end
+
+  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
+
+  def handle_info(:generate_digest, socket) do
+    case Insights.generate_daily_digest(Date.utc_today()) do
+      {:ok, _insight} ->
+        {:noreply,
+         socket
+         |> assign(:digest, Insights.latest_daily_digest())
+         |> assign(:generating, false)
+         |> put_flash(:info, "Daily digest generated.")}
+
+      {:error, _reason} ->
+        {:noreply,
+         socket
+         |> assign(:generating, false)
+         |> put_flash(:error, "Could not generate the digest.")}
+    end
+  end
+
+  def handle_info({:dossier_ready, _booking_id, _dossier}, socket) do
+    {:noreply, assign(socket, :flagged, Insights.flagged_bookings())}
+  end
+
+  def render(assigns) do
+    ~H"""
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm">
+        <PC.status_bar />
+        <div class="mt-4 flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
+              Admin · AI ops
+            </p>
+            <h1 class="mt-1 font-display text-2xl font-extrabold">Demand intelligence</h1>
+          </div>
+          <a href="/admin" class="rounded-full bg-white/15 px-3 py-2 text-xs font-semibold">
+            Settings
+          </a>
+        </div>
+
+        <p class="mt-2 text-sm text-white/75">
+          Synthesized from {@stats.unmatched_alerts} unmatched traveler searches, {@stats.open_trips} open stages and {@stats.active_rides} active rides.
+        </p>
+      </div>
+
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+        <section>
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-brand-slate">Daily digest</h2>
+            <button
+              type="button"
+              phx-click={if @generating, do: nil, else: "generate"}
+              class="rounded-full bg-app-mist px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
+            >
+              {if @generating, do: "Generating…", else: "Refresh"}
+            </button>
+          </div>
+
+          <div class="mt-3 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
+            <p :if={!@digest} class="text-sm text-muted">
+              No digest yet. The Oban cron worker runs daily at 05:00 EAT; tap
+              refresh to synthesize one now.
+            </p>
+            <div
+              :if={@digest}
+              class="prose prose-sm max-w-none text-sm leading-relaxed text-brand-slate"
+            >
+              <p class="text-xs font-semibold text-muted">
+                {Date.to_iso8601(@digest.insight_date)} · AI generated
+              </p>
+              <p class="mt-1 whitespace-pre-line">{@digest.summary_markdown}</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-5">
+          <h2 class="font-display text-base font-bold text-brand-slate">Corridor demand vs supply</h2>
+
+          <div
+            :if={@corridors == []}
+            class="mt-2 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
+          >
+            No unmatched searches in the next 48 hours.
+          </div>
+
+          <div class="mt-2 space-y-2">
+            <div
+              :for={corridor <- Enum.take(@corridors, 8)}
+              class="flex items-center justify-between rounded-2xl bg-app-mist px-4 py-3 ring-1 ring-slate-100"
+            >
+              <div>
+                <p class="text-sm font-semibold text-brand-slate">{corridor.name}</p>
+                <p class="text-xs text-muted">
+                  {corridor.demand} searches · {corridor.supply} open stages
+                </p>
+              </div>
+              <PC.status_pill
+                label={"gap #{corridor.gap}"}
+                tone={if(corridor.gap >= 3, do: :warning, else: :neutral)}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-5">
+          <h2 class="font-display text-base font-bold text-brand-slate">Flagged bookings</h2>
+          <p class="text-xs text-muted">
+            PIN lock or GPS anomaly — AI dispute dossier compiled for review.
+          </p>
+
+          <div
+            :if={@flagged == []}
+            class="mt-2 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
+          >
+            Nothing flagged. All meetups verified cleanly.
+          </div>
+
+          <div class="mt-2 space-y-3">
+            <article
+              :for={booking <- @flagged}
+              class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100"
+            >
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="text-sm font-semibold text-brand-slate">
+                    {booking.traveler.full_name} · {booking.trip.driver.full_name}
+                  </p>
+                  <p class="text-xs text-muted">
+                    {booking.trip.origin_name} → {booking.trip.destination_name} ·
+                    PIN attempts {booking.pin_attempts}
+                  </p>
+                </div>
+                <PC.status_pill
+                  label={dossier_risk(booking.ai_dispute_dossier)}
+                  tone={
+                    if dossier_risk(booking.ai_dispute_dossier) == "high",
+                      do: :warning,
+                      else: :neutral
+                  }
+                />
+              </div>
+
+              <div
+                :if={booking.ai_dispute_dossier}
+                class="mt-2 rounded-xl bg-white p-3 text-xs leading-relaxed text-brand-slate ring-1 ring-slate-100"
+              >
+                <p>{booking.ai_dispute_dossier["timeline_summary"]}</p>
+                <p class="mt-1 font-semibold text-brand-slate">
+                  Action: {booking.ai_dispute_dossier["recommended_action"]}
+                </p>
+              </div>
+              <p :if={!booking.ai_dispute_dossier} class="mt-2 text-xs text-muted">
+                Dossier generation queued.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <a href="/admin" class="mt-6 block text-center text-sm font-semibold text-brand-slate">
+          Back to platform settings
+        </a>
+      </div>
+    </div>
+    """
+  end
+
+  defp dossier_risk(nil), do: "pending"
+  defp dossier_risk(%{"risk_level" => risk}), do: risk
+  defp dossier_risk(_), do: "pending"
+end

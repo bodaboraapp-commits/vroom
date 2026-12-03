@@ -26,7 +26,9 @@ defmodule VirtualStage.BillingTest do
     test "create_topup stores a pending checkout request" do
       user = Fixtures.user!()
 
-      assert {:ok, %MpesaCheckoutRequest{} = request} = Billing.create_topup(user, Decimal.new("500"))
+      assert {:ok, %MpesaCheckoutRequest{} = request} =
+               Billing.create_topup(user, Decimal.new("500"))
+
       assert request.status == :pending
       assert request.purpose == :wallet_topup
       assert Decimal.equal?(request.amount_kes, Decimal.new("500.00"))
@@ -37,11 +39,21 @@ defmodule VirtualStage.BillingTest do
       user = Fixtures.user!(%{wallet_balance_kes: Decimal.new("100.00")})
       {:ok, request} = Billing.create_topup(user, Decimal.new("250.00"))
 
-      assert {:ok, %{already_processed: false}} = Billing.confirm_checkout(request.checkout_request_id, "RCPT1")
-      assert Decimal.equal?(Billing.wallet_summary(Repo.get!(User, user.id)).balance, Decimal.new("350.00"))
+      assert {:ok, %{already_processed: false}} =
+               Billing.confirm_checkout(request.checkout_request_id, "RCPT1")
 
-      assert {:ok, %{already_processed: true}} = Billing.confirm_checkout(request.checkout_request_id, "RCPT1")
-      assert Decimal.equal?(Billing.wallet_summary(Repo.get!(User, user.id)).balance, Decimal.new("350.00"))
+      assert Decimal.equal?(
+               Billing.wallet_summary(Repo.get!(User, user.id)).balance,
+               Decimal.new("350.00")
+             )
+
+      assert {:ok, %{already_processed: true}} =
+               Billing.confirm_checkout(request.checkout_request_id, "RCPT1")
+
+      assert Decimal.equal?(
+               Billing.wallet_summary(Repo.get!(User, user.id)).balance,
+               Decimal.new("350.00")
+             )
 
       transactions =
         Repo.all(from t in WalletTransaction, where: t.user_id == ^user.id and t.type == :topup)
@@ -58,9 +70,16 @@ defmodule VirtualStage.BillingTest do
       user = Fixtures.user!(%{wallet_balance_kes: Decimal.new("0.00")})
       {:ok, request} = Billing.create_topup(user, Decimal.new("100.00"))
 
-      assert {:ok, %MpesaCheckoutRequest{status: :failed}} = Billing.fail_checkout(request.checkout_request_id)
-      assert {:error, {:checkout_failed, _}} = Billing.confirm_checkout(request.checkout_request_id)
-      assert Decimal.equal?(Billing.wallet_summary(Repo.get!(User, user.id)).balance, Decimal.new("0.00"))
+      assert {:ok, %MpesaCheckoutRequest{status: :failed}} =
+               Billing.fail_checkout(request.checkout_request_id)
+
+      assert {:error, {:checkout_failed, _}} =
+               Billing.confirm_checkout(request.checkout_request_id)
+
+      assert Decimal.equal?(
+               Billing.wallet_summary(Repo.get!(User, user.id)).balance,
+               Decimal.new("0.00")
+             )
     end
 
     test "minimum top up is enforced" do

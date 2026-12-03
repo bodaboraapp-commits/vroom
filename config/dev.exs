@@ -19,6 +19,10 @@ config :virtual_stage, VirtualStage.Repo,
 # Assets are built explicitly with `mix assets.build`. Normal local
 # development keeps the default watchers and version checks.
 sandboxed? = System.get_env("DSH_SESSION_ID") != nil or System.get_env("VS_SKIP_WATCHERS") == "1"
+# VS_STABLE=1 runs the preview server without in-process recompilation so a
+# concurrent `mix compile` from another shell cannot briefly undefine the
+# endpoint mid-request. Restart after code changes instead.
+stable? = System.get_env("VS_STABLE") == "1"
 
 watchers =
   if sandboxed? do
@@ -47,7 +51,7 @@ config :virtual_stage, VirtualStageWeb.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
   http: [ip: {127, 0, 0, 1}, port: 4000],
   check_origin: false,
-  code_reloader: true,
+  code_reloader: not stable?,
   debug_errors: true,
   secret_key_base: "gx1UPgSzCvcntmghZlzwH37ogA9ckWnQhIhK/5kxVT1J9n1QbciEAXhBklRzak1F",
   watchers: watchers

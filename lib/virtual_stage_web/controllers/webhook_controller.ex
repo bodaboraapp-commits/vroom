@@ -10,7 +10,6 @@ defmodule VirtualStageWeb.WebhookController do
   require Logger
 
   alias VirtualStage.{Accounts, Billing}
-  alias VirtualStage.Services.Kyc
 
   @doc """
   Smile ID selfie KYC callback.
@@ -71,9 +70,19 @@ defmodule VirtualStageWeb.WebhookController do
         approved_from_actions(payload["Actions"])
 
     cond do
-      is_nil(user_id) -> {:error, :missing_user_id}
-      is_nil(status) -> {:error, :missing_status}
-      true -> {:ok, %{"user_id" => user_id, "status" => status, "job_id" => payload["job_id"] || payload["JobID"]}}
+      is_nil(user_id) ->
+        {:error, :missing_user_id}
+
+      is_nil(status) ->
+        {:error, :missing_status}
+
+      true ->
+        {:ok,
+         %{
+           "user_id" => user_id,
+           "status" => status,
+           "job_id" => payload["job_id"] || payload["JobID"]
+         }}
     end
   end
 
@@ -81,7 +90,16 @@ defmodule VirtualStageWeb.WebhookController do
 
   defp approved_from_actions(actions) when is_list(actions) do
     names = Enum.map(actions, &(&1["name"] || &1["action"]))
-    if Enum.any?(names, &(&1 in ["Verify_ID", "Human_Review_Compare", "Selfie_Provided", "SmartSelfie Comparison"])), do: "verified"
+
+    if Enum.any?(
+         names,
+         &(&1 in [
+             "Verify_ID",
+             "Human_Review_Compare",
+             "Selfie_Provided",
+             "SmartSelfie Comparison"
+           ])
+       ), do: "verified"
   end
 
   defp approved_from_actions(_), do: nil
@@ -98,10 +116,13 @@ defmodule VirtualStageWeb.WebhookController do
     callback = get_in(params, ["Body", "stkCallback"]) || params
 
     checkout_request_id =
-      callback["CheckoutRequestID"] || callback["checkout_request_id"] || params["checkout_request_id"]
+      callback["CheckoutRequestID"] || callback["checkout_request_id"] ||
+        params["checkout_request_id"]
 
     if checkout_request_id in [nil, ""] do
-      conn |> put_status(:bad_request) |> json(%{ResultCode: 1, ResultDesc: "missing checkout id"})
+      conn
+      |> put_status(:bad_request)
+      |> json(%{ResultCode: 1, ResultDesc: "missing checkout id"})
     else
       result_code = parse_result_code(callback["ResultCode"] || params["status"] || 0)
       receipt = extract_receipt(callback)
@@ -118,7 +139,10 @@ defmodule VirtualStageWeb.WebhookController do
 
           {:error, reason} ->
             Logger.error("[M-PESA] confirm failed: #{inspect(reason)}")
-            conn |> put_status(:service_unavailable) |> json(%{ResultCode: 1, ResultDesc: "Retry"})
+
+            conn
+            |> put_status(:service_unavailable)
+            |> json(%{ResultCode: 1, ResultDesc: "Retry"})
         end
       else
         Billing.fail_checkout(checkout_request_id)

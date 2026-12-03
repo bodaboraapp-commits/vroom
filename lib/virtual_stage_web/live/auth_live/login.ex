@@ -1,0 +1,255 @@
+defmodule VirtualStageWeb.AuthLive.Login do
+  @moduledoc """
+  Phone-OTP sign in. One Kenyan phone number, a 6 digit in-app/SMS code, then a
+  signed session handoff to `SessionController` (LiveViews cannot write the
+  session cookie themselves).
+  """
+
+  use VirtualStageWeb, :live_view
+
+  alias VirtualStage.Accounts
+  alias VirtualStageWeb.PreviewComponents, as: PC
+  alias VirtualStageWeb.UserAuth
+
+  def mount(_params, _session, socket) do
+    if socket.assigns[:current_user] do
+      {:ok, push_navigate(socket, to: "/explore")}
+    else
+      {:ok,
+       socket
+       |> assign(:page_title, "Sign in")
+       |> assign(:step, :phone)
+       |> assign(:phone, "")
+       |> assign(:otp, "")
+       |> assign(:dev_code, nil)
+       |> assign(:error, nil)
+       |> assign(:submitting, false)}
+    end
+  end
+
+  def handle_event("request_code", %{"phone" => phone}, socket) do
+    phone = Accounts.normalize_phone(phone)
+
+    socket =
+      if Accounts.valid_phone?(phone) do
+        case Accounts.send_otp(phone) do
+          {:ok, code} ->
+            socket
+            |> assign(:step, :otp)
+            |> assign(:phone, phone)
+            |> assign(:dev_code, if(dev_mode?() or test_mode?(), do: code, else: nil))
+            |> assign(:error, nil)
+
+          {:error, _reason} ->
+            assign(socket, :error, "We could not send a code to that number. Try again.")
+        end
+      else
+        assign(socket, :error, "Enter a valid Kenyan number, e.g. +254 712 345 678.")
+      end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("verify", %{"code" => code}, socket) do
+    case Accounts.verify_otp(socket.assigns.phone, code) do
+      {:ok, user} ->
+        token = UserAuth.login_token(user)
+        {:noreply, redirect(socket, to: "/auth/confirm?token=#{URI.encode_www_form(token)}")}
+
+      {:error, :invalid_code, attempts_left} ->
+        {:noreply,
+         socket
+         |> assign(:otp, "")
+         |> assign(:error, "That code is not right. #{attempts_left} attempts left.")}
+
+      {:error, :too_many_attempts} ->
+        {:noreply,
+         socket
+         |> assign(:step, :phone)
+         |> assign(:error, "Too many attempts. Request a fresh code.")}
+
+      {:error, :expired} ->
+        {:noreply,
+         socket
+         |> assign(:step, :phone)
+         |> assign(:error, "That code expired. Request a new one.")}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, :error, "Could not verify that code. Try again.")}
+    end
+  end
+
+  def handle_event("resend", _params, socket) do
+    send(self(), :resend)
+    {:noreply, assign(socket, :otp, "")}
+  end
+
+  def handle_event("change_phone", _params, socket) do
+    {:noreply, socket |> assign(:step, :phone) |> assign(:error, nil)}
+  end
+
+  def handle_event("goto", %{"screen" => _screen}, socket) do
+    {:noreply, socket}
+  end
+
+  def handle_info(:resend, socket) do
+    case Accounts.send_otp(socket.assigns.phone) do
+      {:ok, code} ->
+        {:noreply,
+         socket
+         |> assign(:dev_code, if(dev_mode?() or test_mode?(), do: code, else: nil))
+         |> assign(:error, nil)
+         |> put_flash(:info, "A new code is on its way.")}
+
+      {:error, _} ->
+        {:noreply, assign(socket, :error, "Could not resend. Try again in a moment.")}
+    end
+  end
+
+  defp dev_mode?, do: Application.get_env(:virtual_stage, :dev_routes, false)
+  defp test_mode?, do: Mix.env() == :test
+
+  def render(assigns) do
+    ~H"""
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+      <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-10 text-white shadow-sm">
+        <div class="flex items-center justify-between">
+          <PC.brand_mark class="size-11 text-brand-cyan-deep" />
+          <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
+            Kenya · commuter carpooling
+          </span>
+        </div>
+
+        <h1 class="mt-6 font-display text-3xl leading-tight font-extrabold tracking-tight">
+          Split the fuel.<br />Keep the good company.
+        </h1>
+        <p class="mt-2 max-w-[300px] text-sm leading-snug text-white/85">
+          Swipe through verified drivers on your corridor, pick your exact seat
+          and pay the driver directly at the stage.
+        </p>
+      </div>
+
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10">
+        <div :if={@step == :phone} class="space-y-5">
+          <div>
+            <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+              Step 1 of 2
+            </p>
+            <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
+              Enter your phone number
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              We will text you a 6 digit code. Your number is only shared with a
+              driver after a confirmed match.
+            </p>
+          </div>
+
+          <form id="phone-form" phx-submit="request_code" class="space-y-4">
+            <label class="block">
+              <span class="mb-1.5 block text-xs font-semibold text-brand-slate">Phone number</span>
+              <div class="flex min-h-14 items-center gap-2 rounded-2xl border border-slate-200 bg-app-mist px-4 focus-within:border-brand-cyan">
+                <span class="font-display text-sm font-bold text-brand-slate">🇰🇪 +254</span>
+                <input
+                  type="tel"
+                  name="phone"
+                  value={@phone}
+                  inputmode="numeric"
+                  autocomplete="tel-national"
+                  placeholder="712 345 678"
+                  class="min-h-12 w-full border-0 bg-transparent p-0 text-base font-semibold text-brand-slate placeholder:text-slate-400 focus:ring-0"
+                  required
+                />
+              </div>
+            </label>
+
+            <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
+
+            <button
+              type="submit"
+              phx-disable-with="Sending code…"
+              class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+            >
+              Send me a code
+            </button>
+          </form>
+
+          <p class="text-center text-xs leading-relaxed text-muted">
+            By continuing you agree to travel safely, verify the number plate at
+            the stage and pay fuel share directly with Lipa na Pochi.
+          </p>
+        </div>
+
+        <div :if={@step == :otp} class="space-y-5">
+          <div>
+            <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+              Step 2 of 2
+            </p>
+            <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
+              Enter the 6 digit code
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+              Sent to <span class="font-semibold text-brand-slate">{@phone}</span>.
+            </p>
+          </div>
+
+          <div
+            :if={@dev_code}
+            class="rounded-2xl bg-brand-cyan-soft px-3 py-2.5 text-sm text-brand-slate ring-1 ring-brand-cyan/25"
+          >
+            <span class="font-semibold">Dev mode:</span>
+            your code is <span class="font-mono font-bold">{@dev_code}</span>
+          </div>
+
+          <form id="otp-form" phx-submit="verify" class="space-y-4">
+            <input
+              type="text"
+              name="code"
+              value={@otp}
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              pattern="[0-9]{6}"
+              placeholder="••••••"
+              class="min-h-16 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-center font-display text-2xl font-bold tracking-[0.4em] text-brand-slate placeholder:tracking-[0.4em] focus:border-brand-cyan focus:ring-0"
+              required
+            />
+
+            <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
+
+            <button
+              type="submit"
+              phx-disable-with="Verifying…"
+              class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+            >
+              Verify and continue
+            </button>
+          </form>
+
+          <div class="flex items-center justify-between text-sm">
+            <button
+              type="button"
+              phx-click="change_phone"
+              class="min-h-11 font-semibold text-brand-slate"
+            >
+              Use another number
+            </button>
+            <button
+              type="button"
+              phx-click="resend"
+              class="min-h-11 font-semibold text-brand-cyan-deep"
+            >
+              Resend code
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
+          <.icon name="hero-shield-check" class="size-4 #{@tone_cyan}" />
+          Verified drivers · handshake PIN · zero-escrow payments
+        </div>
+      </div>
+    </div>
+    """
+  end
+end

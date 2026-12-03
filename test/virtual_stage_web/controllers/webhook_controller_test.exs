@@ -52,7 +52,11 @@ defmodule VirtualStageWeb.WebhookControllerTest do
     end
 
     test "unknown checkout ids are acknowledged so Daraja stops retrying", %{conn: conn} do
-      conn = post(conn, "/webhooks/mpesa", %{"Body" => %{"stkCallback" => %{"CheckoutRequestID" => "ws_UNKNOWN", "ResultCode" => 0}}})
+      conn =
+        post(conn, "/webhooks/mpesa", %{
+          "Body" => %{"stkCallback" => %{"CheckoutRequestID" => "ws_UNKNOWN", "ResultCode" => 0}}
+        })
+
       assert json_response(conn, 200)["ResultCode"] == 0
     end
   end
@@ -60,7 +64,11 @@ defmodule VirtualStageWeb.WebhookControllerTest do
   describe "POST /webhooks/kyc" do
     setup do
       previous = Application.get_env(:virtual_stage, :smile_id)
-      Application.put_env(:virtual_stage, :smile_id, api_key: "test-secret", partner_id: "partner-1")
+
+      Application.put_env(:virtual_stage, :smile_id,
+        api_key: "test-secret",
+        partner_id: "partner-1"
+      )
 
       on_exit(fn ->
         if previous do

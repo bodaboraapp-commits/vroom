@@ -64,15 +64,13 @@ defmodule VirtualStageWeb.PreviewComponents do
       |> assign(:size_class, Map.fetch!(@sizes, assigns.size))
 
     ~H"""
-    <div
-      class={[
-        "relative grid shrink-0 place-items-center rounded-full bg-gradient-to-br font-display font-bold text-white shadow-sm",
-        @tone_class,
-        @size_class,
-        @ring && "ring-2 ring-white",
-        @class
-      ]}
-    >
+    <div class={[
+      "relative grid shrink-0 place-items-center rounded-full bg-gradient-to-br font-display font-bold text-white shadow-sm",
+      @tone_class,
+      @size_class,
+      @ring && "ring-2 ring-white",
+      @class
+    ]}>
       <span class="tracking-tight">{@initials}</span>
     </div>
     """
@@ -86,8 +84,15 @@ defmodule VirtualStageWeb.PreviewComponents do
 
   def rating(assigns) do
     ~H"""
-    <span class={["inline-flex items-center gap-1 text-xs font-semibold", @light && "text-white", @class]}>
-      <.icon name="hero-star" class={["size-3.5 fill-amber-400 text-amber-400", @light && "text-white"]} />
+    <span class={[
+      "inline-flex items-center gap-1 text-xs font-semibold",
+      @light && "text-white",
+      @class
+    ]}>
+      <.icon
+        name="hero-star"
+        class={["size-3.5 fill-amber-400 text-amber-400", @light && "text-white"]}
+      />
       <span class="tabular-nums">{format_rating(@rating)}</span>
       <span :if={@rides} class={["font-normal", if(@light, do: "text-white/70", else: "text-muted")]}>
         · {@rides} rides
@@ -120,7 +125,10 @@ defmodule VirtualStageWeb.PreviewComponents do
 
   def status_bar(assigns) do
     ~H"""
-    <div class={["flex items-center justify-between px-6 pt-3 text-xs font-semibold text-white", @class]}>
+    <div class={[
+      "flex items-center justify-between px-6 pt-3 text-xs font-semibold text-white",
+      @class
+    ]}>
       <span class="tabular-nums tracking-wide">7:02</span>
       <div class="flex items-center gap-1.5">
         <.icon name="hero-signal" class="size-3.5" />
@@ -182,7 +190,10 @@ defmodule VirtualStageWeb.PreviewComponents do
       @tone == :on_white && "bg-mist/70 ring-1 ring-slate-100",
       @class
     ]}>
-      <div class={["flex items-stretch gap-3", if(@tone == :on_cyan, do: "text-white", else: "text-brand-slate")]}>
+      <div class={[
+        "flex items-stretch gap-3",
+        if(@tone == :on_cyan, do: "text-white", else: "text-brand-slate")
+      ]}>
         <div class="flex flex-col items-center pt-1.5">
           <span class="size-3.5 rounded-full border-2 border-current opacity-90"></span>
           <span class="my-1 w-0 flex-1 border-l-2 border-dashed border-current opacity-35"></span>
@@ -210,7 +221,13 @@ defmodule VirtualStageWeb.PreviewComponents do
       </div>
       <div
         :if={@meta}
-        class={["mt-3 flex items-center gap-2 border-t pt-2.5 text-xs", if(@tone == :on_cyan, do: "border-white/15 text-white/75", else: "border-slate-200/70 text-muted")]}
+        class={[
+          "mt-3 flex items-center gap-2 border-t pt-2.5 text-xs",
+          if(@tone == :on_cyan,
+            do: "border-white/15 text-white/75",
+            else: "border-slate-200/70 text-muted"
+          )
+        ]}
       >
         <.icon name="hero-clock" class="size-3.5" />
         <span>{@meta}</span>
@@ -281,10 +298,18 @@ defmodule VirtualStageWeb.PreviewComponents do
   attr :class, :any, default: nil
 
   def match_ring(assigns) do
-    assigns = assign(assigns, :style, "background: conic-gradient(#6EC6E2 #{assigns.percent}%, #E2E8F0 0)")
+    assigns =
+      assign(
+        assigns,
+        :style,
+        "background: conic-gradient(#6EC6E2 #{assigns.percent}%, #E2E8F0 0)"
+      )
 
     ~H"""
-    <div class={["relative grid place-items-center rounded-full p-[3px]", @size, @class]} style={@style}>
+    <div
+      class={["relative grid place-items-center rounded-full p-[3px]", @size, @class]}
+      style={@style}
+    >
       <div class="grid size-full place-items-center rounded-full bg-white">
         <span class="font-display text-xs font-bold tabular-nums text-brand-slate">{@percent}%</span>
       </div>
@@ -327,7 +352,10 @@ defmodule VirtualStageWeb.PreviewComponents do
       @tone == :dark && "bg-callout-navy text-white",
       @class
     ]}>
-      <span :if={@dot} class={["size-1.5 rounded-full bg-current", @tone == :warning && "animate-pulse"]}></span>
+      <span
+        :if={@dot}
+        class={["size-1.5 rounded-full bg-current", @tone == :warning && "animate-pulse"]}
+      ></span>
       {@label}
     </span>
     """
@@ -348,7 +376,8 @@ defmodule VirtualStageWeb.PreviewComponents do
       class={[
         "swipe-card relative rounded-[28px] bg-white p-5 shadow-float ring-1 ring-slate-100",
         @position == :top && "animate-card-in z-10",
-        @position == :next && "pointer-events-none absolute inset-x-3 top-3 scale-[0.96] opacity-60 blur-[0.4px]",
+        @position == :next &&
+          "pointer-events-none absolute inset-x-3 top-3 scale-[0.96] opacity-60 blur-[0.4px]",
         @class
       ]}
     >
@@ -398,6 +427,9 @@ defmodule VirtualStageWeb.PreviewComponents do
             {@trip.vehicle.make_model}
           </p>
           <p class="truncate text-xs text-muted">{@trip.vehicle.color} · {@trip.vehicle.plate}</p>
+          <p class="mt-1 inline-flex items-center gap-1 rounded-full bg-white px-1.5 py-0.5 text-xs font-medium text-brand-cyan-deep ring-1 ring-brand-cyan/15">
+            <.icon name="hero-sparkles" class="size-3" /> {Map.get(@trip, :seat_note, "AI layout")}
+          </p>
         </div>
         <div class="rounded-2xl bg-mist/70 px-3 py-2.5 ring-1 ring-slate-100">
           <p class="flex items-center gap-1 text-xs font-medium text-muted">
@@ -409,7 +441,11 @@ defmodule VirtualStageWeb.PreviewComponents do
       </div>
 
       <footer class="mt-4 flex flex-wrap items-center gap-1.5">
-        <.vibe_chip :if={@trip.women_only} label="Women only" class="bg-violet-50 text-violet-700 ring-violet-200" />
+        <.vibe_chip
+          :if={@trip.women_only}
+          label="Women only"
+          class="bg-violet-50 text-violet-700 ring-violet-200"
+        />
         <.vibe_chip :for={vibe <- @trip.vibes} label={vibe} />
       </footer>
 
@@ -467,119 +503,461 @@ defmodule VirtualStageWeb.PreviewComponents do
   """
   attr :selected, :list, default: []
   attr :booked, :list, default: []
-  attr :open, :list, default: ~w(front_left rear_left rear_middle rear_right)
+  attr :open, :list, default: nil
+  attr :layout, :atom, default: :sedan, values: [:sedan, :hatch]
   attr :driver, :map, required: true
   attr :traveler, :map, required: true
   attr :event, :string, default: "select_seat"
   attr :class, :any, default: nil
 
   def seat_map(assigns) do
+    layout = if assigns.layout == :hatch, do: :hatch, else: :sedan
+    seats = layout_seats(layout)
+
+    assigns =
+      assigns
+      |> assign(:layout, layout)
+      |> assign(:seats, seats)
+      |> assign(:offsets, seat_offsets(layout))
+      |> assign(:open, assigns.open || seats)
+
     ~H"""
     <div class={["relative mx-auto w-[202px]", @class]}>
-      <div class="relative h-[326px] rounded-[46px] border-[3px] border-slate-200 bg-gradient-to-b from-white via-white to-slate-50 shadow-[inset_0_2px_22px_rgba(148,163,184,0.18)]">
-        <div class="absolute inset-x-5 top-2 h-14 rounded-[26px] border border-sky-100 bg-gradient-to-b from-sky-50/90 to-white"></div>
-        <div class="absolute inset-x-7 top-[86px] bottom-[84px] rounded-[30px] border border-slate-100 bg-white/60"></div>
-        <div class="absolute inset-x-7 bottom-2 h-12 rounded-[24px] border border-slate-100 bg-slate-50"></div>
-        <div class="absolute left-1/2 top-[112px] h-20 w-0.5 -translate-x-1/2 rounded-full bg-slate-100"></div>
+      <p class="mb-1 text-center text-xs font-semibold tracking-[0.2em] text-muted uppercase">
+        Front
+      </p>
 
-        <div class="absolute right-[26px] top-[56px] size-7 rounded-full border-2 border-slate-200">
-          <div class="absolute inset-[6px] rounded-full border border-slate-200"></div>
-          <div class="absolute inset-x-[6px] top-1/2 h-px -translate-y-1/2 bg-slate-200"></div>
-        </div>
+      <div class="relative">
+        <svg
+          viewBox="0 0 220 330"
+          class="w-full drop-shadow-[0_22px_26px_rgba(30,41,59,0.16)]"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient
+              id="vs-car-body"
+              x1="40"
+              y1="0"
+              x2="180"
+              y2="330"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stop-color="#FFFFFF" />
+              <stop offset="0.55" stop-color="#F8FAFC" />
+              <stop offset="1" stop-color="#EEF2F7" />
+            </linearGradient>
+            <linearGradient
+              id="vs-car-glass"
+              x1="60"
+              y1="20"
+              x2="160"
+              y2="60"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stop-color="#DDF3FA" />
+              <stop offset="1" stop-color="#F0F9FC" />
+            </linearGradient>
+            <linearGradient
+              id="vs-car-seat"
+              x1="40"
+              y1="100"
+              x2="180"
+              y2="270"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stop-color="#F1F5F9" />
+              <stop offset="1" stop-color="#E2E8F0" />
+            </linearGradient>
+            <linearGradient
+              id="vs-car-headrest"
+              x1="40"
+              y1="80"
+              x2="180"
+              y2="200"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stop-color="#E2E8F0" />
+              <stop offset="1" stop-color="#CBD5E1" />
+            </linearGradient>
+          </defs>
 
-        <div class="absolute top-[82px] right-3 flex w-12 flex-col items-center">
+          <ellipse cx="110" cy="320" rx="86" ry="9" fill="#0F172A" opacity="0.1" />
+
+          <%!-- wheels --%>
+          <rect x="5" y="102" width="11" height="38" rx="5.5" fill="#1E293B" />
+          <rect x="204" y="102" width="11" height="38" rx="5.5" fill="#1E293B" />
+          <rect x="5" y="226" width="11" height="38" rx="5.5" fill="#1E293B" />
+          <rect x="204" y="226" width="11" height="38" rx="5.5" fill="#1E293B" />
+
+          <%!-- body --%>
+          <path
+            d="M64 8C90 2 130 2 156 8C184 14 198 38 201 68L204 108C206 148 206 222 203 262C200 300 186 320 160 326C130 333 90 333 60 326C34 320 20 300 17 262C14 222 14 148 16 108L19 68C22 38 36 14 64 8Z"
+            fill="url(#vs-car-body)"
+            stroke="#B8C4D2"
+            stroke-width="2.4"
+          />
+
+          <%!-- mirrors --%>
+          <rect x="8" y="66" width="14" height="9" rx="4.5" fill="#CBD5E1" />
+          <rect x="198" y="66" width="14" height="9" rx="4.5" fill="#CBD5E1" />
+
+          <%!-- headlights / taillights --%>
+          <path
+            d="M42 16C54 10 66 8 78 7"
+            stroke="#FDE68A"
+            stroke-width="3.4"
+            stroke-linecap="round"
+            opacity="0.8"
+          />
+          <path
+            d="M142 7C154 8 166 10 178 16"
+            stroke="#FDE68A"
+            stroke-width="3.4"
+            stroke-linecap="round"
+            opacity="0.8"
+          />
+          <rect x="33" y="310" width="30" height="6" rx="3" fill="#FCA5A5" opacity="0.9" />
+          <rect x="157" y="310" width="30" height="6" rx="3" fill="#FCA5A5" opacity="0.9" />
+          <rect x="96" y="309" width="28" height="10" rx="3" fill="#FFFFFF" stroke="#CBD5E1" />
+
+          <%!-- windshield + rear window --%>
+          <path
+            d="M48 30C76 20 144 20 172 30L178 52C146 42 74 42 42 52Z"
+            fill="url(#vs-car-glass)"
+            stroke="#BFD9E4"
+            stroke-width="1.4"
+          />
+          <path
+            d="M46 276C74 286 146 286 174 276L178 260C146 270 74 270 42 260Z"
+            fill="url(#vs-car-glass)"
+            stroke="#BFD9E4"
+            stroke-width="1.4"
+          />
+
+          <%!-- cabin headliner --%>
+          <rect x="30" y="54" width="160" height="236" rx="40" fill="#FFFFFF" opacity="0.56" />
+
+          <%!-- dashboard + RHD steering wheel --%>
+          <path
+            d="M30 58C70 50 150 50 190 58L194 82C150 74 70 74 26 82Z"
+            fill="#E9EFF5"
+            stroke="#D8E1E9"
+            stroke-width="1.2"
+          />
+          <g transform="translate(160 80)">
+            <circle r="15" fill="#F8FAFC" stroke="#94A3B8" stroke-width="4" />
+            <circle r="5" fill="#CBD5E1" />
+            <line x1="-14" y1="0" x2="-5" y2="0" stroke="#94A3B8" stroke-width="3.2" />
+            <line x1="14" y1="0" x2="5" y2="0" stroke="#94A3B8" stroke-width="3.2" />
+            <line x1="0" y1="14" x2="0" y2="5" stroke="#94A3B8" stroke-width="3.2" />
+          </g>
+
+          <%!-- front bucket seats --%>
+          <g>
+            <rect x="45" y="86" width="30" height="15" rx="7" fill="url(#vs-car-headrest)" />
+            <rect
+              x="30"
+              y="103"
+              width="60"
+              height="54"
+              rx="16"
+              fill="url(#vs-car-seat)"
+              stroke="#CBD5E1"
+              stroke-width="1.3"
+            />
+            <rect x="30" y="105" width="9" height="48" rx="4.5" fill="#E2E8F0" />
+            <rect x="81" y="105" width="9" height="48" rx="4.5" fill="#E2E8F0" />
+            <path
+              d="M44 118H76M44 126H76M44 134H76"
+              stroke="#CBD5E1"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-dasharray="2 4"
+            />
+            <path
+              d="M90 108L58 148"
+              stroke="#94A3B8"
+              stroke-width="3"
+              stroke-linecap="round"
+              opacity="0.35"
+            />
+          </g>
+          <g>
+            <rect x="145" y="86" width="30" height="15" rx="7" fill="url(#vs-car-headrest)" />
+            <rect
+              x="130"
+              y="103"
+              width="60"
+              height="54"
+              rx="16"
+              fill="url(#vs-car-seat)"
+              stroke="#CBD5E1"
+              stroke-width="1.3"
+            />
+            <rect x="130" y="105" width="9" height="48" rx="4.5" fill="#E2E8F0" />
+            <rect x="181" y="105" width="9" height="48" rx="4.5" fill="#E2E8F0" />
+            <path
+              d="M144 118H176M144 126H176M144 134H176"
+              stroke="#CBD5E1"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-dasharray="2 4"
+            />
+            <path
+              d="M130 108L162 148"
+              stroke="#94A3B8"
+              stroke-width="3"
+              stroke-linecap="round"
+              opacity="0.35"
+            />
+          </g>
+
+          <%!-- centre console --%>
+          <rect
+            x="99"
+            y="100"
+            width="22"
+            height="86"
+            rx="11"
+            fill="#E9EFF5"
+            stroke="#D8E1E9"
+            stroke-width="1.2"
+          />
+          <circle cx="110" cy="120" r="4" fill="#64748B" />
+          <rect x="104" y="132" width="12" height="24" rx="6" fill="#CBD5E1" />
+          <circle cx="105" cy="166" r="4" fill="#FFFFFF" stroke="#CBD5E1" />
+          <circle cx="115" cy="166" r="4" fill="#FFFFFF" stroke="#CBD5E1" />
+
+          <%!-- rear bench: 4-seat sedan --%>
+          <%= if @layout == :sedan do %>
+            <g>
+              <rect x="39" y="185" width="28" height="14" rx="6" fill="url(#vs-car-headrest)" />
+              <rect x="99" y="185" width="28" height="14" rx="6" fill="url(#vs-car-headrest)" />
+              <rect x="159" y="185" width="28" height="14" rx="6" fill="url(#vs-car-headrest)" />
+              <rect
+                x="28"
+                y="202"
+                width="54"
+                height="58"
+                rx="14"
+                fill="url(#vs-car-seat)"
+                stroke="#CBD5E1"
+                stroke-width="1.3"
+              />
+              <rect
+                x="88"
+                y="202"
+                width="54"
+                height="58"
+                rx="14"
+                fill="url(#vs-car-seat)"
+                stroke="#CBD5E1"
+                stroke-width="1.3"
+              />
+              <rect
+                x="148"
+                y="202"
+                width="54"
+                height="58"
+                rx="14"
+                fill="url(#vs-car-seat)"
+                stroke="#CBD5E1"
+                stroke-width="1.3"
+              />
+              <path
+                d="M42 216H70M42 224H70M102 216H130M102 224H130M162 216H190M162 224H190"
+                stroke="#CBD5E1"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-dasharray="2 4"
+              />
+              <path
+                d="M30 206L56 250M90 206L116 250M150 206L176 250"
+                stroke="#94A3B8"
+                stroke-width="3"
+                stroke-linecap="round"
+                opacity="0.32"
+              />
+            </g>
+          <% else %>
+            <%!-- 3-seat hatchback: middle seat replaced by a fold-down armrest --%>
+            <g>
+              <rect x="47" y="185" width="28" height="14" rx="6" fill="url(#vs-car-headrest)" />
+              <rect x="147" y="185" width="28" height="14" rx="6" fill="url(#vs-car-headrest)" />
+              <rect
+                x="34"
+                y="202"
+                width="66"
+                height="58"
+                rx="15"
+                fill="url(#vs-car-seat)"
+                stroke="#CBD5E1"
+                stroke-width="1.3"
+              />
+              <rect
+                x="120"
+                y="202"
+                width="66"
+                height="58"
+                rx="15"
+                fill="url(#vs-car-seat)"
+                stroke="#CBD5E1"
+                stroke-width="1.3"
+              />
+              <path
+                d="M48 216H84M48 224H84M128 216H164M128 224H164"
+                stroke="#CBD5E1"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-dasharray="2 4"
+              />
+              <path
+                d="M36 206L68 250M158 206L126 250"
+                stroke="#94A3B8"
+                stroke-width="3"
+                stroke-linecap="round"
+                opacity="0.32"
+              />
+              <rect
+                x="98"
+                y="202"
+                width="24"
+                height="52"
+                rx="10"
+                fill="#E2E8F0"
+                stroke="#CBD5E1"
+                stroke-width="1.2"
+              />
+              <circle cx="110" cy="222" r="4" fill="#FFFFFF" stroke="#CBD5E1" />
+              <circle cx="110" cy="236" r="4" fill="#FFFFFF" stroke="#CBD5E1" />
+            </g>
+          <% end %>
+
+          <%!-- door panels + rear trunk mat --%>
+          <path
+            d="M22 130C20 170 20 230 22 262"
+            stroke="#E9EFF5"
+            stroke-width="5"
+            stroke-linecap="round"
+          />
+          <path
+            d="M198 130C200 170 200 230 198 262"
+            stroke="#E9EFF5"
+            stroke-width="5"
+            stroke-linecap="round"
+          />
+          <rect x="52" y="294" width="116" height="14" rx="7" fill="#F1F5F9" stroke="#E2E8F0" />
+        </svg>
+
+        <%!-- Driver sits front-right in a right-hand-drive car --%>
+        <div class="absolute z-10 flex w-12 flex-col items-center" style="left: 124px; top: 92px;">
+          <span class="mb-1 rounded-full bg-callout-navy px-1.5 py-0.5 text-xs font-semibold leading-none text-white shadow-sm">
+            Driver
+          </span>
           <.avatar initials={@driver.initials} tone={@driver.tone} size="md" ring />
-          <span class="mt-1 text-xs font-semibold text-muted">Driver</span>
         </div>
 
-        <.seat_hotspot
-          :for={seat <- ~w(front_left rear_left rear_middle rear_right)}
-          seat={seat}
-          selected={@selected}
-          booked={@booked}
-          open={@open}
-          traveler={@traveler}
-          driver={@driver}
-          event={@event}
-        />
+        <button
+          :for={seat <- @seats}
+          type="button"
+          phx-click={@event}
+          phx-value-seat={seat}
+          disabled={seat in @booked}
+          aria-label={seat_label(seat, seat_state(seat, @selected, @booked, @open))}
+          class="seat-hotspot absolute grid size-12 place-items-center rounded-full"
+          style={seat_style(@offsets, seat)}
+        >
+          <span
+            :if={seat_state(seat, @selected, @booked, @open) == :open}
+            class="grid size-12 place-items-center rounded-full bg-brand-cyan text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.35),0_10px_18px_-12px_rgba(78,166,196,0.8)]"
+          >
+            <.icon name="hero-plus" class="size-5" />
+          </span>
 
-        <div class="absolute bottom-4 left-1/2 -translate-x-1/2">
-          <p class="text-xs font-medium text-muted/90">RHD · top view</p>
-        </div>
+          <span
+            :if={seat_state(seat, @selected, @booked, @open) == :selected}
+            class="grid size-12 place-items-center rounded-full bg-brand-slate text-white ring-4 ring-brand-cyan"
+          >
+            <span class="font-display text-xs font-bold">{@traveler.initials}</span>
+          </span>
+
+          <span
+            :if={seat_state(seat, @selected, @booked, @open) == :booked}
+            class="grid size-12 place-items-center rounded-full bg-violet-400 text-white ring-2 ring-white"
+          >
+            <span class="font-display text-xs font-bold">{passenger_initials(seat, @booked)}</span>
+          </span>
+
+          <span
+            :if={seat_state(seat, @selected, @booked, @open) == :closed}
+            class="grid size-12 place-items-center rounded-full border-2 border-dashed border-slate-300 bg-white/80 text-slate-300"
+          >
+            <.icon name="hero-minus" class="size-4" />
+          </span>
+        </button>
+
+        <span class="absolute right-16 bottom-[58px] rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium text-muted shadow-sm">
+          {if @layout == :hatch, do: "3 seats", else: "4 seats"} · RHD
+        </span>
       </div>
+
+      <p class="mt-1 text-center text-xs font-medium text-muted/90">
+        AI layout · {seat_layout_label(@layout)}
+      </p>
     </div>
     """
   end
 
-  attr :seat, :string, required: true
-  attr :selected, :list, required: true
-  attr :booked, :list, required: true
-  attr :open, :list, required: true
-  attr :traveler, :map, required: true
-  attr :driver, :map, required: true
-  attr :event, :string, required: true
+  defp layout_seats(:hatch), do: ~w(front_left rear_left rear_right)
 
-  defp seat_hotspot(assigns) do
-    assigns =
-      assigns
-      |> assign(:position, seat_position(assigns.seat))
-      |> assign(:state, seat_state(assigns))
+  defp layout_seats(:sedan), do: ~w(front_left rear_left rear_middle rear_right)
 
-    ~H"""
-    <button
-      type="button"
-      phx-click={@event}
-      phx-value-seat={@seat}
-      disabled={@state == :booked}
-      aria-label={seat_label(@seat, @state)}
-      class={["seat-hotspot absolute grid size-12 place-items-center rounded-full text-white", @position]}
-    >
-      <span :if={@state == :open} class="grid size-12 place-items-center rounded-full bg-brand-cyan shadow-cyan">
-        <.icon name="hero-plus" class="size-5" />
-      </span>
-
-      <span
-        :if={@state == :selected}
-        class="grid size-12 place-items-center rounded-full bg-brand-slate ring-4 ring-brand-cyan"
-      >
-        <span class="font-display text-xs font-bold">{@traveler.initials}</span>
-      </span>
-
-      <span
-        :if={@state == :booked}
-        class="grid size-12 place-items-center rounded-full bg-violet-400 ring-2 ring-white"
-      >
-        <span class="font-display text-xs font-bold">JK</span>
-      </span>
-
-      <span
-        :if={@state == :closed}
-        class="grid size-12 place-items-center rounded-full border-2 border-dashed border-slate-300 bg-white/70 text-slate-300"
-      >
-        <.icon name="hero-minus" class="size-4" />
-      </span>
-    </button>
-    """
+  defp seat_offsets(:hatch) do
+    %{
+      "front_left" => {31, 90},
+      "rear_left" => {37, 189},
+      "rear_right" => {117, 189}
+    }
   end
 
-  defp seat_position("front_left"), do: "top-[82px] left-3"
-  defp seat_position("rear_left"), do: "bottom-[64px] left-3"
-  defp seat_position("rear_middle"), do: "bottom-[64px] left-1/2 -translate-x-1/2"
-  defp seat_position("rear_right"), do: "bottom-[64px] right-3"
+  defp seat_offsets(:sedan) do
+    %{
+      "front_left" => {31, 90},
+      "rear_left" => {26, 189},
+      "rear_middle" => {77, 189},
+      "rear_right" => {128, 189}
+    }
+  end
 
-  defp seat_state(assigns) do
+  defp seat_style(offsets, seat) do
+    {left, top} = Map.fetch!(offsets, seat)
+    "left: #{left}px; top: #{top}px"
+  end
+
+  defp seat_state(seat, selected, booked, open) do
     cond do
-      assigns.seat in assigns.booked -> :booked
-      assigns.seat in assigns.selected -> :selected
-      assigns.seat in assigns.open -> :open
+      seat in booked -> :booked
+      seat in selected -> :selected
+      seat in open -> :open
       true -> :closed
     end
+  end
+
+  defp passenger_initials(seat, booked) do
+    index = Enum.find_index(booked, &(&1 == seat)) || 0
+    Enum.at(["JK", "NM", "AW"], rem(index, 3))
   end
 
   defp seat_label(seat, state) do
     name = seat |> String.replace("_", " ") |> String.capitalize()
     "#{name} seat — #{state}"
   end
+
+  def seat_layout_label(:hatch), do: "3-seat hatchback"
+  def seat_layout_label(_layout), do: "4-seat sedan"
+
+  def seat_layout_seats(:hatch), do: layout_seats(:hatch)
+  def seat_layout_seats(_layout), do: layout_seats(:sedan)
 
   @doc "4-digit handshake PIN boxes."
   attr :pin, :string, required: true
@@ -608,9 +986,14 @@ defmodule VirtualStageWeb.PreviewComponents do
 
   def pochi_card(assigns) do
     ~H"""
-    <div class={["relative overflow-hidden rounded-[28px] bg-callout-navy p-5 text-white shadow-float", @class]}>
-      <div class="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full bg-brand-cyan/25 blur-2xl"></div>
-      <div class="pointer-events-none absolute -bottom-20 -left-10 size-44 rounded-full bg-brand-cyan/10 blur-2xl"></div>
+    <div class={[
+      "relative overflow-hidden rounded-[28px] bg-callout-navy p-5 text-white shadow-float",
+      @class
+    ]}>
+      <div class="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full bg-brand-cyan/25 blur-2xl">
+      </div>
+      <div class="pointer-events-none absolute -bottom-20 -left-10 size-44 rounded-full bg-brand-cyan/10 blur-2xl">
+      </div>
 
       <div class="relative flex items-start justify-between">
         <div>
@@ -634,7 +1017,10 @@ defmodule VirtualStageWeb.PreviewComponents do
       <div class="relative mt-4 flex items-center justify-between gap-2 rounded-2xl bg-white/8 p-2 pl-3.5 ring-1 ring-white/10">
         <div class="min-w-0">
           <p class="text-xs text-white/55">Pochi number</p>
-          <p id={"#{@id}-value"} class="truncate font-display text-base font-semibold tracking-wide tabular-nums">
+          <p
+            id={"#{@id}-value"}
+            class="truncate font-display text-base font-semibold tracking-wide tabular-nums"
+          >
             {@phone}
           </p>
         </div>
@@ -656,7 +1042,10 @@ defmodule VirtualStageWeb.PreviewComponents do
         >
           <.icon name="hero-phone" class="size-3.5" /> Dial *334#
         </a>
-        <span :if={@tracking} class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white ring-1 ring-white/15">
+        <span
+          :if={@tracking}
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white ring-1 ring-white/15"
+        >
           <.icon name="hero-map-pin" class="size-3.5" /> Live track on
         </span>
       </div>
@@ -683,7 +1072,10 @@ defmodule VirtualStageWeb.PreviewComponents do
       |> assign(:label, format_clock(assigns.seconds))
 
     ~H"""
-    <div class={["relative grid size-[72px] place-items-center rounded-full p-[3px]", @class]} style={@style}>
+    <div
+      class={["relative grid size-[72px] place-items-center rounded-full p-[3px]", @class]}
+      style={@style}
+    >
       <div class="grid size-full place-items-center rounded-full bg-white">
         <div class="text-center">
           <span class="block font-display text-sm font-bold tabular-nums text-brand-slate">{@label}</span>
@@ -812,11 +1204,21 @@ defmodule VirtualStageWeb.PreviewComponents do
         @from == :traveler && "rounded-tr-md bg-brand-slate text-white",
         @from == :ai && "rounded-tl-md bg-brand-cyan-soft text-brand-slate ring-1 ring-brand-cyan/25"
       ]}>
-        <p :if={@from == :ai} class="mb-1 flex items-center gap-1 text-xs font-bold text-brand-cyan-deep">
+        <p
+          :if={@from == :ai}
+          class="mb-1 flex items-center gap-1 text-xs font-bold text-brand-cyan-deep"
+        >
           <.icon name="hero-sparkles" class="size-3.5" /> AI meetup tip
         </p>
         <p>{@text}</p>
-        <p :if={@at} class={["mt-1 text-xs tabular-nums", @from == :traveler && "text-white/60", @from != :traveler && "text-muted"]}>
+        <p
+          :if={@at}
+          class={[
+            "mt-1 text-xs tabular-nums",
+            @from == :traveler && "text-white/60",
+            @from != :traveler && "text-muted"
+          ]}
+        >
           {@at}
         </p>
       </div>
@@ -858,7 +1260,8 @@ defmodule VirtualStageWeb.PreviewComponents do
         "flex min-h-13 w-full items-center justify-center gap-2 rounded-full px-5 py-4 font-display text-base font-semibold transition active:scale-[0.98] disabled:opacity-50",
         @variant == :cyan && "bg-brand-cyan text-callout-navy shadow-cyan hover:brightness-105",
         @variant == :slate && "bg-brand-slate text-white shadow-md hover:bg-[#344253]",
-        @variant == :white && "bg-white text-brand-slate shadow-md ring-1 ring-white/40 hover:bg-slate-50",
+        @variant == :white &&
+          "bg-white text-brand-slate shadow-md ring-1 ring-white/40 hover:bg-slate-50",
         @variant == :ghost && "bg-mist text-brand-slate ring-1 ring-slate-200 hover:bg-slate-100",
         @class
       ]}
@@ -870,11 +1273,16 @@ defmodule VirtualStageWeb.PreviewComponents do
     """
   end
 
-  defp format_rating(rating) when is_float(rating), do: :erlang.float_to_binary(rating, decimals: 1)
+  defp format_rating(rating) when is_float(rating),
+    do: :erlang.float_to_binary(rating, decimals: 1)
+
   defp format_rating(rating), do: to_string(rating)
 
   defp format_money(amount) when is_integer(amount), do: Integer.to_string(amount)
-  defp format_money(amount) when is_float(amount), do: :erlang.float_to_binary(amount, decimals: 0)
+
+  defp format_money(amount) when is_float(amount),
+    do: :erlang.float_to_binary(amount, decimals: 0)
+
   defp format_money(amount), do: to_string(amount)
 
   defp format_clock(seconds) do

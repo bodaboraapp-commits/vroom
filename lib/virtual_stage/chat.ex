@@ -42,7 +42,13 @@ defmodule VirtualStage.Chat do
       |> case do
         {:ok, message} ->
           message = Repo.preload(message, [:sender])
-          Phoenix.PubSub.broadcast(VirtualStage.PubSub, "booking:#{booking.id}", {:new_message, message})
+
+          Phoenix.PubSub.broadcast(
+            VirtualStage.PubSub,
+            "booking:#{booking.id}",
+            {:new_message, message}
+          )
+
           {:ok, message}
 
         error ->

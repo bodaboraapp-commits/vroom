@@ -1,0 +1,311 @@
+defmodule VirtualStageWeb.SettingsLive.Index do
+  @moduledoc """
+  Commuter settings: profile + vibes, Lipa na Pochi number, vehicle summary,
+  Web Push notifications and sign out.
+  """
+
+  use VirtualStageWeb, :live_view
+
+  alias VirtualStage.{Accounts, Transit}
+  alias VirtualStage.Accounts.User
+  alias VirtualStage.Transit.Vehicle
+  alias VirtualStageWeb.PreviewComponents, as: PC
+
+  @vibe_tags ["Quiet Ride", "Chatty", "Music On", "AC On", "No Smoking"]
+
+  def mount(_params, _session, socket) do
+    user = socket.assigns.current_user
+    vehicle = Transit.get_vehicle_for(user)
+
+    {:ok,
+     socket
+     |> assign(:page_title, "Settings")
+     |> assign(:user, user)
+     |> assign(:vehicle, vehicle)
+     |> assign(:vibe_tags, @vibe_tags)
+     |> assign(:selected_vibes, user.vibe_tags || [])
+     |> assign(:profile_form, to_form(User.profile_changeset(user, %{}), as: :profile))
+     |> assign(
+       :vehicle_form,
+       to_form(Vehicle.changeset(vehicle || %Vehicle{}, %{}), as: :vehicle)
+     )
+     |> assign(:vapid_public_key, VirtualStage.Services.Push.public_key())
+     |> assign(:push_enabled, not is_nil(user.push_subscription))
+     |> assign(:error, nil)}
+  end
+
+  def handle_event("toggle_vibe", %{"vibe" => vibe}, socket) do
+    selected =
+      if vibe in socket.assigns.selected_vibes do
+        List.delete(socket.assigns.selected_vibes, vibe)
+      else
+        socket.assigns.selected_vibes ++ [vibe]
+      end
+
+    {:noreply, assign(socket, :selected_vibes, selected)}
+  end
+
+  def handle_event("save_profile", %{"profile" => params}, socket) do
+    params = Map.put(params, "vibe_tags", socket.assigns.selected_vibes)
+
+    case Accounts.update_profile(socket.assigns.user, params) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> assign(:user, user)
+         |> put_flash(:info, "Profile updated.")}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :profile_form, to_form(changeset, as: :profile))}
+    end
+  end
+
+  def handle_event("save_vehicle", %{"vehicle" => params}, socket) do
+    result =
+      case socket.assigns.vehicle do
+        nil -> Transit.create_vehicle(socket.assigns.user, params)
+        vehicle -> Transit.update_vehicle(vehicle, params)
+      end
+
+    case result do
+      {:ok, vehicle} ->
+        {:noreply,
+         socket
+         |> assign(:vehicle, vehicle)
+         |> put_flash(:info, "Vehicle updated.")}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :vehicle_form, to_form(changeset, as: :vehicle))}
+    end
+  end
+
+  def handle_event("push_subscribed", %{"endpoint" => endpoint, "keys" => keys}, socket) do
+    case Accounts.store_push_subscription(socket.assigns.user, %{
+           "endpoint" => endpoint,
+           "keys" => keys
+         }) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> assign(:user, user)
+         |> assign(:push_enabled, true)
+         |> put_flash(:info, "Push notifications are on for matches and PIN alerts.")}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Could not save the push subscription.")}
+    end
+  end
+
+  def handle_event("push_denied", _params, socket) do
+    {:noreply, put_flash(socket, :error, "Notifications were blocked in the browser.")}
+  end
+
+  def handle_event("push_unavailable", _params, socket) do
+    {:noreply, put_flash(socket, :error, "Push is not available on this browser.")}
+  end
+
+  def handle_event("push_failed", _params, socket) do
+    {:noreply, put_flash(socket, :error, "Could not enable push notifications.")}
+  end
+
+  def handle_event("goto", %{"screen" => screen}, socket) do
+    {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  end
+
+  defp nav_path("wallet", _), do: "/wallet"
+  defp nav_path("drive", _), do: "/driver"
+
+  defp nav_path("ride", user) do
+    case Transit.active_ride_for(user) do
+      nil -> "/explore"
+      booking -> "/rides/#{booking.id}"
+    end
+  end
+
+  defp nav_path(_, _), do: "/explore"
+
+  def render(assigns) do
+    ~H"""
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+      <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm">
+        <PC.status_bar />
+        <div class="mt-4 flex items-center gap-4">
+          <PC.avatar
+            initials={VirtualStageWeb.ViewModels.initials(@user.full_name)}
+            tone={VirtualStageWeb.ViewModels.tone_for(@user.id)}
+            size="lg"
+            ring
+          />
+          <div>
+            <h1 class="font-display text-xl font-extrabold">{@user.full_name}</h1>
+            <p class="text-xs text-white/80">
+              {@user.phone_number} · {if @user.kyc_status == :verified,
+                do: "Verified",
+                else: "Unverified"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+        <section>
+          <h2 class="font-display text-base font-bold text-brand-slate">Profile</h2>
+          <.form
+            for={@profile_form}
+            id="settings-profile-form"
+            phx-submit="save_profile"
+            class="mt-2 space-y-3"
+          >
+            <.input field={@profile_form[:full_name]} label="Full name" />
+            <div>
+              <label for="settings-pochi" class="mb-1.5 block text-xs font-semibold text-brand-slate">
+                Lipa na Pochi number
+              </label>
+              <input
+                id="settings-pochi"
+                type="tel"
+                name="profile[pochi_phone_number]"
+                value={@profile_form[:pochi_phone_number].value}
+                inputmode="numeric"
+                placeholder="+254 712 345 678"
+                class="min-h-12 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+              />
+            </div>
+
+            <div>
+              <p class="mb-2 text-xs font-semibold text-brand-slate">Commuter vibes</p>
+              <div class="flex flex-wrap gap-2">
+                <%= for vibe <- @vibe_tags do %>
+                  <button
+                    type="button"
+                    phx-click="toggle_vibe"
+                    phx-value-vibe={vibe}
+                    class={[
+                      "min-h-10 rounded-full px-3.5 text-xs font-semibold ring-1 transition",
+                      if(vibe in @selected_vibes,
+                        do: "bg-brand-cyan text-white ring-brand-cyan",
+                        else: "bg-app-mist text-brand-slate ring-slate-200"
+                      )
+                    ]}
+                  >
+                    {vibe}
+                  </button>
+                <% end %>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              phx-disable-with="Saving…"
+              class="min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
+            >
+              Save profile
+            </button>
+          </.form>
+        </section>
+
+        <section class="mt-6">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-brand-slate">Vehicle</h2>
+            <span class="rounded-full bg-app-mist px-2.5 py-1 text-xs text-muted">
+              {if @vehicle, do: "Registered", else: "Optional"}
+            </span>
+          </div>
+          <.form
+            for={@vehicle_form}
+            id="settings-vehicle-form"
+            phx-submit="save_vehicle"
+            class="mt-2 space-y-3"
+          >
+            <.input field={@vehicle_form[:make_model]} label="Make & model" placeholder="Toyota Axio" />
+            <div class="grid grid-cols-2 gap-3">
+              <.input field={@vehicle_form[:color]} label="Colour" placeholder="Silver" />
+              <.input
+                field={@vehicle_form[:license_plate]}
+                label="Number plate"
+                placeholder="KDA 123X"
+              />
+            </div>
+            <.input
+              field={@vehicle_form[:car_photo_url]}
+              label="Car photo URL"
+              placeholder="/images/logo.svg"
+            />
+            <.input
+              field={@vehicle_form[:max_seats]}
+              label="Seats (1-4)"
+              type="number"
+              min="1"
+              max="4"
+            />
+            <button
+              type="submit"
+              class="min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
+            >
+              Save vehicle
+            </button>
+          </.form>
+        </section>
+
+        <section class="mt-6">
+          <h2 class="font-display text-base font-bold text-brand-slate">Notifications</h2>
+          <div class="mt-2 flex items-center justify-between rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
+            <div>
+              <p class="text-sm font-semibold text-brand-slate">Match & PIN alerts</p>
+              <p class="text-xs text-muted">Web push, SMS fallback when the app is closed.</p>
+            </div>
+            <button
+              id="push-subscribe"
+              type="button"
+              phx-hook="PushSubscribe"
+              data-vapid-public-key={@vapid_public_key}
+              class={[
+                "min-h-11 rounded-full px-4 text-xs font-semibold ring-1",
+                if(@push_enabled,
+                  do: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+                  else: "bg-white text-brand-slate ring-slate-200"
+                )
+              ]}
+            >
+              {if @push_enabled, do: "Enabled", else: "Enable"}
+            </button>
+          </div>
+        </section>
+
+        <section class="mt-6">
+          <a
+            href="/verify"
+            class="flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
+          >
+            <span class="flex items-center gap-2">
+              <.icon name="hero-identification" class="size-4 text-brand-cyan-deep" />
+              Selfie verification
+            </span>
+            <span class="text-xs text-muted">{@user.kyc_status}</span>
+          </a>
+          <a
+            :if={@user.role == :admin}
+            href="/admin"
+            class="mt-2 flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
+          >
+            <span class="flex items-center gap-2">
+              <.icon name="hero-cog-6-tooth" class="size-4 text-brand-cyan-deep" /> Admin center
+            </span>
+            <.icon name="hero-chevron-right" class="size-4 text-slate-400" />
+          </a>
+        </section>
+
+        <a
+          href="/logout"
+          class="mt-6 block min-h-12 rounded-full bg-white py-3 text-center text-sm font-semibold text-rose-600 ring-1 ring-slate-200"
+        >
+          Sign out
+        </a>
+      </div>
+
+      <PC.bottom_nav active={:home} />
+    </div>
+    """
+  end
+end

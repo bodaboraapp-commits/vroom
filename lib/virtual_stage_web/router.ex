@@ -1,6 +1,8 @@
 defmodule VirtualStageWeb.Router do
   use VirtualStageWeb, :router
 
+  alias VirtualStageWeb.UserAuth
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -20,18 +22,40 @@ defmodule VirtualStageWeb.Router do
     get "/", PageController, :home
 
     # Early-iteration, self-contained product preview rendered entirely from
-    # in-memory fixtures (no database reads). Safe to view while the real
-    # contexts/LiveViews are still under construction.
+    # in-memory fixtures (no database reads). Kept for design review.
     live "/preview", PreviewLive, :index
 
-    # --- Agent A: session handoff + provider webhooks -----------------------
-    # The OTP LiveView redirects here with a short lived signed token; the
-    # controller writes the signed session cookie and continues.
+    # --- public screens -----------------------------------------------------
+    live_session :public, on_mount: [{UserAuth, :current_user}] do
+      live "/login", AuthLive.Login, :index
+      live "/trip/:id", TripLive.PublicPreview, :show
+      live "/track/:token", TripLive.PublicTrack, :show
+    end
+
+    # --- signed-in commuter screens ----------------------------------------
+    live_session :authenticated, on_mount: [{UserAuth, :ensure_authenticated}] do
+      live "/verify", KycLive.Verify, :index
+      live "/onboarding", OnboardingLive.Setup, :index
+      live "/explore", TravelerLive.Explore, :index
+      live "/driver/create", DriverLive.CreateTrip, :new
+      live "/driver", DriverLive.Dashboard, :index
+      live "/rides/:id", RideLive.Active, :show
+      live "/wallet", WalletLive.Index, :index
+      live "/settings", SettingsLive.Index, :index
+    end
+
+    # --- admin --------------------------------------------------------------
+    live_session :admin, on_mount: [{UserAuth, :ensure_admin}] do
+      live "/admin", AdminLive.Settings, :index
+      live "/admin/insights", AdminLive.Insights, :index
+    end
+
+    # --- controllers --------------------------------------------------------
     get "/auth/confirm", SessionController, :confirm
     delete "/logout", SessionController, :delete
+    get "/logout", SessionController, :delete
     post "/webhooks/kyc", WebhookController, :smile_id
     post "/webhooks/mpesa", WebhookController, :mpesa_stk
-    # -----------------------------------------------------------------------
   end
 
   # Other scopes may use custom stacks.

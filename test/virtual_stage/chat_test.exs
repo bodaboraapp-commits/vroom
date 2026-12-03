@@ -13,7 +13,10 @@ defmodule VirtualStage.ChatTest do
 
   defp accepted_booking(context) do
     trip = Fixtures.trip!(context.driver, context.vehicle)
-    {:ok, {:pending_driver, booking}} = Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
     {:ok, accepted} = Transit.accept_booking(context.driver, booking.id)
     {:ok, _} = Transit.verify_meetup_pin(context.driver, accepted.id, accepted.meetup_pin)
     Repo.get!(Transit.Booking, accepted.id)
@@ -21,7 +24,10 @@ defmodule VirtualStage.ChatTest do
 
   defp accepted_not_verified_booking(context) do
     trip = Fixtures.trip!(context.driver, context.vehicle)
-    {:ok, {:pending_driver, booking}} = Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
     {:ok, accepted} = Transit.accept_booking(context.driver, booking.id)
     accepted
   end
@@ -31,7 +37,11 @@ defmodule VirtualStage.ChatTest do
     Transit.subscribe(booking.id)
 
     assert {:ok, %Message{} = message} =
-             Chat.send_message(booking, context.traveler, "I am at the stage under the footbridge")
+             Chat.send_message(
+               booking,
+               context.traveler,
+               "I am at the stage under the footbridge"
+             )
 
     assert message.content == "I am at the stage under the footbridge"
     refute message.was_redacted_by_ai
@@ -46,7 +56,11 @@ defmodule VirtualStage.ChatTest do
     booking = accepted_not_verified_booking(context)
 
     assert {:ok, %Message{} = message} =
-             Chat.send_message(booking, context.traveler, "just call me on 0712 345 678 or 254722000222")
+             Chat.send_message(
+               booking,
+               context.traveler,
+               "just call me on 0712 345 678 or 254722000222"
+             )
 
     refute message.content =~ "0712 345 678"
     assert message.content =~ "[number hidden until meetup]"
@@ -54,7 +68,11 @@ defmodule VirtualStage.ChatTest do
 
     # Once the physical meetup PIN is verified, plain chat is no longer masked.
     {:ok, verified_booking} =
-      Transit.verify_meetup_pin(context.driver, booking.id, Repo.get!(Transit.Booking, booking.id).meetup_pin)
+      Transit.verify_meetup_pin(
+        context.driver,
+        booking.id,
+        Repo.get!(Transit.Booking, booking.id).meetup_pin
+      )
 
     assert {:ok, %Message{} = visible} =
              Chat.send_message(verified_booking, context.traveler, "my number is 0712 345 678")

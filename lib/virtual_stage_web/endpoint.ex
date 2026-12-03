@@ -51,6 +51,7 @@ defmodule VirtualStageWeb.Endpoint do
 
   plug Plug.MethodOverride
   plug Plug.Head
+  plug VirtualStageWeb.HealthCheck
   plug Plug.Session, @session_options
   plug VirtualStageWeb.Router
 end

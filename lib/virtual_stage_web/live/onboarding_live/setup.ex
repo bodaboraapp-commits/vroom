@@ -1,0 +1,311 @@
+defmodule VirtualStageWeb.OnboardingLive.Setup do
+  @moduledoc """
+  Profile setup and driver setup after the first OTP sign in.
+
+  Travelers only need a name + vibes; drivers additionally register their car
+  and their Lipa na Pochi number before they can publish a virtual stage.
+  """
+
+  use VirtualStageWeb, :live_view
+
+  alias VirtualStage.{Accounts, Transit}
+  alias VirtualStage.Accounts.User
+  alias VirtualStage.Transit.Vehicle
+  alias VirtualStageWeb.PreviewComponents, as: PC
+
+  @vibe_tags ["Quiet Ride", "Chatty", "Music On", "AC On", "No Smoking"]
+
+  def mount(_params, _session, socket) do
+    user = socket.assigns.current_user
+    vehicle = Transit.get_vehicle_for(user)
+
+    {:ok,
+     socket
+     |> assign(:page_title, "Set up your profile")
+     |> assign(:user, user)
+     |> assign(:vibe_tags, @vibe_tags)
+     |> assign(:step, :profile)
+     |> assign(:vehicle, vehicle)
+     |> assign(:profile_form, to_form(User.profile_changeset(user, %{}), as: :profile))
+     |> assign(
+       :vehicle_form,
+       to_form(Vehicle.changeset(vehicle || %Vehicle{}, %{}), as: :vehicle)
+     )
+     |> assign(:selected_vibes, user.vibe_tags || [])
+     |> assign(:error, nil)}
+  end
+
+  def handle_event("toggle_vibe", %{"vibe" => vibe}, socket) do
+    selected =
+      if vibe in socket.assigns.selected_vibes do
+        List.delete(socket.assigns.selected_vibes, vibe)
+      else
+        socket.assigns.selected_vibes ++ [vibe]
+      end
+
+    {:noreply, assign(socket, :selected_vibes, selected)}
+  end
+
+  def handle_event("save_profile", %{"profile" => params}, socket) do
+    params = Map.put(params, "vibe_tags", socket.assigns.selected_vibes)
+
+    case Accounts.update_profile(socket.assigns.user, params) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> assign(:user, user)
+         |> assign(:step, :driver)
+         |> put_flash(:info, "Profile saved. Karibu, #{first_name(user.full_name)}!")}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :profile_form, to_form(changeset, as: :profile))}
+    end
+  end
+
+  def handle_event("save_vehicle", %{"vehicle" => params}, socket) do
+    case Transit.create_vehicle(socket.assigns.user, params) do
+      {:ok, vehicle} ->
+        {:noreply,
+         socket
+         |> assign(:vehicle, vehicle)
+         |> assign(:step, :pochi)
+         |> put_flash(:info, "Vehicle saved. One last step: your Pochi number.")}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :vehicle_form, to_form(changeset, as: :vehicle))}
+    end
+  end
+
+  def handle_event("save_pochi", %{"pochi_phone" => pochi}, socket) do
+    case Accounts.update_pochi(socket.assigns.user, pochi) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> assign(:user, user)
+         |> put_flash(:info, "You are ready to drive. Post your first virtual stage.")
+         |> push_navigate(to: "/driver/create")}
+
+      {:error, changeset} ->
+        {:noreply, put_flash(socket, :error, error_text(changeset))}
+    end
+  end
+
+  def handle_event("finish_traveler", _params, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:info, "All set. Swipe to find your first ride.")
+     |> push_navigate(to: "/explore")}
+  end
+
+  def handle_event("skip_pochi", _params, socket) do
+    {:noreply, push_navigate(socket, to: "/explore")}
+  end
+
+  defp first_name(nil), do: "commuter"
+  defp first_name(name), do: name |> String.split() |> List.first()
+
+  defp error_text(%Ecto.Changeset{} = changeset) do
+    changeset.errors
+    |> Enum.map(fn {_field, {message, _opts}} -> message end)
+    |> Enum.join(", ")
+  end
+
+  def render(assigns) do
+    ~H"""
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+      <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-9 text-white shadow-sm">
+        <div class="flex items-center justify-between">
+          <PC.brand_mark class="size-11 text-brand-cyan-deep" />
+          <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
+            {step_label(@step)}
+          </span>
+        </div>
+        <h1 class="mt-5 font-display text-2xl leading-tight font-extrabold tracking-tight">
+          {step_title(@step)}
+        </h1>
+        <p class="mt-1.5 text-sm leading-snug text-white/85">{step_subtitle(@step)}</p>
+      </div>
+
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10">
+        <div :if={@step == :profile} class="space-y-5">
+          <.form for={@profile_form} id="profile-form" phx-submit="save_profile" class="space-y-4">
+            <.input field={@profile_form[:full_name]} label="Full name" placeholder="Wanjiku Kamau" />
+
+            <div>
+              <label for="profile-gender" class="mb-1.5 block text-xs font-semibold text-brand-slate">
+                Gender
+              </label>
+              <select
+                id="profile-gender"
+                name="profile[gender]"
+                class="min-h-12 w-full rounded-2xl border border-slate-200 bg-app-mist px-3 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+              >
+                <option value="">Prefer not to say</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+            <div>
+              <p class="mb-2 text-xs font-semibold text-brand-slate">Commuter vibes</p>
+              <div class="flex flex-wrap gap-2">
+                <%= for vibe <- @vibe_tags do %>
+                  <button
+                    type="button"
+                    phx-click="toggle_vibe"
+                    phx-value-vibe={vibe}
+                    class={[
+                      "min-h-10 rounded-full px-3.5 text-xs font-semibold ring-1 transition",
+                      if(vibe in @selected_vibes,
+                        do: "bg-brand-cyan text-white ring-brand-cyan",
+                        else: "bg-app-mist text-brand-slate ring-slate-200"
+                      )
+                    ]}
+                  >
+                    {vibe}
+                  </button>
+                <% end %>
+              </div>
+            </div>
+
+            <.input
+              field={@profile_form[:avatar_url]}
+              label="Avatar URL (optional)"
+              placeholder="/images/logo.svg"
+            />
+
+            <button
+              type="submit"
+              phx-disable-with="Saving…"
+              class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+            >
+              Save profile
+            </button>
+          </.form>
+        </div>
+
+        <div :if={@step == :driver} class="space-y-5">
+          <div class="rounded-3xl bg-brand-cyan-soft p-4 text-sm text-brand-slate ring-1 ring-brand-cyan/25">
+            <p class="flex items-center gap-2 font-semibold">
+              <.icon name="hero-car" class="size-4 text-brand-cyan-deep" /> Drive with Virtual Stage
+            </p>
+            <p class="mt-1 text-xs leading-relaxed text-brand-slate/80">
+              Listing a trip is free. You only pay the driver stage fee when you
+              accept a match. Fuel money is paid to you directly at the stage.
+            </p>
+          </div>
+
+          <.form for={@vehicle_form} id="vehicle-form" phx-submit="save_vehicle" class="space-y-4">
+            <.input field={@vehicle_form[:make_model]} label="Make & model" placeholder="Toyota Axio" />
+            <div class="grid grid-cols-2 gap-3">
+              <.input field={@vehicle_form[:color]} label="Colour" placeholder="Silver" />
+              <.input
+                field={@vehicle_form[:license_plate]}
+                label="Number plate"
+                placeholder="KDA 123X"
+              />
+            </div>
+            <.input
+              field={@vehicle_form[:car_photo_url]}
+              label="Car photo URL"
+              placeholder="/images/logo.svg"
+            />
+            <.input
+              field={@vehicle_form[:max_seats]}
+              label="Seats (1-4)"
+              type="number"
+              min="1"
+              max="4"
+            />
+
+            <button
+              type="submit"
+              phx-disable-with="Saving…"
+              class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+            >
+              Save vehicle
+            </button>
+          </.form>
+
+          <button
+            type="button"
+            phx-click="finish_traveler"
+            class="min-h-12 w-full rounded-full py-3 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
+          >
+            I only want to ride for now
+          </button>
+        </div>
+
+        <div :if={@step == :pochi} class="space-y-5">
+          <div class="rounded-3xl bg-callout-navy p-5 text-white">
+            <p class="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
+              <.icon name="hero-banknotes" class="size-4" /> Lipa na Pochi
+            </p>
+            <p class="mt-2 text-sm text-white/75">
+              Travelers pay your fuel share straight to this number after the
+              handshake PIN. It stays hidden until the physical meetup.
+            </p>
+          </div>
+
+          <form id="pochi-form" phx-submit="save_pochi" class="space-y-4">
+            <label for="pochi-phone" class="block text-xs font-semibold text-brand-slate">
+              Pochi la Biashara number
+            </label>
+            <input
+              id="pochi-phone"
+              type="tel"
+              name="pochi_phone"
+              inputmode="numeric"
+              autocomplete="tel"
+              placeholder="+254 712 345 678"
+              value={@user.pochi_phone_number}
+              class="min-h-14 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+              required
+            />
+
+            <button
+              type="submit"
+              phx-disable-with="Saving…"
+              class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+            >
+              Finish driver setup
+            </button>
+          </form>
+
+          <button
+            type="button"
+            phx-click="skip_pochi"
+            class="min-h-12 w-full rounded-full py-3 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
+          >
+            Skip for now
+          </button>
+        </div>
+
+        <div class="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted">
+          <.icon name="hero-shield-check" class="size-4 text-brand-cyan-deep" />
+          You can change all of this later in settings
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  defp step_label(:profile), do: "Step 1 of 3"
+  defp step_label(:driver), do: "Step 2 of 3 · optional"
+  defp step_label(:pochi), do: "Step 3 of 3"
+
+  defp step_title(:profile), do: "Tell us who is riding."
+  defp step_title(:driver), do: "Got a car? Join the drivers."
+  defp step_title(:pochi), do: "Where should the fuel split land?"
+
+  defp step_subtitle(:profile),
+    do: "Your name and vibes help drivers and travelers match with the right company."
+
+  defp step_subtitle(:driver),
+    do: "Verified drivers publish virtual bus stops and pick their open seats."
+
+  defp step_subtitle(:pochi),
+    do: "Virtual Stage never holds fuel money. Travelers pay your Pochi directly."
+end

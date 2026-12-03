@@ -1,0 +1,84 @@
+defmodule VirtualStageWeb.TravelerLiveTest do
+  use VirtualStageWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+  import Ecto.Query
+
+  alias VirtualStage.{Fixtures, Repo, Transit}
+
+  setup do
+    Fixtures.settings!()
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+
+    traveler =
+      Fixtures.user!(%{
+        full_name: "Wanjiku Kamau",
+        gender: :female,
+        wallet_balance_kes: Decimal.new("500.00")
+      })
+
+    trip = Fixtures.trip!(driver, vehicle)
+
+    %{driver: driver, vehicle: vehicle, traveler: traveler, trip: trip}
+  end
+
+  defp sign_in(conn, user) do
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+  end
+
+  test "explore renders the swipe deck for a matching corridor", %{
+    conn: conn,
+    traveler: traveler,
+    trip: trip
+  } do
+    {:ok, view, html} = live(sign_in(conn, traveler), "/explore")
+
+    assert html =~ "Where are we going today"
+    assert has_element?(view, "#trip-card-#{trip.id}")
+    assert html =~ "Ruiru Stage"
+  end
+
+  test "matching opens the seat map and booking creates a pending driver booking",
+       %{conn: conn, traveler: traveler, trip: trip} do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    html = render_click(view, "match")
+    assert html =~ "Pick your seat"
+
+    render_click(view, "select_seat", %{"seat" => "front_left"})
+    assert render(view) =~ "1 seat(s) selected"
+
+    assert {:error, {:live_redirect, %{to: "/rides/" <> _}}} =
+             render_click(view, "confirm_seats")
+
+    booking = Repo.one!(from b in VirtualStage.Transit.Booking, where: b.trip_id == ^trip.id)
+    assert booking.status == :pending_driver
+    assert booking.traveler_id == traveler.id
+  end
+
+  test "empty deck offers the notify-me route alert", %{conn: conn} do
+    traveler = Fixtures.user!()
+    Fixtures.settings!()
+
+    {:ok, view, _html} =
+      live(sign_in(conn, traveler), "/explore?origin=Karen%20Stage&destination=Mlolongo%20Stage")
+
+    assert has_element?(view, "button", "Notify me")
+
+    html = render_click(view, "notify_me")
+    assert html =~ "Saved. We will ping you when a driver opens this stage."
+
+    assert Repo.aggregate(VirtualStage.Transit.RouteAlert, :count) >= 1
+  end
+
+  test "AI natural language search fills the filters", %{conn: conn, traveler: traveler} do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    html =
+      view
+      |> form("#ai-search-form", query: "women-only ride from Ruiru to CBD tomorrow at 7:30 AM")
+      |> render_submit()
+
+    assert html =~ "AI parsed your request"
+  end
+end

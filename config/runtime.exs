@@ -62,8 +62,7 @@ config :virtual_stage, :smile_id,
   callback_url: System.get_env("SMILE_ID_CALLBACK_URL"),
   sdk_url: System.get_env("SMILE_ID_SDK_URL") || "https://smileid.xyz"
 
-config :virtual_stage, :google_maps,
-  api_key: System.get_env("GOOGLE_MAPS_API_KEY")
+config :virtual_stage, :google_maps, api_key: System.get_env("GOOGLE_MAPS_API_KEY")
 
 config :virtual_stage, :ai,
   api_key: System.get_env("AI_API_KEY"),

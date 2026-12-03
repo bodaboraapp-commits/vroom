@@ -26,7 +26,9 @@
         </p>
 
         <nav class="mt-7 space-y-1">
-          <p class="px-2 pb-1 text-xs font-semibold tracking-[0.2em] text-white/30 uppercase">Screens</p>
+          <p class="px-2 pb-1 text-xs font-semibold tracking-[0.2em] text-white/30 uppercase">
+            Screens
+          </p>
           <button
             :for={item <- @screens}
             type="button"
@@ -46,7 +48,10 @@
               <.icon name={item.icon} class="size-4" />
             </span>
             <span class="min-w-0 flex-1">
-              <span class={["block text-sm font-semibold", if(@screen == item.key, do: "text-white", else: "text-white/70")]}>
+              <span class={[
+                "block text-sm font-semibold",
+                if(@screen == item.key, do: "text-white", else: "text-white/70")
+              ]}>
                 {item.title}
               </span>
               <span class="block truncate text-xs text-white/35">{item.hint}</span>
@@ -82,8 +87,10 @@
               <% :home -> %>
                 <div class="min-h-full bg-canvas pb-1">
                   <section class="relative overflow-hidden rounded-b-[36px] bg-brand-cyan px-6 pb-14 text-white shadow-sm">
-                    <div class="pointer-events-none absolute -top-20 -right-20 size-56 rounded-full bg-white/20 blur-3xl"></div>
-                    <div class="pointer-events-none absolute -bottom-24 -left-16 size-60 rounded-full bg-white/10 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -top-20 -right-20 size-56 rounded-full bg-white/20 blur-3xl">
+                    </div>
+                    <div class="pointer-events-none absolute -bottom-24 -left-16 size-60 rounded-full bg-white/10 blur-3xl">
+                    </div>
 
                     <PreviewComponents.status_bar />
 
@@ -91,7 +98,9 @@
                       <div class="flex items-center gap-2.5">
                         <PreviewComponents.brand_mark class="size-10" />
                         <div>
-                          <p class="font-display text-base font-bold leading-none">Virtual Stage</p>
+                          <p class="font-display text-base font-bold leading-none">
+                            Virtual Stage
+                          </p>
                           <p class="mt-1 text-xs text-white/70">Commute together</p>
                         </div>
                       </div>
@@ -106,7 +115,12 @@
                           <.icon name="hero-bell" class="size-5" />
                           <span class="absolute top-2.5 right-2.5 size-1.5 rounded-full bg-white"></span>
                         </button>
-                        <PreviewComponents.avatar initials={@traveler.initials} tone={:slate} size="md" ring />
+                        <PreviewComponents.avatar
+                          initials={@traveler.initials}
+                          tone={:slate}
+                          size="md"
+                          ring
+                        />
                       </div>
                     </div>
 
@@ -118,7 +132,8 @@
                     >
                       <.icon name="hero-sparkles" class="size-4 shrink-0" />
                       <p class="min-w-0 flex-1 truncate text-xs text-white/85">
-                        AI search — <span class="font-semibold text-white">“women-only from Kahawa to Westlands, 7:30”</span>
+                        AI search —
+                        <span class="font-semibold text-white">“women-only from Kahawa to Westlands, 7:30”</span>
                       </p>
                       <.icon name="hero-chevron-right" class="size-4 shrink-0 opacity-70" />
                     </button>
@@ -152,8 +167,7 @@
                           {@search.passengers} seat{if @search.passengers > 1, do: "s", else: ""}
                         </span>
                         <span class="flex items-center gap-1.5">
-                          <.icon name="hero-shield-check" class="size-3.5" />
-                          Verified
+                          <.icon name="hero-shield-check" class="size-3.5" /> Verified
                         </span>
                       </div>
 
@@ -168,11 +182,14 @@
                     </div>
 
                     <div class="relative overflow-hidden rounded-[26px] bg-callout-navy p-5 text-white shadow-float">
-                      <div class="pointer-events-none absolute -top-12 -right-8 size-36 rounded-full bg-brand-cyan/25 blur-2xl"></div>
+                      <div class="pointer-events-none absolute -top-12 -right-8 size-36 rounded-full bg-brand-cyan/25 blur-2xl">
+                      </div>
                       <p class="relative flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-brand-cyan uppercase">
                         <.icon name="hero-sparkles" class="size-4" /> Launch offer
                       </p>
-                      <h2 class="relative mt-2 font-display text-lg font-bold">3 free traveler matches</h2>
+                      <h2 class="relative mt-2 font-display text-lg font-bold">
+                        3 free traveler matches
+                      </h2>
                       <p class="relative mt-1 text-xs leading-relaxed text-white/60">
                         No stage fee until your launch credits run out. Driver matches are free too.
                       </p>
@@ -202,7 +219,9 @@
                           <.icon name="hero-car" class="size-5" />
                         </span>
                         <p class="mt-3 font-display text-sm font-bold">Offer a seat</p>
-                        <p class="mt-0.5 text-xs leading-snug text-muted">Publish a free virtual stage</p>
+                        <p class="mt-0.5 text-xs leading-snug text-muted">
+                          Publish a free virtual stage
+                        </p>
                       </button>
                       <button
                         type="button"
@@ -229,32 +248,40 @@
                         <li class="flex items-start gap-3">
                           <span class="grid size-7 shrink-0 place-items-center rounded-full bg-brand-cyan-soft font-display text-xs font-bold text-brand-cyan-deep">1</span>
                           <p class="text-xs leading-snug text-brand-slate/75">
-                            <span class="font-semibold text-brand-slate">Match</span> with a verified driver on your corridor.
+                            <span class="font-semibold text-brand-slate">Match</span>
+                            with a verified driver on your corridor.
                           </p>
                         </li>
                         <li class="flex items-start gap-3">
                           <span class="grid size-7 shrink-0 place-items-center rounded-full bg-brand-cyan-soft font-display text-xs font-bold text-brand-cyan-deep">2</span>
                           <p class="text-xs leading-snug text-brand-slate/75">
-                            <span class="font-semibold text-brand-slate">Meet</span> at the stage and read out your 4-digit PIN.
+                            <span class="font-semibold text-brand-slate">Meet</span>
+                            at the stage and read out your 4-digit PIN.
                           </p>
                         </li>
                         <li class="flex items-start gap-3">
                           <span class="grid size-7 shrink-0 place-items-center rounded-full bg-brand-cyan-soft font-display text-xs font-bold text-brand-cyan-deep">3</span>
                           <p class="text-xs leading-snug text-brand-slate/75">
-                            <span class="font-semibold text-brand-slate">Pay</span> the fuel share directly with Lipa na Pochi.
+                            <span class="font-semibold text-brand-slate">Pay</span>
+                            the fuel share directly with Lipa na Pochi.
                           </p>
                         </li>
                       </ol>
                     </div>
 
                     <div class="flex items-center justify-center gap-3 pb-1 text-xs font-medium text-muted">
-                      <span class="flex items-center gap-1"><.icon name="hero-shield-check" class="size-3.5 text-brand-cyan-deep" /> KYC verified</span>
+                      <span class="flex items-center gap-1"><.icon
+                        name="hero-shield-check"
+                        class="size-3.5 text-brand-cyan-deep"
+                      /> KYC verified</span>
                       <span class="size-1 rounded-full bg-slate-300"></span>
-                      <span class="flex items-center gap-1"><.icon name="hero-lock-closed" class="size-3.5 text-brand-cyan-deep" /> Zero escrow</span>
+                      <span class="flex items-center gap-1"><.icon
+                        name="hero-lock-closed"
+                        class="size-3.5 text-brand-cyan-deep"
+                      /> Zero escrow</span>
                     </div>
                   </section>
                 </div>
-
               <% :explore -> %>
                 <div class="min-h-full bg-canvas pb-1">
                   <section class="rounded-b-[32px] bg-brand-cyan px-5 pb-9 text-white shadow-sm">
@@ -274,7 +301,12 @@
                         <p class="text-xs font-medium text-white/60">Matching stages</p>
                         <p class="font-display text-base font-bold">Habari, {@traveler.name} 👋</p>
                       </div>
-                      <PreviewComponents.avatar initials={@traveler.initials} tone={:slate} size="md" ring />
+                      <PreviewComponents.avatar
+                        initials={@traveler.initials}
+                        tone={:slate}
+                        size="md"
+                        ring
+                      />
                     </div>
 
                     <div class="mt-4">
@@ -347,8 +379,10 @@
                         phx-click="toggle_women_only"
                         class={[
                           "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition active:scale-95",
-                          @search.women_only && "bg-violet-100 text-violet-700 ring-1 ring-violet-200",
-                          !@search.women_only && "bg-mist text-brand-slate/70 ring-1 ring-slate-200"
+                          @search.women_only &&
+                            "bg-violet-100 text-violet-700 ring-1 ring-violet-200",
+                          !@search.women_only &&
+                            "bg-mist text-brand-slate/70 ring-1 ring-slate-200"
                         ]}
                       >
                         <.icon name="hero-user-group" class="size-3.5" /> Women only
@@ -358,7 +392,9 @@
                     <%= if @ai.thinking do %>
                       <div class="mt-4 flex items-center gap-2 rounded-2xl bg-brand-cyan-soft px-3 py-2.5 ring-1 ring-brand-cyan/25">
                         <span class="ai-sheen h-2 w-2 animate-pulse rounded-full bg-brand-cyan"></span>
-                        <p class="text-xs font-medium text-brand-cyan-deep">Reading your commute…</p>
+                        <p class="text-xs font-medium text-brand-cyan-deep">
+                          Reading your commute…
+                        </p>
                       </div>
                     <% end %>
 
@@ -444,7 +480,6 @@
                     <% end %>
                   </section>
                 </div>
-
               <% :seats -> %>
                 <div class="min-h-full bg-canvas pb-1">
                   <section class="rounded-b-[32px] bg-brand-cyan px-5 pb-8 text-white shadow-sm">
@@ -473,7 +508,9 @@
                         />
                         <div class="min-w-0 flex-1">
                           <div class="flex items-center gap-1.5">
-                            <p class="truncate font-display text-sm font-bold">{@booking_trip.driver.name}</p>
+                            <p class="truncate font-display text-sm font-bold">
+                              {@booking_trip.driver.name}
+                            </p>
                             <.icon name="hero-check-badge" class="size-4 text-white" />
                           </div>
                           <p class="truncate text-xs text-white/70">
@@ -481,7 +518,9 @@
                           </p>
                         </div>
                         <div class="text-right">
-                          <p class="font-display text-base font-bold tabular-nums">{@booking_trip.price}</p>
+                          <p class="font-display text-base font-bold tabular-nums">
+                            {@booking_trip.price}
+                          </p>
                           <p class="text-xs text-white/60">KES / seat</p>
                         </div>
                       </div>
@@ -490,19 +529,23 @@
 
                   <section class="relative -mt-4 rounded-t-[32px] bg-white px-4 pt-5 pb-6">
                     <%= if @booking_trip do %>
-                      <div class="grid grid-cols-[196px_minmax(0,1fr)] gap-4">
+                      <div class="grid grid-cols-[202px_minmax(0,1fr)] gap-3">
                         <div>
                           <PreviewComponents.seat_map
                             selected={@seats}
                             booked={booked_seats(@booking_trip.id)}
                             open={open_seats(@booking_trip)}
+                            layout={@booking_trip.layout}
                             driver={@booking_trip.driver}
                             traveler={@traveler}
                           />
 
                           <div class="mt-3 space-y-1.5">
                             <span class="flex items-center gap-1.5 text-xs text-muted">
-                              <span class="grid size-4 place-items-center rounded-full bg-brand-cyan text-white"><.icon name="hero-plus" class="size-2.5" /></span>
+                              <span class="grid size-4 place-items-center rounded-full bg-brand-cyan text-white"><.icon
+                                name="hero-plus"
+                                class="size-2.5"
+                              /></span>
                               Open seat
                             </span>
                             <span class="flex items-center gap-1.5 text-xs text-muted">
@@ -510,15 +553,16 @@
                               Your seat
                             </span>
                             <span class="flex items-center gap-1.5 text-xs text-muted">
-                              <span class="size-4 rounded-full bg-violet-400"></span>
-                              Booked
+                              <span class="size-4 rounded-full bg-violet-400"></span> Booked
                             </span>
                           </div>
                         </div>
 
                         <div class="flex min-w-0 flex-col gap-3">
                           <div>
-                            <h2 class="font-display text-xl font-bold leading-tight">Pick your seat</h2>
+                            <h2 class="font-display text-xl font-bold leading-tight">
+                              Pick your seat
+                            </h2>
                             <p class="mt-0.5 text-xs text-muted">Driver sits front-right.</p>
                           </div>
 
@@ -546,7 +590,10 @@
                             <div class="mt-2 flex items-center justify-between border-t border-slate-200 pt-2">
                               <span class="text-sm font-bold">Total</span>
                               <span class="font-display text-base font-bold tabular-nums">
-                                KES {money(@booking_trip.price * max(length(@seats), 1) + stage_fee() * max(length(@seats), 1))}
+                                KES {money(
+                                  @booking_trip.price * max(length(@seats), 1) +
+                                    stage_fee() * max(length(@seats), 1)
+                                )}
                               </span>
                             </div>
                           </div>
@@ -584,13 +631,16 @@
                         copy="Match with a driver first, then pick the exact seat you want."
                       >
                         <:actions>
-                          <PreviewComponents.cta label="Back to explore" phx-click="goto" phx-value-screen="explore" />
+                          <PreviewComponents.cta
+                            label="Back to explore"
+                            phx-click="goto"
+                            phx-value-screen="explore"
+                          />
                         </:actions>
                       </PreviewComponents.empty_state>
                     <% end %>
                   </section>
                 </div>
-
               <% :ride -> %>
                 <div class="min-h-full bg-canvas pb-1">
                   <section class="rounded-b-[32px] bg-brand-cyan px-5 pb-8 text-white shadow-sm">
@@ -613,10 +663,14 @@
                       <PreviewComponents.avatar initials="BM" tone={:cyan} size="md" ring />
                       <div class="min-w-0 flex-1">
                         <p class="truncate font-display text-sm font-bold">Brian Mwangi</p>
-                        <p class="truncate text-xs text-white/70">Toyota Axio · Silver · KDJ 421X</p>
+                        <p class="truncate text-xs text-white/70">
+                          Toyota Axio · Silver · KDJ 421X
+                        </p>
                       </div>
                       <div class="text-right">
-                        <p class="text-xs text-white/60">{if @booking.status == :pending, do: "Waiting", else: "Arriving"}</p>
+                        <p class="text-xs text-white/60">
+                          {if @booking.status == :pending, do: "Waiting", else: "Arriving"}
+                        </p>
                         <p class="font-display text-sm font-bold">{@booking.eta}</p>
                       </div>
                     </div>
@@ -635,13 +689,14 @@
                               </p>
                               <p class="mt-1 text-xs leading-relaxed text-white/60">
                                 If he doesn't respond in 15 minutes, your
-                                <span class="font-semibold text-white">KES {money(@booking.stage_fee)}</span>
+                                <span class="font-semibold text-white">KES {money(
+                                  @booking.stage_fee
+                                )}</span>
                                 becomes instant wallet credit.
                               </p>
                             </div>
                           </div>
                         </div>
-
                       <% :accepted -> %>
                         <div class="rounded-3xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
                           <div class="flex items-start gap-3">
@@ -649,10 +704,13 @@
                               <.icon name="hero-check" class="size-5" />
                             </span>
                             <div class="min-w-0">
-                              <p class="font-display text-sm font-bold text-emerald-900">Brian accepted your match</p>
+                              <p class="font-display text-sm font-bold text-emerald-900">
+                                Brian accepted your match
+                              </p>
                               <p class="mt-0.5 text-xs leading-relaxed text-emerald-800/80">
                                 Meet at {@booking.meet_point}. Confirm the plate
-                                <span class="font-bold">KDJ 421X</span> before you enter.
+                                <span class="font-bold">KDJ 421X</span>
+                                before you enter.
                               </p>
                             </div>
                           </div>
@@ -660,7 +718,6 @@
                             <PreviewComponents.ai_pill text={@booking.ai_tip} />
                           </div>
                         </div>
-
                       <% :in_transit -> %>
                         <PreviewComponents.pochi_card
                           phone={@booking.pochi}
@@ -668,7 +725,6 @@
                           driver_name="Brian"
                           tracking={@booking.live_token}
                         />
-
                       <% :declined -> %>
                         <div class="rounded-3xl bg-rose-50 p-4 ring-1 ring-rose-200">
                           <div class="flex items-start gap-3">
@@ -676,7 +732,9 @@
                               <.icon name="hero-arrow-path" class="size-5" />
                             </span>
                             <div>
-                              <p class="font-display text-sm font-bold text-rose-900">Stage not confirmed</p>
+                              <p class="font-display text-sm font-bold text-rose-900">
+                                Stage not confirmed
+                              </p>
                               <p class="mt-0.5 text-xs leading-relaxed text-rose-800/80">
                                 Your KES {money(@booking.stage_fee)} stage fee was auto-credited to your wallet.
                                 Find another stage and try again.
@@ -697,8 +755,13 @@
                     <%= if @booking.status in [:pending, :accepted] do %>
                       <div class="mt-4 rounded-3xl bg-white p-4 shadow-card ring-1 ring-slate-100">
                         <div class="flex items-center justify-between">
-                          <p class="text-xs font-semibold tracking-wider text-muted uppercase">Handshake PIN</p>
-                          <PreviewComponents.status_pill label="Read aloud at the stage" tone={:cyan} />
+                          <p class="text-xs font-semibold tracking-wider text-muted uppercase">
+                            Handshake PIN
+                          </p>
+                          <PreviewComponents.status_pill
+                            label="Read aloud at the stage"
+                            tone={:cyan}
+                          />
                         </div>
                         <PreviewComponents.pin_boxes pin={@booking.pin} class="mt-3" />
                         <p class="mt-3 text-center text-xs leading-relaxed text-muted">
@@ -775,7 +838,9 @@
 
                         <%= if @chat_guard do %>
                           <div class="mt-2 flex items-start gap-2 rounded-2xl bg-amber-50 p-2.5 ring-1 ring-amber-200">
-                            <p class="flex-1 text-xs leading-snug text-amber-800">{@chat_guard}</p>
+                            <p class="flex-1 text-xs leading-snug text-amber-800">
+                              {@chat_guard}
+                            </p>
                             <button type="button" phx-click="dismiss_guard" class="text-amber-700">
                               <.icon name="hero-x-mark" class="size-4" />
                             </button>
@@ -791,7 +856,12 @@
                           />
                         </div>
 
-                        <.form for={@chat_form} id="chat-form" phx-submit="send_chat" class="mt-3 flex items-center gap-2">
+                        <.form
+                          for={@chat_form}
+                          id="chat-form"
+                          phx-submit="send_chat"
+                          class="mt-3 flex items-center gap-2"
+                        >
                           <.input
                             field={@chat_form[:message]}
                             type="text"
@@ -821,7 +891,6 @@
                     />
                   </section>
                 </div>
-
               <% :drive -> %>
                 <div class="min-h-full bg-canvas pb-1">
                   <section class="rounded-b-[32px] bg-brand-cyan px-5 pb-8 text-white shadow-sm">
@@ -829,13 +898,22 @@
 
                     <div class="mt-2 flex items-center justify-between">
                       <div class="flex items-center gap-3">
-                        <PreviewComponents.avatar initials={@driver.initials} tone={:cyan} size="lg" ring />
+                        <PreviewComponents.avatar
+                          initials={@driver.initials}
+                          tone={:cyan}
+                          size="lg"
+                          ring
+                        />
                         <div>
                           <div class="flex items-center gap-1.5">
                             <p class="font-display text-base font-bold">{@driver.name}</p>
                             <.icon name="hero-check-badge" class="size-4" />
                           </div>
-                          <PreviewComponents.rating rating={@driver.rating} rides={@driver.rides} light />
+                          <PreviewComponents.rating
+                            rating={@driver.rating}
+                            rides={@driver.rides}
+                            light
+                          />
                         </div>
                       </div>
                       <button
@@ -847,7 +925,11 @@
                           !@driver.online && "bg-white/15 text-white ring-1 ring-white/20"
                         ]}
                       >
-                        <span class={["size-1.5 rounded-full", @driver.online && "bg-emerald-500", !@driver.online && "bg-white/50"]}></span>
+                        <span class={[
+                          "size-1.5 rounded-full",
+                          @driver.online && "bg-emerald-500",
+                          !@driver.online && "bg-white/50"
+                        ]}></span>
                         {if @driver.online, do: "Online", else: "Offline"}
                       </button>
                     </div>
@@ -855,11 +937,15 @@
                     <div class="mt-4 grid grid-cols-3 gap-2">
                       <div class="rounded-2xl bg-white/12 p-3 ring-1 ring-white/15">
                         <p class="text-xs text-white/60">Today</p>
-                        <p class="mt-1 font-display text-base font-bold tabular-nums">KES {money(@driver.today_earnings)}</p>
+                        <p class="mt-1 font-display text-base font-bold tabular-nums">
+                          KES {money(@driver.today_earnings)}
+                        </p>
                       </div>
                       <div class="rounded-2xl bg-white/12 p-3 ring-1 ring-white/15">
                         <p class="text-xs text-white/60">Matches</p>
-                        <p class="mt-1 font-display text-base font-bold tabular-nums">{@driver.matches}</p>
+                        <p class="mt-1 font-display text-base font-bold tabular-nums">
+                          {@driver.matches}
+                        </p>
                       </div>
                       <div class="rounded-2xl bg-white/12 p-3 ring-1 ring-white/15">
                         <p class="text-xs text-white/60">Rating</p>
@@ -876,17 +962,31 @@
                             <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200">
                               New match request
                             </span>
-                            <PreviewComponents.countdown seconds={@driver_request.seconds_left} class="scale-90" />
+                            <PreviewComponents.countdown
+                              seconds={@driver_request.seconds_left}
+                              class="scale-90"
+                            />
                           </div>
 
                           <div class="mt-3 flex items-center gap-3">
-                            <PreviewComponents.avatar initials={@driver_request.traveler.initials} tone={:rose} size="lg" />
+                            <PreviewComponents.avatar
+                              initials={@driver_request.traveler.initials}
+                              tone={:rose}
+                              size="lg"
+                            />
                             <div class="min-w-0 flex-1">
-                              <p class="font-display text-sm font-bold">{@driver_request.traveler.name}</p>
-                              <PreviewComponents.rating rating={@driver_request.traveler.rating} rides={@driver_request.traveler.rides} />
+                              <p class="font-display text-sm font-bold">
+                                {@driver_request.traveler.name}
+                              </p>
+                              <PreviewComponents.rating
+                                rating={@driver_request.traveler.rating}
+                                rides={@driver_request.traveler.rides}
+                              />
                             </div>
                             <div class="text-right">
-                              <p class="font-display text-sm font-bold">{@driver_request.seats} seats</p>
+                              <p class="font-display text-sm font-bold">
+                                {@driver_request.seats} seats
+                              </p>
                               <p class="text-xs text-muted">to CBD</p>
                             </div>
                           </div>
@@ -901,8 +1001,12 @@
                               <span class="font-semibold">{@driver_request.dropoff}</span>
                             </div>
                             <div class="mt-2 flex items-center justify-between border-t border-slate-200/70 pt-2 text-xs">
-                              <span class="text-muted">Fuel share {money(@driver_request.fare)} · Departs {time_label(@driver_request.departure)}</span>
-                              <span class="font-semibold text-brand-slate">Your fee KES {money(@driver_request.stage_fee)}</span>
+                              <span class="text-muted">Fuel share {money(@driver_request.fare)} · Departs {time_label(
+                                @driver_request.departure
+                              )}</span>
+                              <span class="font-semibold text-brand-slate">Your fee KES {money(
+                                @driver_request.stage_fee
+                              )}</span>
                             </div>
                           </div>
 
@@ -922,7 +1026,6 @@
                             />
                           </div>
                         </div>
-
                       <% :accepted -> %>
                         <div class="rounded-3xl bg-white p-4 shadow-card ring-1 ring-slate-100">
                           <div class="flex items-center justify-between">
@@ -948,7 +1051,6 @@
                             Preview: auto-verify
                           </button>
                         </div>
-
                       <% :in_transit -> %>
                         <div class="rounded-3xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
                           <p class="flex items-center gap-2 font-display text-sm font-bold text-emerald-900">
@@ -962,14 +1064,21 @@
                             Virtual Stage never holds it.
                           </p>
                         </div>
-
                       <% _closed -> %>
                         <PreviewComponents.empty_state
-                          title={if @request_state == :expired, do: "Request expired", else: "Request declined"}
+                          title={
+                            if @request_state == :expired,
+                              do: "Request expired",
+                              else: "Request declined"
+                          }
                           copy="The traveler's stage fee was auto-refunded. Go online to receive the next match."
                         >
                           <:actions>
-                            <PreviewComponents.cta label="New request" icon="hero-bell" phx-click="new_request" />
+                            <PreviewComponents.cta
+                              label="New request"
+                              icon="hero-bell"
+                              phx-click="new_request"
+                            />
                           </:actions>
                         </PreviewComponents.empty_state>
                     <% end %>
@@ -996,7 +1105,9 @@
                     <div class="mt-4">
                       <div class="flex items-center justify-between">
                         <h2 class="font-display text-sm font-bold">Today's stages</h2>
-                        <span class="text-xs text-muted">{length(VirtualStageWeb.PreviewData.driver_trips())} planned</span>
+                        <span class="text-xs text-muted">{length(
+                          VirtualStageWeb.PreviewData.driver_trips()
+                        )} planned</span>
                       </div>
                       <div class="mt-2 space-y-2">
                         <div
@@ -1016,7 +1127,8 @@
                           </div>
                           <span class={[
                             "rounded-full px-2 py-1 text-xs font-semibold",
-                            trip.state == :open && "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+                            trip.state == :open &&
+                              "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
                             trip.state == :full && "bg-slate-100 text-slate-500"
                           ]}>
                             {if trip.state == :open, do: "Open", else: "Full"}
@@ -1026,7 +1138,6 @@
                     </div>
                   </section>
                 </div>
-
               <% :create -> %>
                 <div class="min-h-full bg-canvas pb-1">
                   <section class="rounded-b-[32px] bg-brand-cyan px-5 pb-8 text-white shadow-sm">
@@ -1037,7 +1148,11 @@
                       title="Create a stage"
                     >
                       <:actions>
-                        <PreviewComponents.status_pill label={if @driver.online, do: "Online", else: "Offline"} tone={:dark} dot />
+                        <PreviewComponents.status_pill
+                          label={if @driver.online, do: "Online", else: "Offline"}
+                          tone={:dark}
+                          dot
+                        />
                       </:actions>
                     </PreviewComponents.screen_header>
 
@@ -1048,7 +1163,10 @@
                       <div>
                         <p class="text-xs font-bold">AI safe stage & fuel advisor</p>
                         <p class="mt-0.5 text-xs leading-relaxed text-white/70">
-                          Recommended fuel split <span class="font-semibold text-white">KES {money(@create.advisor.min)}–{money(@create.advisor.max)}</span>
+                          Recommended fuel split
+                          <span class="font-semibold text-white">KES {money(@create.advisor.min)}–{money(
+                            @create.advisor.max
+                          )}</span>
                           for {format_km(@create.advisor.distance_km)} km via Thika Road.
                         </p>
                       </div>
@@ -1056,7 +1174,12 @@
                   </section>
 
                   <section class="relative -mt-4 rounded-t-[32px] bg-white px-4 pt-5 pb-6">
-                    <.form for={@create_form} id="create-form" phx-change="create_change" class="space-y-4">
+                    <.form
+                      for={@create_form}
+                      id="create-form"
+                      phx-change="create_change"
+                      class="space-y-4"
+                    >
                       <div class="rounded-2xl bg-mist/70 p-3 ring-1 ring-slate-100">
                         <div class="flex items-center gap-3">
                           <span class="mt-0.5 size-2.5 shrink-0 rounded-full border-2 border-brand-slate"></span>
@@ -1124,7 +1247,8 @@
                       <div class="rounded-2xl bg-brand-cyan-soft p-3 ring-1 ring-brand-cyan/25">
                         <div class="flex items-center justify-between">
                           <p class="flex items-center gap-1.5 text-xs font-bold text-brand-cyan-deep">
-                            <.icon name="hero-sparkles" class="size-3.5" /> AI stage & fuel advisor
+                            <.icon name="hero-sparkles" class="size-3.5" />
+                            AI stage & fuel advisor
                           </p>
                           <button
                             type="button"
@@ -1150,16 +1274,22 @@
                       <div class="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-100">
                         <div class="flex items-center justify-between">
                           <p class="flex items-center gap-1.5 text-xs font-bold text-brand-slate">
-                            <.icon name="hero-identification" class="size-4 text-brand-cyan-deep" /> AI vehicle scan
+                            <.icon name="hero-identification" class="size-4 text-brand-cyan-deep" />
+                            AI vehicle scan
                           </p>
-                          <span :if={@create.scanning} class="text-xs font-medium text-brand-cyan-deep">Scanning photo…</span>
+                          <span
+                            :if={@create.scanning}
+                            class="text-xs font-medium text-brand-cyan-deep"
+                          >Scanning photo…</span>
                         </div>
                         <div class="mt-2 flex items-center justify-between gap-3">
                           <div class="min-w-0">
                             <p class="rounded-lg bg-mist px-2 py-1 font-display text-sm font-bold tracking-wider text-brand-slate">
                               {@create.plate}
                             </p>
-                            <p class="mt-1 truncate text-xs text-muted">{@create.make_model} · {@create.color}</p>
+                            <p class="mt-1 truncate text-xs text-muted">
+                              {@create.make_model} · {@create.color}
+                            </p>
                           </div>
                           <button
                             type="button"
@@ -1171,6 +1301,48 @@
                         </div>
                       </div>
 
+                      <div class="rounded-2xl bg-brand-cyan-soft p-3 ring-1 ring-brand-cyan/25">
+                        <div class="flex items-center justify-between gap-2">
+                          <div>
+                            <p class="flex items-center gap-1.5 text-xs font-bold text-brand-cyan-deep">
+                              <.icon name="hero-sparkles" class="size-3.5" /> AI seat layout
+                            </p>
+                            <p class="mt-0.5 text-xs text-brand-slate/60">
+                              Some cars are 3-seat hatchbacks; most sedans seat 4.
+                            </p>
+                          </div>
+                          <span class="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
+                            {@create.ai_layout}
+                          </span>
+                        </div>
+                        <div class="mt-2 grid grid-cols-2 gap-2">
+                          <button
+                            :for={
+                              {layout, label} <- [
+                                hatch: "3-seat hatchback",
+                                sedan: "4-seat sedan"
+                              ]
+                            }
+                            type="button"
+                            phx-click="set_seat_layout"
+                            phx-value-layout={Atom.to_string(layout)}
+                            class={[
+                              "flex min-h-11 items-center justify-between gap-1 rounded-xl px-3 text-xs font-semibold transition active:scale-95",
+                              @create.layout == layout && "bg-brand-slate text-white shadow-sm",
+                              @create.layout != layout &&
+                                "bg-white text-brand-slate/70 ring-1 ring-slate-200"
+                            ]}
+                          >
+                            <span>{label}</span>
+                            <span class={[
+                              "size-2 rounded-full",
+                              @create.layout == layout && "bg-brand-cyan",
+                              @create.layout != layout && "bg-slate-300"
+                            ]}></span>
+                          </button>
+                        </div>
+                      </div>
+
                       <div class="rounded-2xl bg-mist/60 p-3 ring-1 ring-slate-100">
                         <div class="flex items-center justify-between">
                           <div>
@@ -1178,26 +1350,24 @@
                             <p class="text-xs text-muted">Tap a seat to open or close it.</p>
                           </div>
                           <span class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                            {length(@create.seats)} open
+                            {length(@create.seats)} seats open
                           </span>
                         </div>
-                        <div class="mt-2 flex items-start justify-center gap-3">
+                        <div class="mt-2 flex justify-center">
                           <PreviewComponents.seat_map
                             selected={[]}
                             booked={[]}
                             open={@create.seats}
+                            layout={@create.layout}
                             driver={@driver}
                             traveler={@traveler}
                             event="toggle_open_seat"
-                            class="origin-top scale-[0.86]"
+                            class="origin-top scale-[0.88]"
                           />
-                          <div class="pt-8">
-                            <p class="text-xs font-semibold text-brand-slate">RHD layout</p>
-                            <p class="mt-1 max-w-[92px] text-xs leading-snug text-muted">
-                              Driver front-right. You keep the front-left seat.
-                            </p>
-                          </div>
                         </div>
+                        <p class="mt-1 text-center text-xs text-muted">
+                          Driver sits front-right. You keep the front-left seat.
+                        </p>
                       </div>
 
                       <div>
@@ -1211,7 +1381,8 @@
                             class={[
                               "min-h-9 rounded-full px-3 text-xs font-semibold transition active:scale-95",
                               vibe in @create.vibes && "bg-brand-slate text-white",
-                              vibe not in @create.vibes && "bg-mist text-brand-slate/70 ring-1 ring-slate-200"
+                              vibe not in @create.vibes &&
+                                "bg-mist text-brand-slate/70 ring-1 ring-slate-200"
                             ]}
                           >
                             {vibe}
@@ -1234,7 +1405,9 @@
                         </div>
 
                         <%= if @create.share_copy do %>
-                          <p class="mt-2 whitespace-pre-line text-xs leading-relaxed text-white/75">{@create.share_copy}</p>
+                          <p class="mt-2 whitespace-pre-line text-xs leading-relaxed text-white/75">
+                            {@create.share_copy}
+                          </p>
                           <button
                             id="copy-whatsapp-caption"
                             type="button"
@@ -1261,16 +1434,21 @@
                     </.form>
                   </section>
                 </div>
-
               <% :wallet -> %>
                 <div class="min-h-full bg-canvas pb-1">
                   <section class="rounded-b-[32px] bg-brand-cyan px-5 pb-8 text-white shadow-sm">
                     <PreviewComponents.status_bar />
-                    <PreviewComponents.screen_header back="home" eyebrow="Wallet" title="Money, clearly" />
+                    <PreviewComponents.screen_header
+                      back="home"
+                      eyebrow="Wallet"
+                      title="Money, clearly"
+                    />
 
                     <div class="mt-4 rounded-3xl bg-white/12 p-4 ring-1 ring-white/15">
                       <p class="text-xs text-white/60">Available balance</p>
-                      <p class="mt-1 font-display text-4xl font-bold tabular-nums">KES {money(@wallet.balance)}</p>
+                      <p class="mt-1 font-display text-4xl font-bold tabular-nums">
+                        KES {money(@wallet.balance)}
+                      </p>
                       <div class="mt-3 flex items-center gap-2">
                         <span class="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white ring-1 ring-white/20">
                           {money(@wallet.credits)} free matches
@@ -1345,7 +1523,8 @@
 
                     <div class="mt-4 rounded-2xl bg-mist/60 p-3 ring-1 ring-slate-100">
                       <p class="flex items-center gap-1.5 text-xs font-semibold text-brand-slate">
-                        <.icon name="hero-lock-closed" class="size-4 text-brand-cyan-deep" /> Zero-escrow by design
+                        <.icon name="hero-lock-closed" class="size-4 text-brand-cyan-deep" />
+                        Zero-escrow by design
                       </p>
                       <p class="mt-1 text-xs leading-relaxed text-muted">
                         Virtual Stage only ever charges the flat stage fee. Fuel money goes from traveler
@@ -1366,17 +1545,22 @@
                 aria-label="Close top up"
                 phx-click="close_topup"
                 class="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]"
-              >
-              </button>
+              ></button>
               <div class="animate-fade-up relative w-full rounded-t-[32px] bg-white p-5 pb-[max(env(safe-area-inset-bottom),20px)]">
                 <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200"></div>
                 <div class="flex items-center justify-between">
                   <h2 class="font-display text-lg font-bold">Top up wallet</h2>
-                  <button type="button" phx-click="close_topup" class="grid size-9 place-items-center rounded-full bg-mist text-brand-slate">
+                  <button
+                    type="button"
+                    phx-click="close_topup"
+                    class="grid size-9 place-items-center rounded-full bg-mist text-brand-slate"
+                  >
                     <.icon name="hero-x-mark" class="size-4" />
                   </button>
                 </div>
-                <p class="mt-1 text-xs text-muted">M-Pesa STK Push (simulated in this preview).</p>
+                <p class="mt-1 text-xs text-muted">
+                  M-Pesa STK Push (simulated in this preview).
+                </p>
                 <div class="mt-4 grid grid-cols-3 gap-2">
                   <button
                     :for={amount <- [100, 500, 1000]}
@@ -1397,7 +1581,9 @@
       <%!-- Desktop-only design notes ------------------------------------------------%>
       <aside class="sticky top-10 hidden w-[276px] shrink-0 self-start xl:block">
         <div class="chrome-card rounded-3xl p-5">
-          <p class="text-xs font-semibold tracking-[0.2em] text-white/35 uppercase">Design guardrails</p>
+          <p class="text-xs font-semibold tracking-[0.2em] text-white/35 uppercase">
+            Design guardrails
+          </p>
           <div class="mt-3 grid grid-cols-4 gap-2">
             <div class="text-center">
               <span class="block h-10 rounded-xl bg-[#6EC6E2]"></span>
@@ -1434,18 +1620,36 @@
         </div>
 
         <div class="chrome-card mt-4 rounded-3xl p-5">
-          <p class="text-xs font-semibold tracking-[0.2em] text-white/35 uppercase">Mocked in this view</p>
+          <p class="text-xs font-semibold tracking-[0.2em] text-white/35 uppercase">
+            Mocked in this view
+          </p>
           <ul class="mt-3 space-y-2 text-xs text-white/50">
-            <li class="flex items-center gap-2"><.icon name="hero-map" class="size-3.5 text-brand-cyan/70" /> PostGIS corridor matching</li>
-            <li class="flex items-center gap-2"><.icon name="hero-sparkles" class="size-3.5 text-brand-cyan/70" /> LLM query + caption + guard</li>
-            <li class="flex items-center gap-2"><.icon name="hero-phone" class="size-3.5 text-brand-cyan/70" /> M-Pesa STK stage fees</li>
-            <li class="flex items-center gap-2"><.icon name="hero-shield-check" class="size-3.5 text-brand-cyan/70" /> Smile ID selfie KYC</li>
-            <li class="flex items-center gap-2"><.icon name="hero-bell" class="size-3.5 text-brand-cyan/70" /> Web Push + SMS alerts</li>
+            <li class="flex items-center gap-2">
+              <.icon name="hero-map" class="size-3.5 text-brand-cyan/70" />
+              PostGIS corridor matching
+            </li>
+            <li class="flex items-center gap-2">
+              <.icon name="hero-sparkles" class="size-3.5 text-brand-cyan/70" />
+              LLM query + caption + guard
+            </li>
+            <li class="flex items-center gap-2">
+              <.icon name="hero-phone" class="size-3.5 text-brand-cyan/70" />
+              M-Pesa STK stage fees
+            </li>
+            <li class="flex items-center gap-2">
+              <.icon name="hero-shield-check" class="size-3.5 text-brand-cyan/70" />
+              Smile ID selfie KYC
+            </li>
+            <li class="flex items-center gap-2">
+              <.icon name="hero-bell" class="size-3.5 text-brand-cyan/70" /> Web Push + SMS alerts
+            </li>
           </ul>
         </div>
 
         <div class="chrome-card mt-4 rounded-3xl p-5">
-          <p class="text-xs font-semibold tracking-[0.2em] text-white/35 uppercase">Next iteration</p>
+          <p class="text-xs font-semibold tracking-[0.2em] text-white/35 uppercase">
+            Next iteration
+          </p>
           <ol class="mt-3 space-y-2 text-xs text-white/45">
             <li>1. Wire the real Transit context + seat locking</li>
             <li>2. Replace fixtures with PostGIS matches</li>

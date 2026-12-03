@@ -10,8 +10,10 @@ defmodule VirtualStageWeb.PreviewLiveTest do
       {:ok, view, html} = live(conn, ~p"/preview")
 
       assert html =~ "Share the road"
-      assert has_element?(view, "#ai-search-form")
       assert has_element?(view, "#screen-scroll")
+
+      render_click(view, "goto", %{"screen" => "explore"})
+      assert has_element?(view, "#ai-search-form")
     end
 
     test "traveler journey: swipe → seat → handshake → Lipa na Pochi", %{conn: conn} do
@@ -76,6 +78,41 @@ defmodule VirtualStageWeb.PreviewLiveTest do
 
       assert html =~ "[number hidden until PIN verified]"
       assert html =~ "AI Guard hid a phone number"
+    end
+
+    test "seat map renders a realistic 4-seat sedan layout", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/preview")
+
+      render_click(view, "goto", %{"screen" => "explore"})
+      html = render_click(view, "match", %{})
+
+      assert html =~ "4-seat sedan"
+      assert has_element?(view, "button[phx-value-seat='front_left']")
+      assert has_element?(view, "button[phx-value-seat='rear_middle']")
+      assert has_element?(view, "button[phx-value-seat='rear_right']")
+    end
+
+    test "seat map supports 3-seat hatchbacks without a middle seat", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/preview")
+
+      render_click(view, "goto", %{"screen" => "explore"})
+      render_click(view, "pass", %{})
+      html = render_click(view, "match", %{})
+
+      assert html =~ "3-seat hatchback"
+      refute has_element?(view, "button[phx-value-seat='rear_middle']")
+      assert has_element?(view, "button[phx-value-seat='rear_left']")
+      assert has_element?(view, "button[phx-value-seat='rear_right']")
+    end
+
+    test "driver can switch seat layout while creating a stage", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/preview")
+
+      render_click(view, "goto", %{"screen" => "create"})
+      html = render_click(view, "set_seat_layout", %{"layout" => "hatch"})
+
+      assert html =~ "3-seat hatchback"
+      assert html =~ "3 seats open"
     end
 
     test "driver accepts, enters the handshake PIN and starts the trip", %{conn: conn} do

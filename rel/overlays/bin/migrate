@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs all pending Ecto migrations inside the release.
+set -e
+export RELEASE_DISTRIBUTION="${RELEASE_DISTRIBUTION:-none}"
+exec /app/bin/virtual_stage eval "VirtualStage.Release.migrate()"

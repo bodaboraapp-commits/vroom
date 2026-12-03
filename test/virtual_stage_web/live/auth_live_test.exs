@@ -1,0 +1,55 @@
+defmodule VirtualStageWeb.AuthLiveTest do
+  use VirtualStageWeb.ConnCase
+
+  import Phoenix.LiveViewTest
+
+  alias VirtualStage.{Accounts, Fixtures}
+
+  setup do
+    Fixtures.settings!()
+    :ok
+  end
+
+  test "login page renders the phone step", %{conn: conn} do
+    {:ok, view, html} = live(conn, "/login")
+
+    assert html =~ "Enter your phone number"
+    assert has_element?(view, "#phone-form")
+  end
+
+  test "requesting a code switches to the OTP step with the dev hint", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/login")
+
+    html =
+      view
+      |> form("#phone-form", phone: "0712 345 678")
+      |> render_submit()
+
+    assert html =~ "Enter the 6 digit code"
+    assert has_element?(view, "#otp-form")
+    assert html =~ "Dev mode"
+
+    [_, code] = Regex.run(~r/your code is <span[^>]*>(\d{6})<\/span>/, html)
+    assert {:ok, _user} = Accounts.verify_otp("+254712345678", code)
+  end
+
+  test "an invalid phone number shows an error", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/login")
+
+    html =
+      view
+      |> form("#phone-form", phone: "123")
+      |> render_submit()
+
+    assert html =~ "Enter a valid Kenyan number"
+  end
+
+  test "a signed-in user is redirected away from login", %{conn: conn} do
+    user = Fixtures.user!()
+
+    assert {:error, {:live_redirect, %{to: "/explore"}}} =
+             conn
+             |> Plug.Test.init_test_session(%{"user_id" => user.id})
+             |> live("/login")
+  end
+end

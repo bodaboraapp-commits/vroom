@@ -28,7 +28,12 @@ defmodule VirtualStage.Transit do
 
   ## Trips
 
-  def get_trip(id), do: Repo.get(Trip, id)
+  def get_trip(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> Repo.get(Trip, uuid)
+      :error -> nil
+    end
+  end
 
   def get_trip!(id) do
     Repo.one!(
@@ -720,11 +725,17 @@ defmodule VirtualStage.Transit do
   end
 
   def get_booking_by_track_token(token) do
-    Repo.one(
-      from b in Booking,
-        where: b.live_share_token == ^token,
-        preload: [:trip, :traveler]
-    )
+    case Ecto.UUID.cast(token) do
+      {:ok, uuid} ->
+        Repo.one(
+          from b in Booking,
+            where: b.live_share_token == ^uuid,
+            preload: [traveler: [], trip: [:driver, :vehicle]]
+        )
+
+      :error ->
+        nil
+    end
   end
 
   ## Completion and ratings
@@ -903,6 +914,26 @@ defmodule VirtualStage.Transit do
     Repo.exists?(
       from t in Trip,
         where: t.driver_id == ^driver_id and t.status in [:open, :full, :in_progress]
+    )
+  end
+
+  def list_bookings_for_driver(%User{id: driver_id}) do
+    Repo.all(
+      from b in Booking,
+        join: t in assoc(b, :trip),
+        where: t.driver_id == ^driver_id and b.status in [:accepted, :in_transit],
+        order_by: [desc: b.updated_at],
+        preload: [:traveler, trip: [:vehicle]]
+    )
+  end
+
+  def completed_rides_for_driver(%User{id: driver_id}) do
+    Repo.aggregate(
+      from(b in Booking,
+        join: t in assoc(b, :trip),
+        where: t.driver_id == ^driver_id and b.status == :completed
+      ),
+      :count
     )
   end
 

@@ -27,7 +27,12 @@ defmodule VirtualStageWeb.PreviewLive do
     %{key: :seats, icon: "hero-car", title: "Seat map", hint: "RHD top-down seat picker"},
     %{key: :ride, icon: "hero-key", title: "Handshake", hint: "PIN → Lipa na Pochi reveal"},
     %{key: :drive, icon: "hero-truck", title: "Driver", hint: "Incoming request + PIN keypad"},
-    %{key: :create, icon: "hero-plus", title: "Create stage", hint: "AI fuel + safe-stage advisor"},
+    %{
+      key: :create,
+      icon: "hero-plus",
+      title: "Create stage",
+      hint: "AI fuel + safe-stage advisor"
+    },
     %{key: :wallet, icon: "hero-wallet", title: "Wallet", hint: "Credits, refunds, ledger"}
   ]
 
@@ -111,20 +116,28 @@ defmodule VirtualStageWeb.PreviewLive do
       | scanning: false,
         plate: "KDJ 421X",
         make_model: "Toyota Axio",
-        color: "Silver"
+        color: "Silver",
+        layout: :sedan,
+        total_seats: 4,
+        seats: layout_seats(:sedan),
+        ai_layout: "AI detected 4 seats · RHD sedan"
     }
 
     socket =
       socket
       |> assign(:create, create)
       |> assign(:create_form, create_form(create))
-      |> put_flash(:info, "Vision AI read the plate: KDJ 421X · Silver Toyota Axio")
+      |> put_flash(:info, "Vision AI read the plate: KDJ 421X · 4-seat RHD sedan")
 
     {:noreply, socket}
   end
 
   def handle_info(:share_done, socket) do
-    create = %{socket.assigns.create | share_generating: false, share_copy: PreviewData.whatsapp_copy()}
+    create = %{
+      socket.assigns.create
+      | share_generating: false,
+        share_copy: PreviewData.whatsapp_copy()
+    }
 
     socket =
       socket
@@ -156,7 +169,8 @@ defmodule VirtualStageWeb.PreviewLive do
         destination: socket.assigns.search.origin
     }
 
-    {:noreply, assign(socket, :search, search) |> put_flash(:info, "Swapped your pickup and drop-off.")}
+    {:noreply,
+     assign(socket, :search, search) |> put_flash(:info, "Swapped your pickup and drop-off.")}
   end
 
   def handle_event("set_date", %{"date" => date}, socket) do
@@ -182,7 +196,10 @@ defmodule VirtualStageWeb.PreviewLive do
       socket
       |> assign(:search, %{socket.assigns.search | passengers: passengers})
       |> refresh_deck()
-      |> put_flash(:info, "Looking for #{passengers} seat#{if passengers > 1, do: "s", else: ""}.")
+      |> put_flash(
+        :info,
+        "Looking for #{passengers} seat#{if passengers > 1, do: "s", else: ""}."
+      )
 
     {:noreply, socket}
   end
@@ -228,7 +245,10 @@ defmodule VirtualStageWeb.PreviewLive do
           |> assign(:seats, [])
           |> assign(:screen, :seats)
           |> push_event("screen", %{screen: :seats})
-          |> put_flash(:info, "It's a match with #{first_name(trip.driver.name)} — pick your seat.")
+          |> put_flash(
+            :info,
+            "It's a match with #{first_name(trip.driver.name)} — pick your seat."
+          )
 
         {:noreply, socket}
     end
@@ -260,7 +280,7 @@ defmodule VirtualStageWeb.PreviewLive do
     seats = socket.assigns.seats
 
     cond do
-      is_nil(trip) or seat in booked ->
+      is_nil(trip) or seat in booked or seat not in open_seats(trip) ->
         {:noreply, socket}
 
       seat in seats ->
@@ -286,15 +306,20 @@ defmodule VirtualStageWeb.PreviewLive do
 
   def handle_event("confirm_seats", _params, socket) do
     trip = socket.assigns.booking_trip || socket.assigns.trip
-    seats = if socket.assigns.seats == [], do: [List.first(open_seats(trip) -- booked_seats(trip))], else: socket.assigns.seats
+    open = open_seats(trip) -- booked_seats(trip)
+    seats = if socket.assigns.seats == [], do: Enum.take(open, 1), else: socket.assigns.seats
     seats = Enum.reject(seats, &is_nil/1)
     count = length(seats)
+    price = Map.get(trip || %{}, :price, 250)
 
     booking = %{
       PreviewData.active_booking()
       | seats: count,
         seat: List.first(seats),
-        fuel_total: (trip && trip.price || 250) * count,
+        layout: Map.get(trip || %{}, :layout, :sedan),
+        total_seats: Map.get(trip || %{}, :total_seats, 4),
+        seat_note: Map.get(trip || %{}, :seat_note, "4-seat sedan · RHD"),
+        fuel_total: price * count,
         stage_fee: @stage_fee * count,
         status: :pending,
         seconds_left: 900
@@ -321,7 +346,10 @@ defmodule VirtualStageWeb.PreviewLive do
       socket
       |> assign(:booking, booking)
       |> append_chat(:ai, "Suggested meetup: Rubis Petrol Station exit along Thika Superhighway.")
-      |> put_flash(:info, "#{first_name(socket.assigns.booking_trip.driver.name)} accepted — meet at the Rubis forecourt.")
+      |> put_flash(
+        :info,
+        "#{first_name(socket.assigns.booking_trip.driver.name)} accepted — meet at the Rubis forecourt."
+      )
 
     {:noreply, socket}
   end
@@ -333,7 +361,10 @@ defmodule VirtualStageWeb.PreviewLive do
       socket
       |> assign(:booking, booking)
       |> append_chat(:ai, "Handshake verified. Pay the fuel share directly via Lipa na Pochi.")
-      |> put_flash(:info, "PIN verified — Lipa na Pochi unlocked. Pay KES #{booking.fuel_total} directly.")
+      |> put_flash(
+        :info,
+        "PIN verified — Lipa na Pochi unlocked. Pay KES #{booking.fuel_total} directly."
+      )
 
     {:noreply, socket}
   end
@@ -360,7 +391,10 @@ defmodule VirtualStageWeb.PreviewLive do
   end
 
   def handle_event("ai_query_change", %{"ai" => %{"query" => query}}, socket) do
-    {:noreply, socket |> assign(:ai, %{socket.assigns.ai | query: query}) |> assign(:ai_form, to_form(%{"query" => query}, as: :ai))}
+    {:noreply,
+     socket
+     |> assign(:ai, %{socket.assigns.ai | query: query})
+     |> assign(:ai_form, to_form(%{"query" => query}, as: :ai))}
   end
 
   def handle_event("run_ai_search", %{"ai" => %{"query" => query}}, socket) do
@@ -411,7 +445,10 @@ defmodule VirtualStageWeb.PreviewLive do
     {:noreply,
      socket
      |> assign(:driver, driver)
-     |> put_flash(:info, if(driver.online, do: "You're online — matching is live.", else: "You're offline."))}
+     |> put_flash(
+       :info,
+       if(driver.online, do: "You're online — matching is live.", else: "You're offline.")
+     )}
   end
 
   def handle_event("driver_accept", _params, socket) do
@@ -420,7 +457,10 @@ defmodule VirtualStageWeb.PreviewLive do
      |> assign(:request_state, :accepted)
      |> assign(:driver_pin, "")
      |> assign(:driver_pin_error, nil)
-     |> put_flash(:info, "Match accepted · KES #{@driver_fee} stage fee charged (free driver credit).")}
+     |> put_flash(
+       :info,
+       "Match accepted · KES #{@driver_fee} stage fee charged (free driver credit)."
+     )}
   end
 
   def handle_event("driver_decline", _params, socket) do
@@ -445,7 +485,10 @@ defmodule VirtualStageWeb.PreviewLive do
        socket
        |> assign(:request_state, :in_transit)
        |> assign(:driver_pin_error, nil)
-       |> put_flash(:info, "Handshake verified · trip started · Pochi card unlocked for the traveler.")}
+       |> put_flash(
+         :info,
+         "Handshake verified · trip started · Pochi card unlocked for the traveler."
+       )}
     else
       attempts = socket.assigns.driver_pin_attempts + 1
 
@@ -491,21 +534,41 @@ defmodule VirtualStageWeb.PreviewLive do
 
   def handle_event("toggle_open_seat", %{"seat" => seat}, socket) do
     seats = socket.assigns.create.seats
+    layout_seats = layout_seats(socket.assigns.create.layout)
 
     seats =
       cond do
+        seat not in layout_seats -> seats
         seat in seats and length(seats) == 1 -> seats
         seat in seats -> List.delete(seats, seat)
-        true -> seats ++ [seat]
+        true -> Enum.filter(layout_seats, &(&1 in seats or &1 == seat))
       end
 
-    socket = socket |> assign(:create, %{socket.assigns.create | seats: seats})
+    socket = socket |> assign(:create, %{socket.assigns.create | seats: Enum.uniq(seats)})
 
     {:noreply,
      if(length(seats) == 1 and seat in seats,
        do: put_flash(socket, :error, "Keep at least one seat open."),
        else: socket
      )}
+  end
+
+  def handle_event("set_seat_layout", %{"layout" => layout}, socket) do
+    layout = if layout == "hatch", do: :hatch, else: :sedan
+    seats = layout_seats(layout)
+
+    create = %{
+      socket.assigns.create
+      | layout: layout,
+        total_seats: length(seats),
+        seats: seats,
+        ai_layout: "AI matched #{length(seats)} seats · RHD #{layout_label(layout)}"
+    }
+
+    {:noreply,
+     socket
+     |> assign(:create, create)
+     |> put_flash(:info, "Seat layout switched to #{length(seats)} passenger seats.")}
   end
 
   def handle_event("toggle_vibe", %{"vibe" => vibe}, socket) do
@@ -567,6 +630,10 @@ defmodule VirtualStageWeb.PreviewLive do
         tone: :cyan
       },
       vehicle: %{make_model: create.make_model, color: create.color, plate: create.plate},
+      layout: create.layout,
+      total_seats: length(layout_seats(create.layout)),
+      seat_note:
+        "#{length(layout_seats(create.layout))}-seat #{layout_label(create.layout)} · RHD",
       origin: create.origin,
       destination: create.destination,
       via: "Thika Road",
@@ -600,7 +667,10 @@ defmodule VirtualStageWeb.PreviewLive do
       |> refresh_deck()
       |> assign(:screen, :drive)
       |> push_event("screen", %{screen: :drive})
-      |> put_flash(:info, "Stage published · #{length(create.seats)} seats open · share link ready.")
+      |> put_flash(
+        :info,
+        "Stage published · #{length(create.seats)} seats open · share link ready."
+      )
 
     {:noreply, socket}
   end
@@ -648,7 +718,13 @@ defmodule VirtualStageWeb.PreviewLive do
         socket
         |> append_chat(:traveler, sanitized, at)
         |> assign(:chat_form, to_form(%{"message" => ""}, as: :chat))
-        |> assign(:chat_guard, if(guarded?, do: "AI Guard hid a phone number. Exchange contacts after the PIN handshake.", else: nil))
+        |> assign(
+          :chat_guard,
+          if(guarded?,
+            do: "AI Guard hid a phone number. Exchange contacts after the PIN handshake.",
+            else: nil
+          )
+        )
 
       {:noreply, socket}
     end
@@ -684,7 +760,10 @@ defmodule VirtualStageWeb.PreviewLive do
         socket
         |> assign(:booking, %{booking | seconds_left: 0, status: :declined})
         |> refund_stage_fee(booking.stage_fee)
-        |> put_flash(:error, "15 minutes passed — KES #{booking.stage_fee} auto-refunded to your wallet.")
+        |> put_flash(
+          :error,
+          "15 minutes passed — KES #{booking.stage_fee} auto-refunded to your wallet."
+        )
       else
         socket
       end
@@ -719,7 +798,9 @@ defmodule VirtualStageWeb.PreviewLive do
 
     deck =
       socket.assigns.trips
-      |> then(fn trips -> if search.women_only, do: Enum.filter(trips, & &1.women_only), else: trips end)
+      |> then(fn trips ->
+        if search.women_only, do: Enum.filter(trips, & &1.women_only), else: trips
+      end)
       |> Enum.filter(&(&1.seats_left >= search.passengers))
 
     socket
@@ -747,7 +828,9 @@ defmodule VirtualStageWeb.PreviewLive do
     |> assign(:seats, [])
   end
 
-  defp go_to(socket, :create), do: assign(socket, :create_form, create_form(socket.assigns.create))
+  defp go_to(socket, :create),
+    do: assign(socket, :create_form, create_form(socket.assigns.create))
+
   defp go_to(socket, _screen), do: socket
 
   defp parse_screen(screen) when is_atom(screen), do: screen
@@ -771,7 +854,9 @@ defmodule VirtualStageWeb.PreviewLive do
     }
 
     wallet = %{socket.assigns.wallet | balance: socket.assigns.wallet.balance + amount}
-    assign(socket, :wallet, wallet) |> assign(:wallet_tx, [transaction | socket.assigns.wallet_tx])
+
+    assign(socket, :wallet, wallet)
+    |> assign(:wallet_tx, [transaction | socket.assigns.wallet_tx])
   end
 
   defp append_chat(socket, from, text, at \\ nil) do
@@ -788,7 +873,13 @@ defmodule VirtualStageWeb.PreviewLive do
 
     sanitized =
       message
-      |> then(&Regex.replace(~r/(\+?254|0)[\s\-]?(7|1)\d{2}[\s\-]?\d{3}[\s\-]?\d{3}/, &1, "[number hidden until PIN verified]"))
+      |> then(
+        &Regex.replace(
+          ~r/(\+?254|0)[\s\-]?(7|1)\d{2}[\s\-]?\d{3}[\s\-]?\d{3}/,
+          &1,
+          "[number hidden until PIN verified]"
+        )
+      )
       |> then(&Regex.replace(~r/\bpochi\b/i, &1, "[payment detail hidden]"))
 
     {sanitized, phone?}
@@ -841,7 +932,15 @@ defmodule VirtualStageWeb.PreviewLive do
       women_only: women_only
     }
 
-    {parsed, %{search | origin: origin, destination: destination, date: date, passengers: seats, women_only: women_only}}
+    {parsed,
+     %{
+       search
+       | origin: origin,
+         destination: destination,
+         date: date,
+         passengers: seats,
+         women_only: women_only
+     }}
   end
 
   # ---------------------------------------------------------------------------
@@ -890,12 +989,19 @@ defmodule VirtualStageWeb.PreviewLive do
     |> Enum.map_join("", &String.first/1)
   end
 
-  def open_seats(_trip), do: ~w(front_left rear_left rear_middle rear_right)
+  def open_seats(%{layout: :hatch}), do: ["front_left", "rear_left", "rear_right"]
+  def open_seats(_trip), do: ["front_left", "rear_left", "rear_middle", "rear_right"]
 
   def booked_seats("brian"), do: ["rear_middle"]
   def booked_seats("faith"), do: ["rear_left"]
-  def booked_seats("kevin"), do: ["rear_middle", "rear_right"]
+  def booked_seats("kevin"), do: ["rear_left", "rear_middle", "rear_right"]
   def booked_seats(_trip), do: []
+
+  def layout_seats(:hatch), do: ["front_left", "rear_left", "rear_right"]
+  def layout_seats(_layout), do: ["front_left", "rear_left", "rear_middle", "rear_right"]
+
+  def layout_label(:hatch), do: "hatchback"
+  def layout_label(_layout), do: "sedan"
 
   def stage_fee, do: @stage_fee
   def driver_fee, do: @driver_fee

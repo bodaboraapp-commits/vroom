@@ -111,7 +111,11 @@ defmodule VirtualStage.Fixtures do
   end
 
   def named_stage_trip!(driver, vehicle, origin, destination, attrs \\ %{}) do
-    trip!(driver, vehicle, Map.merge(%{origin_name: origin, destination_name: destination}, attrs))
+    trip!(
+      driver,
+      vehicle,
+      Map.merge(%{origin_name: origin, destination_name: destination}, attrs)
+    )
   end
 
   def stage_point(name) do
@@ -120,7 +124,11 @@ defmodule VirtualStage.Fixtures do
     |> RouteCatalog.to_point()
   end
 
-  def booking_params(origin \\ "Ruiru Stage", destination \\ "Afya Centre CBD", seats \\ ["front_left"]) do
+  def booking_params(
+        origin \\ "Ruiru Stage",
+        destination \\ "Afya Centre CBD",
+        seats \\ ["front_left"]
+      ) do
     %{
       selected_seats: seats,
       pickup_point: stage_point(origin),
