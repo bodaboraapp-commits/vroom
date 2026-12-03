@@ -11,15 +11,15 @@ defmodule VirtualStageWeb.BrandComponents do
   def wordmark(assigns) do
     ~H"""
     <span class={[
-      "inline-flex items-baseline font-display font-extrabold tracking-tight leading-none",
+      "inline-flex items-baseline font-display font-black uppercase tracking-tight leading-none",
       @class
     ]}>
       <span class="sr-only">Vroom</span>
-      <span aria-hidden="true">Vr</span>
+      <span aria-hidden="true">VR</span>
       <svg
         aria-hidden="true"
         viewBox="0 0 100 68"
-        class="mx-[0.06em] h-[1em] w-auto self-center"
+        class="mx-[0.06em] h-[1.05em] w-auto self-center"
         fill="none"
       >
         <path
@@ -37,7 +37,7 @@ defmodule VirtualStageWeb.BrandComponents do
           stroke-linecap="round"
         />
       </svg>
-      <span aria-hidden="true">m</span>
+      <span aria-hidden="true">M</span>
     </span>
     """
   end

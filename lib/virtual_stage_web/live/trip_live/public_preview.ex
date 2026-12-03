@@ -71,7 +71,7 @@ defmodule VirtualStageWeb.TripLive.PublicPreview do
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <PC.brand_mark class="size-11 text-brand-cyan-deep" />
-            <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-brand-slate" />
+            <VirtualStageWeb.BrandComponents.wordmark class="text-xl text-brand-slate" />
           </div>
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             Shared private stage

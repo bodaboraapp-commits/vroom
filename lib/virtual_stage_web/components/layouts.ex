@@ -70,7 +70,7 @@ defmodule VirtualStageWeb.Layouts do
         >
           <PreviewComponents.brand_mark class="size-10" />
           <div>
-            <VirtualStageWeb.BrandComponents.wordmark class="text-base text-white" />
+            <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white" />
             <p class="mt-1 text-xs text-white/45">Back to home</p>
           </div>
         </a>
@@ -255,20 +255,20 @@ defmodule VirtualStageWeb.Layouts do
           </div>
 
           <div class="flex items-center gap-2">
-            <a
+            <.link
               :if={@traveler_view?}
-              href="/explore"
+              navigate="/explore"
               class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-cyan-soft px-4 text-xs font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/25 transition hover:bg-brand-cyan/20"
             >
               <.icon name="hero-map" class="size-4" /> Find a stage
-            </a>
-            <a
+            </.link>
+            <.link
               :if={@driver_view?}
-              href="/driver/create"
+              navigate="/driver/create"
               class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-slate px-4 text-xs font-semibold text-white transition hover:bg-[#344253]"
             >
               <.icon name="hero-plus" class="size-4" /> Offer a seat
-            </a>
+            </.link>
           </div>
         </header>
 
@@ -300,8 +300,8 @@ defmodule VirtualStageWeb.Layouts do
 
   defp desktop_nav_link(assigns) do
     ~H"""
-    <a
-      href={@href}
+    <.link
+      navigate={@href}
       aria-current={if @active, do: "page", else: nil}
       class={[
         "flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition",
@@ -311,7 +311,7 @@ defmodule VirtualStageWeb.Layouts do
     >
       <.icon name={@icon} class="size-4 shrink-0" />
       <span class="truncate">{@label}</span>
-    </a>
+    </.link>
     """
   end
 

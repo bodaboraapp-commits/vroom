@@ -139,7 +139,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
           <div class="relative flex items-center gap-3">
             <PC.brand_mark class="size-11" />
             <div>
-              <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white" />
+              <VirtualStageWeb.BrandComponents.wordmark class="text-xl text-white" />
               <p class="mt-1 text-xs text-white/45">Platform administration</p>
             </div>
           </div>
@@ -201,7 +201,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
             <div class="mb-6 flex items-center gap-3 lg:hidden">
               <PC.brand_mark class="size-10" />
               <div>
-                <VirtualStageWeb.BrandComponents.wordmark class="text-base text-brand-slate" />
+                <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-brand-slate" />
                 <p class="mt-1 text-xs text-muted">Platform administration</p>
               </div>
             </div>
