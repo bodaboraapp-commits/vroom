@@ -29,6 +29,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
      |> assign(:vibe_filter, [])
      |> assign(:ai_query, "")
      |> assign(:ai_hint, nil)
+     |> assign(:ai_parsed, nil)
      |> assign(:matches, [])
      |> assign(:cards, [])
      |> assign(:deck_index, 0)
@@ -36,6 +37,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
      |> assign(:selected_seats, [])
      |> assign(:seat_error, nil)
      |> assign(:topup, nil)
+     |> assign(:show_help, false)
+     |> assign(:search_options_open, true)
      |> assign(:loading, false)
      |> search()}
   end
@@ -54,6 +57,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
   def handle_event("set_passengers", %{"count" => count}, socket) do
     passengers = count |> String.to_integer() |> min(4) |> max(1)
     {:noreply, socket |> assign(:passengers, passengers) |> search()}
+  end
+
+  def handle_event("toggle_search_options", _params, socket) do
+    {:noreply, assign(socket, :search_options_open, !socket.assigns.search_options_open)}
   end
 
   def handle_event("toggle_women_only", _params, socket) do
@@ -90,39 +97,27 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
   end
 
   def handle_event("ai_search", %{"query" => query}, socket) do
-    socket = assign(socket, :ai_query, query)
+    {:noreply, apply_ai_query(socket, query)}
+  end
 
-    case VirtualStage.Services.AI.parse_commute_query(query) do
-      {:ok, parsed} ->
-        origin = parsed["origin_query"] || socket.assigns.origin
-        destination = parsed["destination_query"] || socket.assigns.destination
+  def handle_event("use_ai_example", _params, socket) do
+    query =
+      ai_example(
+        socket.assigns.origin,
+        socket.assigns.destination,
+        socket.assigns.passengers,
+        socket.assigns.date_mode
+      )
 
-        origin = resolve_stage(origin, socket.assigns.origin)
-        destination = resolve_stage(destination, socket.assigns.destination)
+    {:noreply, socket |> assign(:ai_query, query) |> apply_ai_query(query)}
+  end
 
-        date_mode =
-          case parsed["date_offset_days"] do
-            1 -> :tomorrow
-            0 -> :today
-            _ -> socket.assigns.date_mode
-          end
-
-        passengers = parsed["seats_needed"] || socket.assigns.passengers
-        hint = parsed["time_window"]
-
-        socket
-        |> assign(:origin, origin)
-        |> assign(:destination, destination)
-        |> assign(:date_mode, date_mode)
-        |> assign(:passengers, passengers |> min(4) |> max(1))
-        |> assign(:women_only, socket.assigns.women_only || parsed["women_only"] == true)
-        |> assign(:ai_hint, hint)
-        |> search()
-        |> then(&{:noreply, &1})
-
-      _ ->
-        {:noreply, put_flash(socket, :error, "AI could not read that search. Try the filters.")}
-    end
+  def handle_event("clear_ai", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:ai_query, "")
+     |> assign(:ai_hint, nil)
+     |> assign(:ai_parsed, nil)}
   end
 
   def handle_event("pass", _params, socket) do
@@ -135,17 +130,27 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         {:noreply, put_flash(socket, :info, "No more stages in this deck. Widen your search.")}
 
       trip ->
+        # The card is thrown off the deck in the UI, so consume it here too.
+        # Closing the seat picker reveals the next page instead of the old card.
+        next_index = min(socket.assigns.deck_index + 1, length(socket.assigns.matches))
+
         {:noreply,
          socket
          |> assign(:selected_trip, selected_trip_view(trip, socket.assigns))
          |> assign(:selected_seats, [])
-         |> assign(:seat_error, nil)}
+         |> assign(:seat_error, nil)
+         |> assign(:deck_index, next_index)}
     end
   end
 
   def handle_event("close_seat_selector", _params, socket) do
     {:noreply, socket |> assign(:selected_trip, nil) |> assign(:selected_seats, [])}
   end
+
+  def handle_event("open_help", _params, socket), do: {:noreply, assign(socket, :show_help, true)}
+
+  def handle_event("close_help", _params, socket),
+    do: {:noreply, assign(socket, :show_help, false)}
 
   def handle_event("select_seat", %{"seat" => seat}, socket) do
     trip = socket.assigns.selected_trip
@@ -293,6 +298,67 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
   defp nav_path("wallet", _), do: "/wallet"
   defp nav_path(_, _), do: "/explore"
 
+  defp apply_ai_query(socket, query) do
+    case VirtualStage.Services.AI.parse_commute_query(query) do
+      {:ok, parsed} ->
+        origin = parsed["origin_query"] || socket.assigns.origin
+        destination = parsed["destination_query"] || socket.assigns.destination
+
+        origin = resolve_stage(origin, socket.assigns.origin)
+        destination = resolve_stage(destination, socket.assigns.destination)
+
+        date_mode =
+          case parsed["date_offset_days"] do
+            1 -> :tomorrow
+            0 -> :today
+            _ -> socket.assigns.date_mode
+          end
+
+        passengers = parsed["seats_needed"] || socket.assigns.passengers
+        hint = parsed["time_window"]
+
+        socket
+        |> assign(:origin, origin)
+        |> assign(:destination, destination)
+        |> assign(:date_mode, date_mode)
+        |> assign(:passengers, passengers |> min(4) |> max(1))
+        |> assign(:women_only, socket.assigns.women_only || parsed["women_only"] == true)
+        |> assign(:ai_hint, hint)
+        |> assign(:ai_parsed, %{
+          origin: origin,
+          destination: destination,
+          date: date_label(date_mode),
+          time: hint,
+          seats: passengers |> min(4) |> max(1),
+          women_only: socket.assigns.women_only || parsed["women_only"] == true
+        })
+        |> search()
+
+      _ ->
+        put_flash(socket, :error, "AI could not read that search. Try the filters.")
+    end
+  end
+
+  defp date_label(:today), do: "Today"
+  defp date_label(:tomorrow), do: "Tomorrow"
+  defp date_label(:pick), do: "Pick date"
+
+  defp route_meta(cards) do
+    count = length(cards)
+    "#{count} stage#{if count == 1, do: "", else: "s"} · AI sorted · 1,500 m pickup radius"
+  end
+
+  defp ai_example(origin, destination, passengers, date_mode) do
+    when_label =
+      case date_mode do
+        :tomorrow -> "tomorrow morning"
+        :pick -> "this evening"
+        :today -> "this evening"
+      end
+
+    "#{passengers} seat#{if passengers == 1, do: "", else: "s"} from #{origin} to #{destination} #{when_label}"
+  end
+
   defp search(socket) do
     date = selected_date(socket.assigns)
     pickup = stage_point(socket.assigns.origin)
@@ -309,6 +375,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         vibe_tags: socket.assigns.vibe_filter
       })
 
+    seat_states = Transit.seats_state_for(matches)
+
     cards =
       Enum.map(matches, fn trip ->
         view =
@@ -321,7 +389,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
         Map.merge(view, %{
           open_seats: trip.open_seat_positions,
-          booked_seats: MapSet.to_list(Transit.seats_state(trip).booked),
+          booked_seats: MapSet.to_list(seat_states[trip.id].booked),
           raw_trip: trip
         })
       end)
@@ -431,17 +499,24 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
     end
   end
 
+  # Up to three pages behind the current card, deepest first for paint order.
+  defp stacked_cards(cards, index) do
+    cards
+    |> Enum.drop(index + 1)
+    |> Enum.take(3)
+    |> Enum.with_index(1)
+    |> Enum.reverse()
+  end
+
   def render(assigns) do
     assigns = assign(assigns, :current_card, Enum.at(assigns.cards, assigns.deck_index))
-    assigns = assign(assigns, :next_card, Enum.at(assigns.cards, assigns.deck_index + 1))
+    assigns = assign(assigns, :stacked_cards, stacked_cards(assigns.cards, assigns.deck_index))
 
     ~H"""
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
-        <PC.status_bar />
-
-        <div class="mt-4 flex items-start justify-between gap-3">
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-[max(env(safe-area-inset-top),0.75rem)] pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:pt-6 lg:shadow-lg">
+        <div class="mt-1 flex items-start justify-between gap-3 lg:mt-4">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">
               Karibu, {first_name(@user.full_name)}
@@ -450,21 +525,21 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               Where are we going today?
             </h1>
           </div>
-          <a
-            href="/settings"
+          <.link
+            navigate="/settings"
             class="grid size-11 shrink-0 place-items-center rounded-full bg-white/20 text-white"
             aria-label="Settings"
           >
             <.icon name="hero-user-circle" class="size-6" />
-          </a>
+          </.link>
         </div>
 
         <form id="search-form" phx-change="search" phx-submit="search" class="mt-5 space-y-3">
-          <PC.route_timeline
+          <PC.route_select
             origin={@origin}
             destination={@destination}
-            tone={:on_cyan}
-            swap
+            stages={@stages}
+            meta={route_meta(@cards)}
           />
 
           <input
@@ -475,42 +550,47 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             min={Date.to_iso8601(Date.utc_today())}
             class="min-h-11 w-full rounded-2xl border-0 bg-white/15 px-3 text-sm font-semibold text-white"
           />
-
-          <div class="grid grid-cols-2 gap-2">
-            <select
-              name="origin"
-              class="min-h-11 rounded-2xl border-0 bg-white/15 px-3 text-sm font-semibold text-white [&>option]:text-brand-slate"
-            >
-              <option :for={stage <- @stages} value={stage.name} selected={stage.name == @origin}>
-                {stage.name}
-              </option>
-            </select>
-            <select
-              name="destination"
-              class="min-h-11 rounded-2xl border-0 bg-white/15 px-3 text-sm font-semibold text-white [&>option]:text-brand-slate"
-            >
-              <option :for={stage <- @stages} value={stage.name} selected={stage.name == @destination}>
-                {stage.name}
-              </option>
-            </select>
-          </div>
         </form>
 
-        <div class="mt-3 flex items-center gap-2">
-          <PC.date_tabs date={@date_mode} />
-          <div class="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              phx-click="toggle_women_only"
+        <div class="mt-3 overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15">
+          <button
+            id="search-options-toggle"
+            type="button"
+            phx-click="toggle_search_options"
+            aria-expanded={@search_options_open}
+            aria-controls="search-options"
+            class="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 text-left transition active:bg-white/15"
+          >
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-white/15">
+                <.icon name="hero-calendar-days" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold tracking-[0.14em] text-white/65 uppercase">
+                  Date &amp; seats
+                </p>
+                <p class="truncate text-sm font-semibold text-white">
+                  {date_mode_label(@date_mode)} · {@passengers} seat{if @passengers > 1, do: "s"}
+                </p>
+              </div>
+            </div>
+            <.icon
+              name="hero-chevron-down"
               class={[
-                "min-h-11 rounded-full px-3 text-xs font-semibold ring-1 transition",
-                (@women_only && "bg-white text-brand-slate ring-white") ||
-                  "bg-white/15 text-white ring-white/20"
+                "size-4 shrink-0 text-white/70 transition-transform",
+                @search_options_open && "rotate-180"
               ]}
-            >
-              Women only
-            </button>
-            <div class="rounded-full bg-white/15 px-2 py-1">
+            />
+          </button>
+
+          <div
+            :if={@search_options_open}
+            id="search-options"
+            class="border-t border-white/15 px-3.5 pt-3 pb-3.5"
+          >
+            <PC.date_tabs date={@date_mode} />
+
+            <div class="mt-3">
               <PC.passenger_picker passengers={@passengers} />
             </div>
           </div>
@@ -521,29 +601,98 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             type="text"
             name="query"
             value={@ai_query}
-            placeholder="Try: women-only ride from Kahawa Wendani to Westlands tomorrow 7:30"
-            class="min-h-11 w-full rounded-2xl border-0 bg-white/15 px-3 text-sm text-white placeholder:text-white/60 focus:ring-white/40"
+            placeholder="Ask AI: women-only ride from Kahawa Wendani to Westlands tomorrow 7:30"
+            autocomplete="off"
+            enterkeyhint="search"
+            aria-label="Describe your ride for AI search"
+            class="min-h-11 min-w-0 w-full rounded-2xl border-0 bg-white/15 px-3 text-sm text-white placeholder:text-white/70 focus:ring-white/40"
           />
           <button
             type="submit"
-            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-brand-cyan-deep"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-brand-cyan-deep transition active:scale-95"
             aria-label="AI search"
           >
             <.icon name="hero-sparkles" class="size-5" />
           </button>
+          <button
+            type="button"
+            phx-click="open_help"
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20 transition hover:bg-white/25 active:scale-95"
+            aria-label="How matching works"
+          >
+            <.icon name="hero-information-circle" class="size-5" />
+          </button>
         </form>
 
-        <p :if={@ai_hint} class="mt-2 text-xs text-white/80">
-          AI parsed your request · around {@ai_hint}
-        </p>
+        <div class="mt-2 flex items-center justify-between gap-2">
+          <p class="truncate text-[11px] text-white/75">
+            Try:
+            <span class="text-white/90">{ai_example(@origin, @destination, @passengers, @date_mode)}</span>
+          </p>
+          <button
+            type="button"
+            phx-click="use_ai_example"
+            class="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20 active:scale-95"
+          >
+            Use
+          </button>
+        </div>
       </div>
 
-      <div class="-mt-3 flex-1 px-4 pt-6 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[760px] lg:px-0 lg:pt-0">
-        <div class="mb-3 flex items-center justify-between px-1">
-          <p class="text-xs font-semibold text-brand-slate">
-            {length(@cards)} verified stage{if length(@cards) == 1, do: "", else: "s"} on this route
-          </p>
-          <span class="text-xs text-muted">{length(@vibe_filter)} vibe filters</span>
+      <div class="-mt-5 flex-1 rounded-t-[32px] bg-white px-4 pt-5 pb-8 shadow-[0_-12px_36px_-28px_rgba(15,23,42,0.45)] lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[760px] lg:rounded-none lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-0 lg:shadow-none">
+        <div class="mb-3 flex items-start justify-between gap-3 px-1">
+          <div>
+            <h2 class="font-display text-lg font-bold text-brand-slate">
+              {length(@cards)} stage{if length(@cards) == 1, do: "", else: "s"} match
+            </h2>
+            <p class="text-xs text-muted">Sorted by AI match · safest stages first</p>
+          </div>
+          <button
+            type="button"
+            phx-click="toggle_women_only"
+            class={[
+              "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition active:scale-95",
+              @women_only && "bg-violet-100 text-violet-700 ring-1 ring-violet-200",
+              !@women_only && "bg-app-mist text-brand-slate/70 ring-1 ring-slate-200"
+            ]}
+          >
+            <.icon name="hero-user-group" class="size-3.5" /> Women only
+          </button>
+        </div>
+
+        <div
+          :if={@ai_parsed}
+          class="mb-3 rounded-2xl bg-brand-cyan-soft p-3 ring-1 ring-brand-cyan/25"
+        >
+          <div class="flex items-center justify-between">
+            <p class="flex items-center gap-1.5 text-xs font-bold text-brand-cyan-deep">
+              <.icon name="hero-sparkles" class="size-3.5" /> AI understood
+            </p>
+            <button
+              type="button"
+              phx-click="clear_ai"
+              class="text-xs font-semibold text-brand-slate/50 transition hover:text-brand-slate"
+            >
+              Clear
+            </button>
+          </div>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <span class="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-brand-cyan/20">
+              {@ai_parsed.origin} → {@ai_parsed.destination}
+            </span>
+            <span class="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-brand-cyan/20">
+              {@ai_parsed.date}<span :if={@ai_parsed.time}> · {@ai_parsed.time}</span>
+            </span>
+            <span class="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-brand-cyan/20">
+              {@ai_parsed.seats} seat{if @ai_parsed.seats == 1, do: "", else: "s"}
+            </span>
+            <span
+              :if={@ai_parsed.women_only}
+              class="inline-flex items-center rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200"
+            >
+              Women only
+            </span>
+          </div>
         </div>
 
         <div :if={@current_card == nil} class="mt-6">
@@ -563,24 +712,44 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           </PC.empty_state>
         </div>
 
-        <div :if={@current_card} class="relative">
+        <div
+          :if={@current_card}
+          class="mb-3 flex items-center justify-center gap-3 text-[11px] font-medium text-muted"
+        >
+          <span class="flex items-center gap-1">
+            <.icon name="hero-arrow-left" class="size-3" /> Swipe left to pass
+          </span>
+          <span class="size-1 rounded-full bg-slate-300"></span>
+          <span class="flex items-center gap-1">
+            Swipe right to match <.icon name="hero-arrow-right" class="size-3" />
+          </span>
+        </div>
+
+        <div :if={@current_card} class="relative pt-2">
+          <%!-- Layered deck: deepest page first so the top card paints above it. --%>
           <PC.trip_card
-            :if={@next_card}
-            trip={@next_card}
+            :for={{card, depth} <- @stacked_cards}
+            trip={card}
             position={:next}
-            index={@deck_index + 1}
+            depth={depth}
+            index={@deck_index + depth}
             total={length(@cards)}
           />
 
           <PC.trip_card
             trip={@current_card}
             position={:top}
+            depth={0}
             index={@deck_index}
             total={length(@cards)}
           />
 
-          <div class="mt-5">
-            <PC.deck_actions index={@deck_index} total={length(@cards)} />
+          <div class="mt-3">
+            <PC.deck_actions
+              index={@deck_index}
+              total={length(@cards)}
+              target={"#trip-card-#{@current_card.id}"}
+            />
           </div>
         </div>
 
@@ -591,23 +760,12 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           >
             <.icon name="hero-plus" class="size-4" /> Offer a stage
           </.link>
-          <a
-            href="/wallet"
+          <.link
+            navigate="/wallet"
             class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
           >
             <.icon name="hero-wallet" class="size-4" /> Wallet
-          </a>
-        </div>
-
-        <div class="mt-4 rounded-3xl bg-white p-4 ring-1 ring-slate-100">
-          <p class="flex items-center gap-2 text-xs font-semibold text-brand-slate">
-            <.icon name="hero-shield-check" class="size-4 text-brand-cyan-deep" /> How matching works
-          </p>
-          <p class="mt-1 text-xs leading-relaxed text-muted">
-            Swipe right to pick a seat. Your stage fee is held as platform credit,
-            and you only pay the driver's fuel share directly at the stage after
-            the 4 digit handshake PIN is verified.
-          </p>
+          </.link>
         </div>
       </div>
 
@@ -668,6 +826,47 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         </div>
       </div>
 
+      <div
+        :if={@show_help}
+        id="help-modal"
+        class="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:px-4"
+      >
+        <button
+          type="button"
+          phx-click="close_help"
+          aria-label="Close help"
+          class="absolute inset-0 cursor-default bg-slate-900/50"
+        ></button>
+        <div class="relative w-full max-w-[430px] rounded-t-[32px] bg-white p-6 pb-8 shadow-2xl sm:rounded-[28px]">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
+                <.icon name="hero-information-circle" class="size-5" />
+              </span>
+              <h2 class="font-display text-lg font-bold text-brand-slate">How matching works</h2>
+            </div>
+            <button
+              type="button"
+              phx-click="close_help"
+              aria-label="Close help"
+              class="grid size-9 place-items-center rounded-full bg-app-mist text-muted transition hover:bg-slate-200"
+            >
+              <.icon name="hero-x-mark" class="size-4" />
+            </button>
+          </div>
+
+          <p class="mt-4 text-sm leading-relaxed text-slate-600">
+            Swipe right to pick a seat. Your stage fee is held as platform credit,
+            and you only pay the driver's fuel share directly at the stage after
+            the 4 digit handshake PIN is verified.
+          </p>
+          <p class="mt-3 rounded-2xl bg-app-mist p-3 text-xs leading-relaxed text-brand-slate">
+            Swipe left to pass a stage and the next best match comes forward. You
+            can also tap the buttons below the card.
+          </p>
+        </div>
+      </div>
+
       <PC.bottom_nav active={:explore} role={@role} />
     </div>
     """
@@ -678,4 +877,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   @doc false
   def ai_search(assigns), do: assigns
+
+  defp date_mode_label(:today), do: "Today"
+  defp date_mode_label(:tomorrow), do: "Tomorrow"
+  defp date_mode_label(:pick), do: "Pick a date"
 end

@@ -79,7 +79,7 @@ defmodule VirtualStageWeb.TravelerLiveTest do
       |> form("#ai-search-form", query: "women-only ride from Ruiru to CBD tomorrow at 7:30 AM")
       |> render_submit()
 
-    assert html =~ "AI parsed your request"
+    assert html =~ "AI understood"
   end
 
   test "swipe cards show the driver's eco badge once they have saved CO2", %{
@@ -100,5 +100,41 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert has_element?(view, "#trip-card-#{trip.id}")
     assert html =~ "kg CO₂ saved"
     assert html =~ "12.5"
+  end
+
+  test "the help button opens and closes the matching explainer", %{
+    conn: conn,
+    traveler: traveler
+  } do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    assert has_element?(view, "button[aria-label='How matching works']")
+    refute has_element?(view, "#help-modal")
+
+    html = render_click(view, "open_help")
+    assert has_element?(view, "#help-modal")
+    assert html =~ "Swipe right to pick a seat"
+
+    render_click(view, "close_help")
+    refute has_element?(view, "#help-modal")
+  end
+
+  test "date and seats search options expand and collapse", %{
+    conn: conn,
+    traveler: traveler
+  } do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    assert has_element?(view, "#search-options-toggle")
+    assert has_element?(view, "#search-options")
+    assert render(element(view, "#search-options-toggle")) =~ "Tomorrow"
+
+    render_click(view, "toggle_search_options")
+
+    refute has_element?(view, "#search-options")
+    assert render(element(view, "#search-options-toggle")) =~ "1 seat"
+
+    render_click(view, "toggle_search_options")
+    assert has_element?(view, "#search-options")
   end
 end
