@@ -40,7 +40,10 @@ defmodule VirtualStageWeb.Layouts do
       |> assign(:driver_view?, admin? or role in [nil, "driver"])
       |> assign(:role_label, role_label(admin?, role))
       |> assign(:switch_role, other_role)
-      |> assign(:switch_label, if(other_role == "driver", do: "Switch to driver view", else: "Switch to rider view"))
+      |> assign(
+        :switch_label,
+        if(other_role == "driver", do: "Switch to driver view", else: "Switch to rider view")
+      )
 
     ~H"""
     <div class="desktop-app min-h-[100dvh] bg-[#EEF2F7] lg:flex">
@@ -112,6 +115,12 @@ defmodule VirtualStageWeb.Layouts do
             <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
               Admin
             </p>
+            <.desktop_nav_link
+              href="/admin/analytics"
+              icon="hero-chart-bar"
+              label="Platform analytics"
+              active={@section == :analytics}
+            />
             <.desktop_nav_link
               href="/admin"
               icon="hero-cog-6-tooth"
@@ -246,6 +255,8 @@ defmodule VirtualStageWeb.Layouts do
   defp section_for(title) do
     cond do
       is_nil(title) -> :explore
+      String.contains?(title, "Admin settings") -> :admin
+      String.contains?(title, "analytics") -> :analytics
       String.contains?(title, "Find your stage") -> :explore
       String.contains?(title, "Your ride") -> :explore
       String.contains?(title, "Driver dashboard") -> :drive

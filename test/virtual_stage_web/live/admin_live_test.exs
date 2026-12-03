@@ -56,6 +56,37 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert target in ["/explore", "/onboarding?role=traveler"]
   end
 
+  test "platform analytics renders the KPIs, funnel, money and switch view", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/analytics")
+
+    assert html =~ "Platform analytics"
+    assert html =~ "Marketplace"
+    assert html =~ "Supply &amp; demand"
+    assert html =~ "Booking funnel"
+    assert html =~ "Stage-fee money"
+    assert html =~ "Trust &amp; safety"
+    assert html =~ "Last 7 days"
+
+    # The admin section keeps the rider/driver switch available.
+    assert has_element?(view, "a[href='/auth/role?role=traveler']")
+    assert has_element?(view, "a[href='/auth/role?role=driver']")
+    assert has_element?(view, "a[href='/admin/analytics']")
+    assert has_element?(view, "a[href='/admin/insights']")
+  end
+
+  test "admin settings and insights keep the view switch", %{conn: conn, admin: admin} do
+    {:ok, settings_view, _html} = live(sign_in(conn, admin), "/admin")
+    assert has_element?(settings_view, "a[href='/auth/role?role=driver']")
+    assert has_element?(settings_view, "a[href='/admin/analytics']")
+
+    {:ok, insights_view, _html} = live(sign_in(conn, admin), "/admin/insights")
+    assert has_element?(insights_view, "a[href='/auth/role?role=traveler']")
+    assert has_element?(insights_view, "a[href='/admin/analytics']")
+  end
+
   test "AI insights render the digest, corridor gaps and flagged bookings", %{
     conn: conn,
     admin: admin

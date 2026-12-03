@@ -7,6 +7,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
   use VirtualStageWeb, :live_view
 
   alias VirtualStage.{Billing, Insights}
+  alias VirtualStageWeb.AdminComponents
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(_params, _session, socket) do
@@ -50,19 +51,24 @@ defmodule VirtualStageWeb.AdminLive.Settings do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm">
+      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
-            <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">Admin</p>
+            <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
+              Admin · Platform
+            </p>
             <h1 class="mt-1 font-display text-2xl font-extrabold">Platform settings</h1>
           </div>
-          <a href="/admin/insights" class="rounded-full bg-white/15 px-3 py-2 text-xs font-semibold">
-            AI insights
-          </a>
+          <span class="rounded-full bg-brand-cyan/15 px-3 py-2 text-[11px] font-semibold text-brand-cyan ring-1 ring-brand-cyan/25">
+            Admin
+          </span>
         </div>
+
+        <AdminComponents.admin_links active={:settings} />
+        <AdminComponents.switch_view />
 
         <div class="mt-4 grid grid-cols-3 gap-2">
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
@@ -80,7 +86,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
         </div>
       </div>
 
-      <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+      <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <.form
           for={@form}
           id="platform-settings-form"

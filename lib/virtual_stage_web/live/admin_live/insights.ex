@@ -7,6 +7,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
   use VirtualStageWeb, :live_view
 
   alias VirtualStage.Insights
+  alias VirtualStageWeb.AdminComponents
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(_params, _session, socket) do
@@ -64,10 +65,13 @@ defmodule VirtualStageWeb.AdminLive.Insights do
             </p>
             <h1 class="mt-1 font-display text-2xl font-extrabold">Demand intelligence</h1>
           </div>
-          <a href="/admin" class="rounded-full bg-white/15 px-3 py-2 text-xs font-semibold">
-            Settings
-          </a>
+          <span class="rounded-full bg-brand-cyan/15 px-3 py-2 text-[11px] font-semibold text-brand-cyan ring-1 ring-brand-cyan/25">
+            AI ops
+          </span>
         </div>
+
+        <AdminComponents.admin_links active={:insights} />
+        <AdminComponents.switch_view />
 
         <p class="mt-2 text-sm text-white/75">
           Synthesized from {@stats.unmatched_alerts} unmatched traveler searches, {@stats.open_trips} open stages and {@stats.active_rides} active rides.
