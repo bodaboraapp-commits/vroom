@@ -1,0 +1,885 @@
+defmodule VirtualStageWeb.PreviewComponents do
+  @moduledoc """
+  Presentational building blocks for the early-iteration preview.
+
+  Everything here is deliberately dependency-free (no daisyUI, no icon font):
+  the palette and component shapes follow the PROJECT_SPEC-v2 UI guardrails so
+  this markup can be lifted into the production LiveViews later.
+  """
+  use VirtualStageWeb, :html
+
+  @tones %{
+    cyan: "from-[#7FD2EA] to-[#4BA6C4]",
+    violet: "from-violet-400 to-indigo-500",
+    amber: "from-amber-300 to-orange-400",
+    rose: "from-rose-300 to-pink-400",
+    slate: "from-slate-400 to-slate-600",
+    green: "from-emerald-300 to-teal-500"
+  }
+
+  @sizes %{
+    "sm" => "size-9 text-xs",
+    "md" => "size-11 text-sm",
+    "lg" => "size-14 text-base",
+    "xl" => "size-16 text-lg"
+  }
+
+  @doc "Virtual Stage brand mark."
+  attr :class, :any, default: "size-10"
+
+  def brand_mark(assigns) do
+    ~H"""
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" class={@class}>
+      <rect width="48" height="48" rx="14" class="fill-brand-cyan" />
+      <path
+        d="M13 34c0-6.4 5.2-8 10.4-9.8 4.2-1.4 7.1-3.1 7.1-7"
+        stroke="white"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-dasharray="1 4.6"
+        opacity="0.9"
+      />
+      <circle cx="13" cy="34" r="3.1" fill="white" />
+      <circle cx="13" cy="34" r="1.4" class="fill-brand-cyan" />
+      <path
+        d="M31.6 8c3.4 0 6.1 2.7 6.1 6.1 0 4.4-6.1 9.9-6.1 9.9s-6.1-5.5-6.1-9.9c0-3.4 2.7-6.1 6.1-6.1Z"
+        fill="white"
+      />
+      <circle cx="31.6" cy="14" r="2.3" class="fill-brand-slate" />
+    </svg>
+    """
+  end
+
+  @doc "Initials avatar with a deterministic gradient tone."
+  attr :initials, :string, required: true
+  attr :tone, :atom, default: :cyan, values: Map.keys(@tones)
+  attr :size, :string, default: "md", values: Map.keys(@sizes)
+  attr :ring, :boolean, default: false
+  attr :class, :any, default: nil
+
+  def avatar(assigns) do
+    assigns =
+      assigns
+      |> assign(:tone_class, Map.fetch!(@tones, assigns.tone))
+      |> assign(:size_class, Map.fetch!(@sizes, assigns.size))
+
+    ~H"""
+    <div
+      class={[
+        "relative grid shrink-0 place-items-center rounded-full bg-gradient-to-br font-display font-bold text-white shadow-sm",
+        @tone_class,
+        @size_class,
+        @ring && "ring-2 ring-white",
+        @class
+      ]}
+    >
+      <span class="tracking-tight">{@initials}</span>
+    </div>
+    """
+  end
+
+  @doc "Rating line with verified-driver star."
+  attr :rating, :float, required: true
+  attr :rides, :integer, default: nil
+  attr :light, :boolean, default: false
+  attr :class, :any, default: nil
+
+  def rating(assigns) do
+    ~H"""
+    <span class={["inline-flex items-center gap-1 text-xs font-semibold", @light && "text-white", @class]}>
+      <.icon name="hero-star" class={["size-3.5 fill-amber-400 text-amber-400", @light && "text-white"]} />
+      <span class="tabular-nums">{format_rating(@rating)}</span>
+      <span :if={@rides} class={["font-normal", if(@light, do: "text-white/70", else: "text-muted")]}>
+        · {@rides} rides
+      </span>
+    </span>
+    """
+  end
+
+  @doc "Small AI footnote used across cards."
+  attr :text, :string, required: true
+  attr :tone, :atom, default: :soft, values: [:soft, :glass]
+  attr :class, :any, default: nil
+
+  def ai_pill(assigns) do
+    ~H"""
+    <span class={[
+      "inline-flex items-start gap-1.5 rounded-2xl px-2.5 py-1.5 text-xs font-medium leading-snug",
+      @tone == :soft && "bg-brand-cyan-soft text-brand-slate/85 ring-1 ring-brand-cyan/20",
+      @tone == :glass && "bg-white/15 text-white ring-1 ring-white/20",
+      @class
+    ]}>
+      <.icon name="hero-sparkles" class="mt-px size-3.5 shrink-0 text-brand-cyan-deep" />
+      <span>{@text}</span>
+    </span>
+    """
+  end
+
+  @doc "iOS-style status bar shown on top of the cyan header."
+  attr :class, :any, default: nil
+
+  def status_bar(assigns) do
+    ~H"""
+    <div class={["flex items-center justify-between px-6 pt-3 text-xs font-semibold text-white", @class]}>
+      <span class="tabular-nums tracking-wide">7:02</span>
+      <div class="flex items-center gap-1.5">
+        <.icon name="hero-signal" class="size-3.5" />
+        <span class="text-xs font-bold tracking-wider opacity-90">5G</span>
+        <span class="ml-1 flex h-3 w-6 items-center rounded-[3px] border border-white/70 p-[1.5px]">
+          <span class="h-full w-4 rounded-[1.5px] bg-white"></span>
+        </span>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Cyan-zone header with optional back button and right-hand slot."
+  attr :title, :string, default: nil
+  attr :eyebrow, :string, default: nil
+  attr :back, :string, default: nil
+  attr :class, :any, default: nil
+  slot :actions
+
+  def screen_header(assigns) do
+    ~H"""
+    <div class={["flex items-center justify-between gap-3", @class]}>
+      <button
+        :if={@back}
+        type="button"
+        phx-click="goto"
+        phx-value-screen={@back}
+        aria-label="Go back"
+        class="grid size-11 shrink-0 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 transition active:scale-95"
+      >
+        <.icon name="hero-arrow-left" class="size-5" />
+      </button>
+      <div class={["min-w-0", @back && "text-center", !@back && "flex-1"]}>
+        <p :if={@eyebrow} class="text-xs font-semibold tracking-[0.22em] text-white/70 uppercase">
+          {@eyebrow}
+        </p>
+        <h1 :if={@title} class="truncate font-display text-xl font-bold text-white">{@title}</h1>
+      </div>
+      <div class={["flex shrink-0 items-center gap-2", !@back && "ml-auto"]}>
+        {render_slot(@actions)}
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Connected origin → destination timeline from the design guardrails."
+  attr :origin, :string, required: true
+  attr :destination, :string, required: true
+  attr :meta, :string, default: nil
+  attr :tone, :atom, default: :on_cyan, values: [:on_cyan, :on_white]
+  attr :swap, :boolean, default: false
+  attr :class, :any, default: nil
+
+  def route_timeline(assigns) do
+    ~H"""
+    <div class={[
+      "rounded-3xl px-4 py-3.5",
+      @tone == :on_cyan && "bg-white/10 ring-1 ring-white/15 backdrop-blur-sm",
+      @tone == :on_white && "bg-mist/70 ring-1 ring-slate-100",
+      @class
+    ]}>
+      <div class={["flex items-stretch gap-3", if(@tone == :on_cyan, do: "text-white", else: "text-brand-slate")]}>
+        <div class="flex flex-col items-center pt-1.5">
+          <span class="size-3.5 rounded-full border-2 border-current opacity-90"></span>
+          <span class="my-1 w-0 flex-1 border-l-2 border-dashed border-current opacity-35"></span>
+          <span class="size-3.5 rounded-full bg-current"></span>
+        </div>
+        <div class="min-w-0 flex-1 space-y-3">
+          <div>
+            <p class="text-xs font-medium tracking-wide uppercase opacity-60">Pick up</p>
+            <p class="truncate font-display text-lg font-semibold leading-tight">{@origin}</p>
+          </div>
+          <div>
+            <p class="text-xs font-medium tracking-wide uppercase opacity-60">Drop off</p>
+            <p class="truncate font-display text-lg font-semibold leading-tight">{@destination}</p>
+          </div>
+        </div>
+        <button
+          :if={@swap}
+          type="button"
+          phx-click="swap_route"
+          aria-label="Swap pickup and drop off"
+          class="grid size-11 shrink-0 self-center place-items-center rounded-full bg-white text-brand-slate shadow-md transition hover:rotate-180 active:scale-95"
+        >
+          <.icon name="hero-arrow-path" class="size-5" />
+        </button>
+      </div>
+      <div
+        :if={@meta}
+        class={["mt-3 flex items-center gap-2 border-t pt-2.5 text-xs", if(@tone == :on_cyan, do: "border-white/15 text-white/75", else: "border-slate-200/70 text-muted")]}
+      >
+        <.icon name="hero-clock" class="size-3.5" />
+        <span>{@meta}</span>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Today / Tomorrow / pick a date segmented control."
+  attr :date, :atom, default: :today, values: [:today, :tomorrow, :pick]
+  attr :class, :any, default: nil
+
+  def date_tabs(assigns) do
+    ~H"""
+    <div class={["flex items-center gap-2", @class]}>
+      <button
+        :for={{value, label} <- [today: "Today", tomorrow: "Tomorrow", pick: "Pick date"]}
+        type="button"
+        phx-click="set_date"
+        phx-value-date={value}
+        class={[
+          "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition active:scale-95",
+          @date == value && "bg-white text-brand-slate shadow-md",
+          @date != value && "bg-white/15 text-white ring-1 ring-white/15 hover:bg-white/20"
+        ]}
+      >
+        <.icon :if={value == :pick} name="hero-calendar-days" class="size-3.5" />
+        {label}
+      </button>
+    </div>
+    """
+  end
+
+  @doc "1–4 passenger picker with 44px targets."
+  attr :passengers, :integer, default: 1
+  attr :class, :any, default: nil
+
+  def passenger_picker(assigns) do
+    ~H"""
+    <div class={["flex items-center justify-between gap-3", @class]}>
+      <div>
+        <p class="text-sm font-semibold text-white">Seats</p>
+        <p class="text-xs text-white/65">How many travelling?</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          :for={n <- 1..4}
+          type="button"
+          phx-click="set_passengers"
+          phx-value-count={n}
+          aria-label={"#{n} seats"}
+          class={[
+            "grid size-11 place-items-center rounded-full font-display text-sm font-bold transition active:scale-95",
+            @passengers == n && "bg-white text-brand-slate shadow-md",
+            @passengers != n && "bg-white/15 text-white ring-1 ring-white/20 hover:bg-white/25"
+          ]}
+        >
+          {n}
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Circular AI match score."
+  attr :percent, :integer, required: true
+  attr :size, :string, default: "size-14"
+  attr :class, :any, default: nil
+
+  def match_ring(assigns) do
+    assigns = assign(assigns, :style, "background: conic-gradient(#6EC6E2 #{assigns.percent}%, #E2E8F0 0)")
+
+    ~H"""
+    <div class={["relative grid place-items-center rounded-full p-[3px]", @size, @class]} style={@style}>
+      <div class="grid size-full place-items-center rounded-full bg-white">
+        <span class="font-display text-xs font-bold tabular-nums text-brand-slate">{@percent}%</span>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Vibe / preference chip."
+  attr :label, :string, required: true
+  attr :tone, :atom, default: :soft, values: [:soft, :glass]
+  attr :class, :any, default: nil
+
+  def vibe_chip(assigns) do
+    ~H"""
+    <span class={[
+      "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium leading-none",
+      @tone == :soft && "bg-mist text-brand-slate/75 ring-1 ring-slate-200/80",
+      @tone == :glass && "bg-white/15 text-white ring-1 ring-white/15",
+      @class
+    ]}>
+      {@label}
+    </span>
+    """
+  end
+
+  @doc "Hollow pill used for status information."
+  attr :label, :string, required: true
+  attr :tone, :atom, default: :neutral, values: [:neutral, :cyan, :success, :warning, :dark]
+  attr :dot, :boolean, default: false
+  attr :class, :any, default: nil
+
+  def status_pill(assigns) do
+    ~H"""
+    <span class={[
+      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold leading-none",
+      @tone == :neutral && "bg-mist text-brand-slate/80",
+      @tone == :cyan && "bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/25",
+      @tone == :success && "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+      @tone == :warning && "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
+      @tone == :dark && "bg-callout-navy text-white",
+      @class
+    ]}>
+      <span :if={@dot} class={["size-1.5 rounded-full bg-current", @tone == :warning && "animate-pulse"]}></span>
+      {@label}
+    </span>
+    """
+  end
+
+  @doc "One verified-driver swipe card. The top card receives the swipe hook."
+  attr :trip, :map, required: true
+  attr :position, :atom, default: :top, values: [:top, :next]
+  attr :index, :integer, default: 0
+  attr :total, :integer, default: 1
+  attr :class, :any, default: nil
+
+  def trip_card(assigns) do
+    ~H"""
+    <article
+      id={"trip-card-#{@trip.id}"}
+      phx-hook={@position == :top && "SwipeCard"}
+      class={[
+        "swipe-card relative rounded-[28px] bg-white p-5 shadow-float ring-1 ring-slate-100",
+        @position == :top && "animate-card-in z-10",
+        @position == :next && "pointer-events-none absolute inset-x-3 top-3 scale-[0.96] opacity-60 blur-[0.4px]",
+        @class
+      ]}
+    >
+      <header class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <.avatar initials={@trip.driver.initials} tone={@trip.driver.tone} size="lg" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h3 class="truncate font-display text-base font-bold text-brand-slate">
+                {@trip.driver.name}
+              </h3>
+              <span :if={@trip.driver.verified} class="text-brand-cyan-deep" title="Verified driver">
+                <.icon name="hero-check-badge" class="size-4" />
+              </span>
+            </div>
+            <.rating rating={@trip.driver.rating} rides={@trip.driver.rides} />
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1.5">
+          <.match_ring percent={@trip.match} size="size-12" />
+          <div class="text-right">
+            <span class="font-display text-lg font-bold tabular-nums text-brand-slate">
+              KES {@trip.price}
+            </span>
+            <span class="block text-xs text-muted">per seat</span>
+          </div>
+        </div>
+      </header>
+
+      <.ai_pill text={@trip.ai_summary} class="mt-4" />
+
+      <div class="mt-4">
+        <.route_timeline
+          origin={@trip.origin}
+          destination={@trip.destination}
+          tone={:on_white}
+          meta={"Departs #{@trip.departure} · #{@trip.duration} · via #{@trip.via}"}
+        />
+      </div>
+
+      <div class="mt-4 grid grid-cols-2 gap-3">
+        <div class="rounded-2xl bg-mist/70 px-3 py-2.5 ring-1 ring-slate-100">
+          <p class="flex items-center gap-1 text-xs font-medium text-muted">
+            <.icon name="hero-car" class="size-3.5" /> Vehicle
+          </p>
+          <p class="mt-0.5 truncate text-sm font-semibold text-brand-slate">
+            {@trip.vehicle.make_model}
+          </p>
+          <p class="truncate text-xs text-muted">{@trip.vehicle.color} · {@trip.vehicle.plate}</p>
+        </div>
+        <div class="rounded-2xl bg-mist/70 px-3 py-2.5 ring-1 ring-slate-100">
+          <p class="flex items-center gap-1 text-xs font-medium text-muted">
+            <.icon name="hero-map-pin" class="size-3.5" /> Pickup
+          </p>
+          <p class="mt-0.5 truncate text-sm font-semibold text-brand-slate">{@trip.pickup}</p>
+          <p class="truncate text-xs text-muted">{@trip.seats_left} seats left</p>
+        </div>
+      </div>
+
+      <footer class="mt-4 flex flex-wrap items-center gap-1.5">
+        <.vibe_chip :if={@trip.women_only} label="Women only" class="bg-violet-50 text-violet-700 ring-violet-200" />
+        <.vibe_chip :for={vibe <- @trip.vibes} label={vibe} />
+      </footer>
+
+      <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+        <span class="flex items-center gap-1.5 text-xs text-muted">
+          <.icon name="hero-user-group" class="size-3.5" />
+          {@trip.seats_left} seats open
+        </span>
+        <span class="text-xs font-semibold text-brand-slate">
+          {@index + 1} of {@total}
+        </span>
+      </div>
+    </article>
+    """
+  end
+
+  @doc "Pass / match circular actions plus AI hint."
+  attr :index, :integer, default: 0
+  attr :total, :integer, default: 1
+
+  def deck_actions(assigns) do
+    ~H"""
+    <div class="flex items-center justify-center gap-5">
+      <button
+        type="button"
+        phx-click="pass"
+        aria-label="Pass this ride"
+        class="grid size-14 place-items-center rounded-full bg-white text-brand-slate shadow-float ring-1 ring-slate-100 transition hover:bg-slate-50 active:scale-95"
+      >
+        <.icon name="hero-x-mark" class="size-6" />
+      </button>
+
+      <div class="text-center">
+        <p class="text-xs font-semibold text-brand-slate/70 tabular-nums">{@index + 1} / {@total}</p>
+        <p class="text-xs text-muted">Swipe or tap</p>
+      </div>
+
+      <button
+        type="button"
+        phx-click="match"
+        aria-label="Match with this driver"
+        class="grid size-16 place-items-center rounded-full bg-brand-cyan text-white shadow-cyan transition hover:brightness-105 active:scale-95"
+      >
+        <.icon name="hero-check" class="size-7" />
+      </button>
+    </div>
+    """
+  end
+
+  @doc """
+  Right-hand-drive top-down seat map.
+
+  Seats are `front_left`, `rear_left`, `rear_middle`, `rear_right`; the driver
+  is anchored front-right.
+  """
+  attr :selected, :list, default: []
+  attr :booked, :list, default: []
+  attr :open, :list, default: ~w(front_left rear_left rear_middle rear_right)
+  attr :driver, :map, required: true
+  attr :traveler, :map, required: true
+  attr :event, :string, default: "select_seat"
+  attr :class, :any, default: nil
+
+  def seat_map(assigns) do
+    ~H"""
+    <div class={["relative mx-auto w-[202px]", @class]}>
+      <div class="relative h-[326px] rounded-[46px] border-[3px] border-slate-200 bg-gradient-to-b from-white via-white to-slate-50 shadow-[inset_0_2px_22px_rgba(148,163,184,0.18)]">
+        <div class="absolute inset-x-5 top-2 h-14 rounded-[26px] border border-sky-100 bg-gradient-to-b from-sky-50/90 to-white"></div>
+        <div class="absolute inset-x-7 top-[86px] bottom-[84px] rounded-[30px] border border-slate-100 bg-white/60"></div>
+        <div class="absolute inset-x-7 bottom-2 h-12 rounded-[24px] border border-slate-100 bg-slate-50"></div>
+        <div class="absolute left-1/2 top-[112px] h-20 w-0.5 -translate-x-1/2 rounded-full bg-slate-100"></div>
+
+        <div class="absolute right-[26px] top-[56px] size-7 rounded-full border-2 border-slate-200">
+          <div class="absolute inset-[6px] rounded-full border border-slate-200"></div>
+          <div class="absolute inset-x-[6px] top-1/2 h-px -translate-y-1/2 bg-slate-200"></div>
+        </div>
+
+        <div class="absolute top-[82px] right-3 flex w-12 flex-col items-center">
+          <.avatar initials={@driver.initials} tone={@driver.tone} size="md" ring />
+          <span class="mt-1 text-xs font-semibold text-muted">Driver</span>
+        </div>
+
+        <.seat_hotspot
+          :for={seat <- ~w(front_left rear_left rear_middle rear_right)}
+          seat={seat}
+          selected={@selected}
+          booked={@booked}
+          open={@open}
+          traveler={@traveler}
+          driver={@driver}
+          event={@event}
+        />
+
+        <div class="absolute bottom-4 left-1/2 -translate-x-1/2">
+          <p class="text-xs font-medium text-muted/90">RHD · top view</p>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  attr :seat, :string, required: true
+  attr :selected, :list, required: true
+  attr :booked, :list, required: true
+  attr :open, :list, required: true
+  attr :traveler, :map, required: true
+  attr :driver, :map, required: true
+  attr :event, :string, required: true
+
+  defp seat_hotspot(assigns) do
+    assigns =
+      assigns
+      |> assign(:position, seat_position(assigns.seat))
+      |> assign(:state, seat_state(assigns))
+
+    ~H"""
+    <button
+      type="button"
+      phx-click={@event}
+      phx-value-seat={@seat}
+      disabled={@state == :booked}
+      aria-label={seat_label(@seat, @state)}
+      class={["seat-hotspot absolute grid size-12 place-items-center rounded-full text-white", @position]}
+    >
+      <span :if={@state == :open} class="grid size-12 place-items-center rounded-full bg-brand-cyan shadow-cyan">
+        <.icon name="hero-plus" class="size-5" />
+      </span>
+
+      <span
+        :if={@state == :selected}
+        class="grid size-12 place-items-center rounded-full bg-brand-slate ring-4 ring-brand-cyan"
+      >
+        <span class="font-display text-xs font-bold">{@traveler.initials}</span>
+      </span>
+
+      <span
+        :if={@state == :booked}
+        class="grid size-12 place-items-center rounded-full bg-violet-400 ring-2 ring-white"
+      >
+        <span class="font-display text-xs font-bold">JK</span>
+      </span>
+
+      <span
+        :if={@state == :closed}
+        class="grid size-12 place-items-center rounded-full border-2 border-dashed border-slate-300 bg-white/70 text-slate-300"
+      >
+        <.icon name="hero-minus" class="size-4" />
+      </span>
+    </button>
+    """
+  end
+
+  defp seat_position("front_left"), do: "top-[82px] left-3"
+  defp seat_position("rear_left"), do: "bottom-[64px] left-3"
+  defp seat_position("rear_middle"), do: "bottom-[64px] left-1/2 -translate-x-1/2"
+  defp seat_position("rear_right"), do: "bottom-[64px] right-3"
+
+  defp seat_state(assigns) do
+    cond do
+      assigns.seat in assigns.booked -> :booked
+      assigns.seat in assigns.selected -> :selected
+      assigns.seat in assigns.open -> :open
+      true -> :closed
+    end
+  end
+
+  defp seat_label(seat, state) do
+    name = seat |> String.replace("_", " ") |> String.capitalize()
+    "#{name} seat — #{state}"
+  end
+
+  @doc "4-digit handshake PIN boxes."
+  attr :pin, :string, required: true
+  attr :class, :any, default: nil
+
+  def pin_boxes(assigns) do
+    ~H"""
+    <div class={["flex items-center justify-center gap-3", @class]}>
+      <div
+        :for={digit <- String.graphemes(@pin)}
+        class="grid h-16 w-14 place-items-center rounded-2xl border-2 border-brand-cyan bg-mist font-display text-3xl font-bold tabular-nums text-brand-slate shadow-[inset_0_2px_0_rgba(255,255,255,0.9)]"
+      >
+        {digit}
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Lipa na Pochi payment card that unlocks after PIN verification."
+  attr :phone, :string, required: true
+  attr :amount, :integer, required: true
+  attr :driver_name, :string, default: "your driver"
+  attr :tracking, :string, default: nil
+  attr :id, :string, default: "pochi-number"
+  attr :class, :any, default: nil
+
+  def pochi_card(assigns) do
+    ~H"""
+    <div class={["relative overflow-hidden rounded-[28px] bg-callout-navy p-5 text-white shadow-float", @class]}>
+      <div class="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full bg-brand-cyan/25 blur-2xl"></div>
+      <div class="pointer-events-none absolute -bottom-20 -left-10 size-44 rounded-full bg-brand-cyan/10 blur-2xl"></div>
+
+      <div class="relative flex items-start justify-between">
+        <div>
+          <p class="flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-brand-cyan uppercase">
+            <.icon name="hero-banknotes" class="size-4" /> Lipa na Pochi
+          </p>
+          <p class="mt-1 text-xs text-white/60">Fuel share · paid directly to {@driver_name}</p>
+        </div>
+        <span class="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-brand-cyan ring-1 ring-white/15">
+          Unlocked
+        </span>
+      </div>
+
+      <div class="relative mt-4">
+        <p class="text-xs text-white/60">Total fuel share</p>
+        <p class="font-display text-4xl font-bold tracking-tight tabular-nums">
+          KES {format_money(@amount)}
+        </p>
+      </div>
+
+      <div class="relative mt-4 flex items-center justify-between gap-2 rounded-2xl bg-white/8 p-2 pl-3.5 ring-1 ring-white/10">
+        <div class="min-w-0">
+          <p class="text-xs text-white/55">Pochi number</p>
+          <p id={"#{@id}-value"} class="truncate font-display text-base font-semibold tracking-wide tabular-nums">
+            {@phone}
+          </p>
+        </div>
+        <button
+          id={"#{@id}-copy"}
+          type="button"
+          phx-hook="PochiCopy"
+          data-copy={@phone}
+          class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brand-cyan px-3 text-xs font-bold text-callout-navy transition active:scale-95"
+        >
+          <.icon name="hero-copy" class="size-4" /> Copy
+        </button>
+      </div>
+
+      <div class="relative mt-4 flex flex-wrap items-center gap-2">
+        <a
+          href="tel:*334%23"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15"
+        >
+          <.icon name="hero-phone" class="size-3.5" /> Dial *334#
+        </a>
+        <span :if={@tracking} class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white ring-1 ring-white/15">
+          <.icon name="hero-map-pin" class="size-3.5" /> Live track on
+        </span>
+      </div>
+
+      <p class="relative mt-3 text-xs leading-snug text-white/50">
+        Virtual Stage never holds fuel money — this goes straight to the driver.
+      </p>
+    </div>
+    """
+  end
+
+  @doc "Countdown ring for the 15-minute driver response window."
+  attr :seconds, :integer, required: true
+  attr :total, :integer, default: 900
+  attr :class, :any, default: nil
+
+  def countdown(assigns) do
+    percent = max(min(round(assigns.seconds / assigns.total * 100), 100), 0)
+
+    assigns =
+      assigns
+      |> assign(:percent, percent)
+      |> assign(:style, "background: conic-gradient(#6EC6E2 #{percent}%, #E2E8F0 0)")
+      |> assign(:label, format_clock(assigns.seconds))
+
+    ~H"""
+    <div class={["relative grid size-[72px] place-items-center rounded-full p-[3px]", @class]} style={@style}>
+      <div class="grid size-full place-items-center rounded-full bg-white">
+        <div class="text-center">
+          <span class="block font-display text-sm font-bold tabular-nums text-brand-slate">{@label}</span>
+          <span class="block text-xs font-medium text-muted">left</span>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Bottom thumb-zone navigation."
+  attr :active, :atom, default: :home
+
+  def bottom_nav(assigns) do
+    assigns =
+      assign(assigns, :tabs, [
+        {:home, "hero-home", "Home"},
+        {:explore, "hero-map", "Explore"},
+        {:ride, "hero-key", "Ride"},
+        {:drive, "hero-car", "Drive"},
+        {:wallet, "hero-wallet", "Wallet"}
+      ])
+
+    ~H"""
+    <nav class="border-t border-slate-200/70 bg-white/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur">
+      <div class="grid grid-cols-5">
+        <button
+          :for={{screen, icon, label} <- @tabs}
+          type="button"
+          phx-click="goto"
+          phx-value-screen={screen}
+          class="group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl transition active:scale-95"
+        >
+          <span class={[
+            "grid size-8 place-items-center rounded-full transition",
+            @active == screen && "bg-brand-cyan-soft text-brand-cyan-deep",
+            @active != screen && "text-slate-400 group-hover:text-brand-slate"
+          ]}>
+            <.icon name={icon} class="size-[18px]" />
+          </span>
+          <span class={[
+            "text-[11px] font-semibold leading-none",
+            @active == screen && "text-brand-slate",
+            @active != screen && "text-slate-400"
+          ]}>
+            {label}
+          </span>
+        </button>
+      </div>
+    </nav>
+    """
+  end
+
+  @doc "Numeric keypad for the driver PIN handshake."
+  attr :pin, :string, required: true
+  attr :error, :string, default: nil
+  attr :class, :any, default: nil
+
+  def pin_keypad(assigns) do
+    ~H"""
+    <div class={["rounded-3xl bg-mist/70 p-4 ring-1 ring-slate-100", @class]}>
+      <div class="mb-3 flex justify-center gap-2">
+        <div
+          :for={i <- 0..3}
+          class={[
+            "grid h-12 w-11 place-items-center rounded-xl border-2 bg-white font-display text-xl font-bold tabular-nums",
+            @error && "border-rose-300 text-rose-500",
+            !@error && "border-brand-cyan/60 text-brand-slate"
+          ]}
+        >
+          {String.at(@pin, i) || "•"}
+        </div>
+      </div>
+
+      <p :if={@error} class="mb-2 text-center text-xs font-semibold text-rose-500">{@error}</p>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button
+          :for={digit <- ~w(1 2 3 4 5 6 7 8 9)}
+          type="button"
+          phx-click="driver_pin_digit"
+          phx-value-digit={digit}
+          class="min-h-12 rounded-xl bg-white font-display text-lg font-semibold text-brand-slate shadow-sm ring-1 ring-slate-100 transition active:scale-95"
+        >
+          {digit}
+        </button>
+        <button
+          type="button"
+          phx-click="driver_pin_clear"
+          class="min-h-12 rounded-xl bg-white text-xs font-semibold text-muted ring-1 ring-slate-100 transition active:scale-95"
+        >
+          Clear
+        </button>
+        <button
+          type="button"
+          phx-click="driver_pin_digit"
+          phx-value-digit="0"
+          class="min-h-12 rounded-xl bg-white font-display text-lg font-semibold text-brand-slate shadow-sm ring-1 ring-slate-100 transition active:scale-95"
+        >
+          0
+        </button>
+        <button
+          type="button"
+          phx-click="driver_pin_verify"
+          class="min-h-12 rounded-xl bg-brand-slate text-xs font-bold text-white transition active:scale-95"
+        >
+          Verify
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Chat bubble, including AI-authored meetup tips."
+  attr :from, :atom, required: true, values: [:driver, :traveler, :ai]
+  attr :text, :string, required: true
+  attr :at, :string, default: nil
+  attr :class, :any, default: nil
+
+  def chat_bubble(assigns) do
+    ~H"""
+    <div class={["flex", @from == :traveler && "justify-end", @class]}>
+      <div class={[
+        "max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm leading-snug",
+        @from == :driver && "rounded-tl-md bg-white text-brand-slate shadow-sm ring-1 ring-slate-100",
+        @from == :traveler && "rounded-tr-md bg-brand-slate text-white",
+        @from == :ai && "rounded-tl-md bg-brand-cyan-soft text-brand-slate ring-1 ring-brand-cyan/25"
+      ]}>
+        <p :if={@from == :ai} class="mb-1 flex items-center gap-1 text-xs font-bold text-brand-cyan-deep">
+          <.icon name="hero-sparkles" class="size-3.5" /> AI meetup tip
+        </p>
+        <p>{@text}</p>
+        <p :if={@at} class={["mt-1 text-xs tabular-nums", @from == :traveler && "text-white/60", @from != :traveler && "text-muted"]}>
+          {@at}
+        </p>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Actionable empty state."
+  attr :title, :string, required: true
+  attr :copy, :string, required: true
+  attr :class, :any, default: nil
+  slot :actions
+
+  def empty_state(assigns) do
+    ~H"""
+    <div class={["rounded-[28px] bg-white p-7 text-center shadow-card ring-1 ring-slate-100", @class]}>
+      <div class="mx-auto grid size-14 place-items-center rounded-full bg-brand-cyan-soft text-brand-cyan-deep">
+        <.icon name="hero-car" class="size-7" />
+      </div>
+      <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">{@title}</h3>
+      <p class="mt-1 text-sm leading-snug text-muted">{@copy}</p>
+      <div class="mt-4">{render_slot(@actions)}</div>
+    </div>
+    """
+  end
+
+  @doc "Full-width primary CTA."
+  attr :label, :string, required: true
+  attr :icon, :string, default: nil
+  attr :rest, :global, include: ~w(phx-click phx-value-screen disabled type)
+  attr :variant, :atom, default: :cyan, values: [:cyan, :slate, :ghost, :white]
+  attr :class, :any, default: nil
+
+  def cta(assigns) do
+    ~H"""
+    <button
+      type={@rest[:type] || "button"}
+      class={[
+        "flex min-h-13 w-full items-center justify-center gap-2 rounded-full px-5 py-4 font-display text-base font-semibold transition active:scale-[0.98] disabled:opacity-50",
+        @variant == :cyan && "bg-brand-cyan text-callout-navy shadow-cyan hover:brightness-105",
+        @variant == :slate && "bg-brand-slate text-white shadow-md hover:bg-[#344253]",
+        @variant == :white && "bg-white text-brand-slate shadow-md ring-1 ring-white/40 hover:bg-slate-50",
+        @variant == :ghost && "bg-mist text-brand-slate ring-1 ring-slate-200 hover:bg-slate-100",
+        @class
+      ]}
+      {@rest}
+    >
+      <.icon :if={@icon} name={@icon} class="size-5" />
+      {@label}
+    </button>
+    """
+  end
+
+  defp format_rating(rating) when is_float(rating), do: :erlang.float_to_binary(rating, decimals: 1)
+  defp format_rating(rating), do: to_string(rating)
+
+  defp format_money(amount) when is_integer(amount), do: Integer.to_string(amount)
+  defp format_money(amount) when is_float(amount), do: :erlang.float_to_binary(amount, decimals: 0)
+  defp format_money(amount), do: to_string(amount)
+
+  defp format_clock(seconds) do
+    minutes = div(seconds, 60)
+    secs = rem(seconds, 60)
+    "#{minutes}:#{String.pad_leading(to_string(secs), 2, "0")}"
+  end
+end

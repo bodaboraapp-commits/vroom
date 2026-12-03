@@ -1,0 +1,195 @@
+# Virtual Stage — module map, workflows and MVP increments
+
+Product: a mobile-first PWA ("Tinder for public transit") for Kenyan commuter
+carpools. Drivers publish scheduled trips along fixed corridors with selectable
+seats; travelers swipe through verified matches, pick a seat and pay a fixed
+**Virtual Stage Fee**. Fuel money never touches the platform: the traveler pays
+the driver directly with Lipa na Pochi only after a 4 digit handshake PIN proves
+the physical meetup.
+
+## 1. System map
+
+```
+web (Phoenix LiveView) ── PubSub ──> screens update instantly
+   │
+   ├── Accounts  ── phone OTP login, profile, Pochi number, Smile ID KYC, push subscription
+   ├── Billing   ── platform settings, stage fees, wallet + ledger, M-Pesa STK checkout
+   ├── Transit   ── trips, PostGIS matching, seat-locked bookings, handshake PIN, tracking, ratings
+   ├── Chat      ── guarded ride chat + AI meetup tip
+   ├── Insights  ── AI demand digest + flagged dispute dossiers
+   ├── RouteCatalog ── Kenyan stages/corridors, offline fallback for Google Directions
+   ├── Services (behaviours + live/local implementations)
+   │     Sms, Payments (Daraja), Kyc (Smile ID), Push (VAPID + RFC 8291),
+   │     Routing (Google Directions), AI (OpenAI-compatible + local heuristics)
+   └── Workers (Oban)
+         ExpireBookingWorker, PushNotifyWorker, SummarizeReviewsWorker,
+         DailyDemandDigestWorker (cron 05:00 EAT), GenerateDisputeDossierWorker
+```
+
+### Database (PostgreSQL + PostGIS)
+
+| Table | Purpose |
+| :--- | :--- |
+| `platform_settings` | singleton: stage fees, launch offer, AI toggle |
+| `users` | phone identity, Pochi number, KYC state, wallet, credits, vibes, AI review summary |
+| `phone_otps` | bcrypt/PBKDF2 hashed 6 digit codes, 5 min TTL, 5 attempts |
+| `vehicles` | car details, plate uniqueness, AI verified plate flag |
+| `trips` | geography origin/destination/polyline, seats, GIST index |
+| `bookings` | seats, fees, handshake PIN, PIN attempts, live share token, dispute dossier |
+| `wallet_transactions` | append-only ledger (topup, debit, refund) |
+| `messages` | guarded chat, `was_redacted_by_ai` |
+| `route_alerts` | unmatched traveler searches → demand forecasting |
+| `admin_ai_insights` | daily digest rows |
+| `reviews` | post-trip ratings that feed `rating_avg` + AI summary (internal extension) |
+| `mpesa_checkout_requests` | idempotency for every STK push (internal extension) |
+| `oban_jobs` / `oban_peers` | background jobs |
+
+## 2. Core workflows
+
+### Booking state machine
+
+```
+                        seat select + stage fee
+        open trip ─────────────────────────────► pending_payment
+             ▲                                        │  STK confirmed
+             │                                        ▼
+             │                                   pending_driver ──────┐
+             │                                     │         │         │
+             │                    driver accepts    │         │ decline │ 15 min Oban timeout
+             │                                     ▼         ▼         ▼
+             │                                  accepted   declined  declined (+ refund)
+             │                                     │  (wallet credit / promo restored)
+             │                     driver enters PIN │
+             │                                     ▼
+             │                                 in_transit
+             │                                     │  ride completes
+             └──────────── seats released ◄─── completed ──► rating → AI review summary
+```
+
+### Request booking (traveler)
+
+1. `Explore` calls `Transit.match_trips/1` — PostGIS `ST_DWithin(route, pickup,
+   1500m)`, `ST_DWithin(route, dropoff, 1500m)` and
+   `ST_LineLocatePoint(pickup) < ST_LineLocatePoint(dropoff)`, plus seats, date,
+   women-only and vibe filters.
+2. Swipe right opens the right-hand-drive seat map (`SeatsState` shows open vs
+   booked positions).
+3. `Transit.request_booking/3` runs inside `Ecto.Multi`: lock trip `FOR UPDATE`,
+   re-validate seats, insert/revive booking, charge in strict order
+   **free credit → wallet → M-Pesa STK**.
+4. Instant funding → `pending_driver` + Oban `ExpireBookingWorker` at +15 min.
+   STK → `pending_payment` until the idempotent webhook confirms.
+
+### Driver acceptance
+
+`Transit.accept_booking/2` (Ecto.Multi, `FOR UPDATE` on booking + trip):
+verify ownership/status, verify every `selected_seats` is still open, charge the
+driver fee (credits → wallet → error prompting STK top-up), remove the seats,
+decrement `available_seats`, generate the random 4 digit `meetup_pin`, set
+`accepted`, cancel the expiry job, unlock chat, push-notify the traveler and post
+the AI meetup landmark tip into the thread.
+
+### Decline / timeout refund
+
+`Transit.decline_booking/3` and `ExpireBookingWorker` both call the same atomic
+decline path: refund promo credit or wallet money with a `WalletTransaction`
+audit row, set `declined`, notify the traveler, cancel the timer.
+
+### Physical meetup: 4 digit handshake
+
+1. Traveler shows `meetup_pin` (only ever assigned to the traveler socket).
+2. Driver types it into the keypad; `Transit.verify_meetup_pin/4` locks the row,
+   enforces a 5 attempt limit, records `pin_verified_at` + `meetup_verified_point`,
+   moves the booking to `in_transit` and broadcasts `{:pin_verified, booking}`.
+3. Only then does the traveler's LiveView load `driver.pochi_phone_number` and
+   reveal the Lipa na Pochi card (fuel share × seats, copy button, `*334#`), and
+   the live tracking link becomes active.
+4. The 5th failed PIN enqueues `GenerateDisputeDossierWorker` for the admin.
+
+### AI layer (all structured JSON, 5s interactive / 15s background, graceful
+fallback to local heuristics)
+
+| # | Feature | Entry point |
+| :--- | :--- | :--- |
+| 1 | Vehicle photo & plate extraction | `AI.extract_vehicle_details/2` (driver onboarding) |
+| 2 | Safe stage + fuel split advisor | `AI.suggest_stage_and_fuel/4` (driver create trip) |
+| 3 | WhatsApp viral copy | `AI.generate_whatsapp_copy/2` (driver share) |
+| 4 | Natural language commute parser | `AI.parse_commute_query/1` (explore search bar) |
+| 5 | Review & vibe summarizer | `AI.summarize_reviews/3` → `SummarizeReviewsWorker` |
+| 6 | Anti-bypass chat guard | `AI.screen_chat_message/1` → `Chat.send_message/3` |
+| 7 | Route demand & supply digest | `AI.route_demand_digest/1` → `DailyDemandDigestWorker` |
+| 8 | Dispute & PIN anomaly dossier | `AI.dispute_dossier/1` → `GenerateDisputeDossierWorker` |
+
+## 3. MVP and incremental delivery
+
+The spec mandates 7 phases. Below is how they map to shippable increments. Each
+increment should end with `mix precommit` green and a demo path.
+
+### MVP (Increment 1) — "a real commute can be matched, paid for and met"
+- [x] Phone OTP login, sessions, profile + vibe tags
+- [x] Admin settings (fees, launch offer, AI toggle)
+- [x] Driver vehicle + Pochi setup, create virtual stage with corridor polyline
+- [x] PostGIS matching + swipe deck data
+- [x] Right-hand-drive seat map selection
+- [x] Stage fee in strict funding order (credit → wallet → STK) with Oban expiry
+- [x] Driver accept/decline with seat-level `FOR UPDATE` locking and refunds
+- [x] 4 digit PIN handshake, Pochi card reveal, live tracking data
+- [x] Wallet ledger + M-Pesa STK webhook (idempotent)
+- [x] Guarded ride chat
+- [x] Context/unit test suite (69 tests)
+
+### Increment 2 — "trust and safety" (Phase 3/4)
+- [x] Smile ID KYC service + HMAC webhook + PubSub auto-advance
+- [x] Driver KYC gate before listing trips
+- [x] Anti-bypass chat guard (regex + optional LLM)
+- [ ] Smile ID Web SDK mounted in the verify screen (front-end wiring)
+- [ ] Corporate / university email verification badge
+
+### Increment 3 — "AI operations" (Phase 3/4)
+- [x] AI service with provider abstraction + local heuristics
+- [x] 8 AI features implemented end to end
+- [x] Daily demand digest worker + `/admin/insights` data
+- [x] Dispute dossier worker on PIN lock
+- [ ] Admin insights screen polish, chat redaction audit view
+
+### Increment 4 — "AI-assisted driver"
+- [x] Fuel/stage advisor data + WhatsApp copy generator
+- [x] Vehicle photo extraction endpoint
+- [ ] Car photo upload UI + AI auto-fill wiring
+- [ ] Share sheet integration for the generated WhatsApp message
+
+### Increment 5 — "AI-assisted traveler"
+- [x] Natural language search parser
+- [ ] Explore AI search bar wiring
+- [x] Route alerts ("Notify Me") table + creation
+- [ ] Notify-me matching notifications when new trips appear
+
+### Increment 6 — "PWA + growth"
+- [x] manifest + service worker + offline shell strategy (files in `priv/static`)
+- [x] Web Push VAPID keys, RFC 8291 encryption, notification click routing
+- [x] OpenGraph public trip landing data
+- [ ] Install prompt + push permission UX polish
+- [ ] WhatsApp deep link campaign tracking
+
+## 4. Suggested next steps
+
+1. Finish the LiveView screens against the backend contract in `COORDINATION.md`
+   (auth, KYC, onboarding, explore, seat selector, driver create/dashboard, ride,
+   wallet, admin/settings, admin/insights, public preview/track).
+2. Wire the remaining AI actions (`assign_async/3`) in the driver and traveler
+   screens.
+3. Add LiveView tests for the critical paths: seat fee deduction, accept with
+   concurrent seats, PIN lock, Pochi reveal only after PIN verification.
+4. Production release: `mix phx.gen.release`, `mix assets.deploy`, set provider
+   env vars and register the webhook URLs.
+
+## 5. Security invariants to preserve
+
+1. `driver.pochi_phone_number` is never assigned to a traveler socket before
+   `booking.pin_verified_at != nil`.
+2. `booking.meetup_pin` is never assigned to the driver socket.
+3. Seat acceptance locks `trips` and validates `open_seat_positions` first.
+4. PIN verification locks the booking after 5 attempts and enqueues a dossier.
+5. Webhooks are HMAC / unique-checkout-id verified inside transactions; a retried
+   callback cannot double credit or double confirm.
+6. AI failures never block a booking, payment or meetup (timeout + local fallback).

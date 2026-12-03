@@ -1,0 +1,57 @@
+defmodule VirtualStageWeb.Router do
+  use VirtualStageWeb, :router
+
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {VirtualStageWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :put_secure_browser_headers
+  end
+
+  pipeline :api do
+    plug :accepts, ["json"]
+  end
+
+  scope "/", VirtualStageWeb do
+    pipe_through :browser
+
+    get "/", PageController, :home
+
+    # Early-iteration, self-contained product preview rendered entirely from
+    # in-memory fixtures (no database reads). Safe to view while the real
+    # contexts/LiveViews are still under construction.
+    live "/preview", PreviewLive, :index
+
+    # --- Agent A: session handoff + provider webhooks -----------------------
+    # The OTP LiveView redirects here with a short lived signed token; the
+    # controller writes the signed session cookie and continues.
+    get "/auth/confirm", SessionController, :confirm
+    delete "/logout", SessionController, :delete
+    post "/webhooks/kyc", WebhookController, :smile_id
+    post "/webhooks/mpesa", WebhookController, :mpesa_stk
+    # -----------------------------------------------------------------------
+  end
+
+  # Other scopes may use custom stacks.
+  # scope "/api", VirtualStageWeb do
+  #   pipe_through :api
+  # end
+
+  # Enable LiveDashboard and Swoosh mailbox preview in development
+  if Application.compile_env(:virtual_stage, :dev_routes) do
+    # If you want to use the LiveDashboard in production, you should put
+    # it behind authentication and allow only admins to access it.
+    # If your application does not have an admins-only section yet,
+    # you can use Plug.BasicAuth to set up some basic authentication
+    # as long as you are also using SSL (which you should anyway).
+    import Phoenix.LiveDashboard.Router
+
+    scope "/dev" do
+      pipe_through :browser
+
+      live_dashboard "/dashboard", metrics: VirtualStageWeb.Telemetry
+    end
+  end
+end

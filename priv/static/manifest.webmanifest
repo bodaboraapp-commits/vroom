@@ -1,0 +1,26 @@
+{
+  "name": "Virtual Stage — commute together",
+  "short_name": "Virtual Stage",
+  "description": "Swipe to match with verified drivers along Kenyan commuter corridors. Split the fuel and pay the driver directly with Lipa na Pochi after a 4-digit handshake.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8FAFC",
+  "theme_color": "#6EC6E2",
+  "categories": ["travel", "navigation"],
+  "icons": [
+    {
+      "src": "/images/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/app-icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

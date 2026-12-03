@@ -1,0 +1,257 @@
+/* Virtual Stage — early iteration design system.
+ *
+ * Palette + type are locked to the PROJECT_SPEC-v2 UI guardrails:
+ *   brand-cyan #6EC6E2 · brand-slate #3E4C5E · callout-navy #1E293B
+ *   surface-white #FFFFFF over #F8FAFC · muted #94A3B8
+ * Headings/buttons: Plus Jakarta Sans. Body/tabular numbers: Inter.
+ */
+
+@import "tailwindcss" source(none);
+@import "phoenix-colocated/virtual_stage/colocated.css";
+@source "../css";
+@source "../js";
+@source "../../lib/virtual_stage_web";
+/* Pick up changes in colocated CSS files in dev */
+@source "../../_build/dev/phoenix-colocated/virtual_stage/*/";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-cyan: #6ec6e2;
+  --color-brand-cyan-soft: #eaf7fc;
+  --color-brand-cyan-deep: #4ba6c4;
+  --color-brand-slate: #3e4c5e;
+  --color-callout-navy: #1e293b;
+  --color-surface: #ffffff;
+  --color-canvas: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-mist: #f1f5f9;
+  --color-ink: #0f172a;
+
+  --shadow-card: 0 18px 40px -28px rgb(30 41 59 / 0.45);
+  --shadow-float: 0 24px 60px -32px rgb(30 41 59 / 0.5);
+  --shadow-cyan: 0 18px 38px -20px rgb(78 166 196 / 0.55);
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-card-in: card-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-pop-in: pop-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.8s linear infinite;
+  --animate-toast: toast 3.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-drift: drift 18s ease-in-out infinite;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-var.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.98);
+  }
+  10%,
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+    visibility: hidden;
+  }
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(3%, -2%, 0);
+  }
+  66% {
+    transform: translate3d(-2%, 3%, 0);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: var(--color-brand-slate);
+    background-color: #0b1220;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: var(--color-brand-slate);
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Subtle controls text selection inside the device mock */
+.device-shell {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.device-shell input,
+.device-shell textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Hide scrollbars inside the phone frame for a native feel */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Soft mesh backdrop for the desktop preview canvas */
+.app-backdrop {
+  background:
+    radial-gradient(900px 520px at 12% 8%, rgb(110 198 226 / 0.16), transparent 62%),
+    radial-gradient(720px 480px at 88% 18%, rgb(78 166 196 / 0.14), transparent 60%),
+    radial-gradient(900px 600px at 50% 108%, rgb(62 76 94 / 0.5), transparent 62%),
+    linear-gradient(160deg, #0b1220 0%, #101b2b 48%, #0b1220 100%);
+}
+
+.app-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(148 163 184 / 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(148 163 184 / 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at 50% 40%, black, transparent 78%);
+}
+
+/* Frosted card used on the navy desktop chrome */
+.chrome-card {
+  background: rgb(255 255 255 / 0.045);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  backdrop-filter: blur(14px);
+}
+
+/* Soft animated sheen for AI loading chips */
+.ai-sheen {
+  background-image: linear-gradient(
+    100deg,
+    rgb(255 255 255 / 0) 30%,
+    rgb(255 255 255 / 0.7) 50%,
+    rgb(255 255 255 / 0) 70%
+  );
+  background-size: 200% 100%;
+}
+
+/* Seat hotspot press feedback */
+.seat-hotspot {
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
+
+.seat-hotspot:active {
+  transform: scale(0.94);
+}
+
+/* Swipe card drag affordance */
+.swipe-card {
+  touch-action: pan-y;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

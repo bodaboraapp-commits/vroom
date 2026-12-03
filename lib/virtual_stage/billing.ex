@@ -1,0 +1,407 @@
+defmodule VirtualStage.Billing do
+  @moduledoc """
+  Virtual Stage fees only. The platform never holds traveler fuel money: it debits
+  its own fixed stage fee from free credits, the in-app wallet or an M-Pesa STK
+  push, and refunds declined bookings straight back to the wallet.
+  """
+
+  import Ecto.Query, warn: false
+
+  alias VirtualStage.Repo
+  alias VirtualStage.Accounts.User
+  alias VirtualStage.Billing.{MpesaCheckoutRequest, PlatformSetting, WalletTransaction}
+  alias VirtualStage.Services
+
+  ## Platform settings
+
+  def get_settings do
+    Repo.get(PlatformSetting, 1) || %PlatformSetting{id: 1}
+  end
+
+  def update_settings(%PlatformSetting{} = settings, attrs) do
+    settings
+    |> PlatformSetting.changeset(attrs)
+    |> Repo.insert_or_update()
+  end
+
+  def change_settings(%PlatformSetting{} = settings, attrs \\ %{}) do
+    PlatformSetting.changeset(settings, attrs)
+  end
+
+  def traveler_fee(seats_count) do
+    get_settings().traveler_stage_fee_kes
+    |> Decimal.mult(seats_count)
+    |> Decimal.round(2)
+  end
+
+  def driver_fee do
+    get_settings().driver_stage_fee_kes
+  end
+
+  ## Charging (always executed inside a Repo.transaction/Ecto.Multi)
+
+  @doc """
+  Charges the traveler stage fee using strict funding priority:
+  free credits, then wallet, then M-Pesa STK.
+
+  Returns `{:ok, %{source: :free_credit | :wallet | :mpesa_stk, paid: Decimal}}`
+  or `{:error, {:insufficient_funds, amount, wallet_balance}}`.
+  """
+  def charge_traveler(
+        repo,
+        %User{id: user_id},
+        fee,
+        %VirtualStage.Transit.Booking{id: booking_id},
+        source
+      ) do
+    user = lock_user(repo, user_id)
+    fee = Decimal.round(fee, 2)
+
+    cond do
+      source in [:auto, :free_credit] and user.free_traveler_credits > 0 ->
+        repo.update_all(from(u in User, where: u.id == ^user_id),
+          inc: [free_traveler_credits: -1]
+        )
+
+        {:ok, %{source: :free_credit, paid: Decimal.new("0.00")}}
+
+      source in [:auto, :wallet] and Decimal.compare(user.wallet_balance_kes, fee) != :lt ->
+        debit_wallet!(repo, user, fee, booking_id, "Traveler stage fee")
+        {:ok, %{source: :wallet, paid: fee}}
+
+      source == :mpesa ->
+        {:ok, %{source: :mpesa_stk, paid: fee}}
+
+      true ->
+        {:error, {:insufficient_funds, fee, user.wallet_balance_kes, :traveler}}
+    end
+  end
+
+  @doc """
+  Charges the driver match fee. The driver pays only when accepting a match.
+  """
+  def charge_driver(repo, %User{id: user_id}, %VirtualStage.Transit.Booking{} = booking) do
+    user = lock_user(repo, user_id)
+    fee = driver_fee()
+
+    cond do
+      user.free_driver_credits > 0 ->
+        repo.update_all(from(u in User, where: u.id == ^user_id), inc: [free_driver_credits: -1])
+        {:ok, %{source: :free_credit, paid: Decimal.new("0.00")}}
+
+      Decimal.compare(user.wallet_balance_kes, fee) != :lt ->
+        debit_wallet!(repo, user, fee, booking.id, "Driver match fee")
+        {:ok, %{source: :wallet, paid: fee}}
+
+      true ->
+        {:error, {:insufficient_funds, fee, user.wallet_balance_kes, :driver}}
+    end
+  end
+
+  @doc """
+  Refunds a declined or expired booking. Free promo swipes are restored as
+  credits; real money returns to the wallet with a ledger row.
+  """
+  def refund_traveler(repo, %VirtualStage.Transit.Booking{} = booking) do
+    user = lock_user(repo, booking.traveler_id)
+
+    case booking.payment_source do
+      :free_credit ->
+        repo.update_all(from(u in User, where: u.id == ^user.id), inc: [free_traveler_credits: 1])
+
+        {:ok, %{refunded_to: :free_credit}}
+
+      :wallet when booking.traveler_fee_paid_kes in [nil, 0] ->
+        {:ok, %{refunded_to: :nothing}}
+
+      _ ->
+        amount = booking.traveler_fee_paid_kes || Decimal.new("0.00")
+
+        repo.update_all(from(u in User, where: u.id == ^user.id),
+          inc: [wallet_balance_kes: amount]
+        )
+
+        repo.insert!(
+          WalletTransaction.changeset(%WalletTransaction{}, %{
+            user_id: user.id,
+            booking_id: booking.id,
+            amount_kes: amount,
+            type: :decline_refund_credit,
+            description: "Refund: driver declined or booking expired"
+          })
+        )
+
+        {:ok, %{refunded_to: :wallet, amount: amount}}
+    end
+  end
+
+  defp debit_wallet!(repo, user, amount, booking_id, description) do
+    repo.update_all(from(u in User, where: u.id == ^user.id),
+      inc: [wallet_balance_kes: Decimal.negate(amount)]
+    )
+
+    repo.insert!(
+      WalletTransaction.changeset(%WalletTransaction{}, %{
+        user_id: user.id,
+        booking_id: booking_id,
+        amount_kes: Decimal.negate(amount),
+        type: :stage_fee_debit,
+        description: description
+      })
+    )
+  end
+
+  def lock_user(repo, user_id) do
+    repo.one(from u in User, where: u.id == ^user_id, lock: "FOR UPDATE")
+  end
+
+  ## Wallet
+
+  def list_transactions(%User{id: user_id}, limit \\ 50) do
+    Repo.all(
+      from t in WalletTransaction,
+        where: t.user_id == ^user_id,
+        order_by: [desc: t.inserted_at],
+        limit: ^limit
+    )
+  end
+
+  def wallet_summary(%User{} = user) do
+    %{
+      balance: user.wallet_balance_kes,
+      free_traveler_credits: user.free_traveler_credits,
+      free_driver_credits: user.free_driver_credits
+    }
+  end
+
+  def credit_wallet(%User{} = user, amount, type, description, opts \\ []) do
+    amount = Decimal.round(amount, 2)
+
+    Repo.transaction(fn ->
+      user = lock_user(Repo, user.id)
+
+      Repo.update_all(from(u in User, where: u.id == ^user.id),
+        inc: [wallet_balance_kes: amount]
+      )
+
+      Repo.insert!(
+        WalletTransaction.changeset(%WalletTransaction{}, %{
+          user_id: user.id,
+          booking_id: opts[:booking_id],
+          amount_kes: amount,
+          type: type,
+          description: description
+        })
+      )
+    end)
+    |> case do
+      {:ok, _} ->
+        broadcast_wallet(user.id)
+        {:ok, get_user_balance(user.id)}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp get_user_balance(user_id) do
+    Repo.one!(from u in User, where: u.id == ^user_id, select: u.wallet_balance_kes)
+  end
+
+  defp broadcast_wallet(user_id) do
+    Phoenix.PubSub.broadcast(VirtualStage.PubSub, "wallet:#{user_id}", {:wallet_updated, user_id})
+  end
+
+  def broadcast_wallet_update(user_id), do: broadcast_wallet(user_id)
+
+  ## M-Pesa STK top ups
+
+  @doc """
+  Starts a wallet top-up STK push. The pending checkout request is persisted so
+  the Daraja callback can be applied exactly once.
+  """
+  def create_topup(%User{} = user, amount) do
+    amount = Decimal.round(amount, 2)
+
+    if Decimal.compare(amount, Decimal.new("10")) == :lt do
+      {:error, :minimum_topup}
+    else
+      account_ref = "VS-" <> String.slice(user.id, 0, 8)
+
+      case Services.impl(:payments).stk_push(
+             user.phone_number,
+             amount,
+             account_ref,
+             "Virtual Stage wallet top up"
+           ) do
+        {:ok, %{checkout_request_id: checkout_id} = checkout} ->
+          %MpesaCheckoutRequest{}
+          |> MpesaCheckoutRequest.changeset(%{
+            user_id: user.id,
+            purpose: :wallet_topup,
+            amount_kes: amount,
+            checkout_request_id: checkout_id,
+            merchant_request_id: checkout[:merchant_request_id]
+          })
+          |> Repo.insert()
+          |> case do
+            {:ok, request} -> {:ok, request}
+            {:error, changeset} -> {:error, changeset}
+          end
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    end
+  end
+
+  @doc """
+  Registers a traveler stage fee STK push against a pending booking.
+  """
+  def create_traveler_fee_checkout(%User{} = user, %VirtualStage.Transit.Booking{} = booking) do
+    account_ref = "VS-" <> String.slice(booking.id, 0, 8)
+
+    case Services.impl(:payments).stk_push(
+           user.phone_number,
+           booking.traveler_fee_paid_kes,
+           account_ref,
+           "Virtual Stage booking fee"
+         ) do
+      {:ok, %{checkout_request_id: checkout_id} = checkout} ->
+        %MpesaCheckoutRequest{}
+        |> MpesaCheckoutRequest.changeset(%{
+          user_id: user.id,
+          booking_id: booking.id,
+          purpose: :traveler_fee,
+          amount_kes: booking.traveler_fee_paid_kes,
+          checkout_request_id: checkout_id,
+          merchant_request_id: checkout[:merchant_request_id]
+        })
+        |> Repo.insert()
+        |> case do
+          {:ok, request} -> {:ok, request}
+          {:error, changeset} -> {:error, changeset}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Applies a successful STK push exactly once. Idempotent under webhook retries.
+  """
+  def confirm_checkout(checkout_request_id, receipt \\ nil) do
+    result =
+      Repo.transaction(fn ->
+        request =
+          Repo.one!(
+            from r in MpesaCheckoutRequest,
+              where: r.checkout_request_id == ^checkout_request_id,
+              lock: "FOR UPDATE"
+          )
+
+        case request.status do
+          :success ->
+            {:already_processed, request}
+
+          :failed ->
+            {:failed, request}
+
+          :pending ->
+            request = mark_checkout_success(request, receipt)
+            user = lock_user(Repo, request.user_id)
+
+            case request.purpose do
+              :wallet_topup ->
+                Repo.update_all(from(u in User, where: u.id == ^user.id),
+                  inc: [wallet_balance_kes: request.amount_kes]
+                )
+
+                Repo.insert!(
+                  WalletTransaction.changeset(%WalletTransaction{}, %{
+                    user_id: user.id,
+                    amount_kes: request.amount_kes,
+                    type: :topup,
+                    description: "M-Pesa top up"
+                  })
+                )
+
+                {:topup, request}
+
+              purpose when purpose in [:traveler_fee, :driver_fee] ->
+                {:stage_fee, request}
+            end
+        end
+      end)
+
+    case result do
+      {:ok, {:topup, request}} ->
+        broadcast_wallet(request.user_id)
+        {:ok, %{request: request, purpose: :wallet_topup, already_processed: false}}
+
+      {:ok, {:already_processed, request}} ->
+        {:ok, %{request: request, purpose: request.purpose, already_processed: true}}
+
+      {:ok, {:failed, request}} ->
+        {:error, {:checkout_failed, request}}
+
+      {:ok, {:stage_fee, request}} ->
+        # Move the booking forward now that the platform fee has been received.
+        case VirtualStage.Transit.confirm_stk_booking(request.booking_id, request.amount_kes) do
+          {:ok, booking} ->
+            {:ok,
+             %{
+               request: request,
+               purpose: request.purpose,
+               booking: booking,
+               already_processed: false
+             }}
+
+          {:error, reason} ->
+            {:error, reason}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  rescue
+    Ecto.NoResultsError -> {:error, :unknown_checkout_request}
+  end
+
+  def fail_checkout(checkout_request_id) do
+    case Repo.get_by(MpesaCheckoutRequest, checkout_request_id: checkout_request_id) do
+      nil ->
+        {:error, :unknown_checkout_request}
+
+      request ->
+        request
+        |> Ecto.Changeset.change(status: :failed)
+        |> Repo.update()
+    end
+  end
+
+  defp mark_checkout_success(request, receipt) do
+    request
+    |> Ecto.Changeset.change(status: :success, receipt: receipt)
+    |> Repo.update!()
+  end
+
+  def get_checkout_request(checkout_request_id) do
+    Repo.get_by(MpesaCheckoutRequest, checkout_request_id: checkout_request_id)
+  end
+
+  @doc """
+  Dev-only helper used by the "simulate M-Pesa" button. Mirrors the Daraja
+  webhook so the full STK flow can be exercised without Safaricom credentials.
+  """
+  def simulate_checkout(checkout_request_id) do
+    confirm_checkout(checkout_request_id, "SIM" <> String.slice(checkout_request_id, -6, 6))
+  end
+
+  def mark_request_status(request, status) do
+    request
+    |> Ecto.Changeset.change(status: status)
+    |> Repo.update()
+  end
+end

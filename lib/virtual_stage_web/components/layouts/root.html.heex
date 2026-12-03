@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <meta
+      name="description"
+      content="Virtual Stage — swipe to match with verified drivers along Kenyan commuter corridors, split the fuel, and pay directly with Lipa na Pochi after a 4-digit handshake."
+    />
+    <meta name="theme-color" content="#6EC6E2" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Virtual Stage" />
+    <meta property="og:title" content="Virtual Stage — commute together" />
+    <meta
+      property="og:description"
+      content="AI-assisted carpooling for Kenyan commuter corridors. Verified drivers, handshake PIN, zero-escrow Lipa na Pochi payments."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="manifest" href={~p"/manifest.webmanifest"} />
+    <link rel="apple-touch-icon" href={~p"/images/app-icon.svg"} />
+    <link rel="icon" type="image/svg+xml" href={~p"/images/app-icon.svg"} />
+    <link
+      rel="preload"
+      href={~p"/fonts/plus-jakarta-sans-var.woff2"}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href={~p"/fonts/inter-var.woff2"} as="font" type="font/woff2" crossorigin />
+    <.live_title default="Virtual Stage" suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
+    <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
+    <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
+    </script>
+  </head>
+  <body class="h-full bg-[#0B1220]">
+    {@inner_content}
+  </body>
+</html>
