@@ -11,8 +11,9 @@ defmodule VirtualStageWeb.KycLive.Verify do
   alias VirtualStage.Services.Kyc
   alias VirtualStageWeb.PreviewComponents, as: PC
 
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     user = socket.assigns.current_user
+    next = params["next"]
 
     if connected?(socket) do
       Phoenix.PubSub.subscribe(VirtualStage.PubSub, "kyc:#{user.id}")
@@ -22,6 +23,7 @@ defmodule VirtualStageWeb.KycLive.Verify do
      socket
      |> assign(:page_title, "Verify your identity")
      |> assign(:user, user)
+     |> assign(:next, next)
      |> assign(:verification, verification_assigns(Kyc.verification_params(user)))
      |> assign(
        :simulated,
@@ -32,6 +34,10 @@ defmodule VirtualStageWeb.KycLive.Verify do
 
   defp verification_assigns({:ok, params}), do: %{ok: true, params: params}
   defp verification_assigns({:error, reason}), do: %{ok: false, reason: reason}
+
+  defp next_path(socket) do
+    if socket.assigns[:next] == "driver", do: "/onboarding?role=driver", else: "/onboarding"
+  end
 
   def handle_event("simulate", _params, socket) do
     case Accounts.apply_kyc_webhook(%{
@@ -44,7 +50,7 @@ defmodule VirtualStageWeb.KycLive.Verify do
          |> assign(:user, user)
          |> assign(:status, :verified)
          |> put_flash(:info, "Selfie verified. You now carry the verified badge.")
-         |> push_navigate(to: "/onboarding")}
+         |> push_navigate(to: next_path(socket))}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "KYC simulator failed. Try again.")}
@@ -63,7 +69,7 @@ defmodule VirtualStageWeb.KycLive.Verify do
       {:noreply,
        socket
        |> put_flash(:info, "Identity verified. Karibu Virtual Stage!")
-       |> push_navigate(to: "/onboarding")}
+       |> push_navigate(to: next_path(socket))}
     else
       {:noreply, socket}
     end
@@ -71,7 +77,7 @@ defmodule VirtualStageWeb.KycLive.Verify do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:my-6 lg:min-h-[calc(100dvh-4rem)] lg:max-w-[820px] lg:overflow-hidden lg:rounded-[28px] lg:shadow-lg">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-10 text-white shadow-sm">
         <div class="flex items-center justify-between">
@@ -157,7 +163,7 @@ defmodule VirtualStageWeb.KycLive.Verify do
             </p>
             <p class="mt-2 text-xs text-muted">
               Do not close this tab. Verification reference
-              <span class="font-mono">{@verification.params[:ref]}</span>
+              <span class="tabular-nums">{@verification.params[:ref]}</span>
             </p>
           </div>
 

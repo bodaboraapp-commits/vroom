@@ -1,0 +1,245 @@
+defmodule VirtualStageWeb.RoleLive.Choose do
+  @moduledoc """
+  Post-OTP role chooser: the commuter picks a travel view (rider or driver) and
+  the app splits into the matching experience.
+
+  No role is persisted — the choice is a navigation decision. The bottom menus,
+  settings and the landing page let a commuter switch view at any time.
+  """
+
+  use VirtualStageWeb, :live_view
+
+  alias VirtualStage.{Accounts, Billing, Transit}
+  alias VirtualStageWeb.PreviewComponents, as: PC
+
+  def mount(_params, _session, socket) do
+    user = socket.assigns.current_user
+    vehicle = Transit.get_vehicle_for(user)
+
+    {:ok,
+     socket
+     |> assign(:page_title, "Choose your view")
+     |> assign(:user, user)
+     |> assign(:vehicle, vehicle)
+     |> assign(:wallet, Billing.wallet_summary(user))
+     |> assign(:active_ride, Transit.active_ride_for(user))
+     |> assign(:driver_ready?, Accounts.driver_ready?(user))
+     |> assign(:driver_steps, driver_steps(user, vehicle))
+     |> assign(:profile_complete?, not incomplete_profile?(user))}
+  end
+
+  def handle_event("choose_traveler", _params, socket) do
+    {:noreply, push_navigate(socket, to: traveler_path(socket.assigns))}
+  end
+
+  def handle_event("choose_driver", _params, socket) do
+    {:noreply, push_navigate(socket, to: driver_path(socket.assigns))}
+  end
+
+  defp traveler_path(assigns) do
+    cond do
+      not assigns.profile_complete? -> "/onboarding?role=traveler"
+      assigns.active_ride -> "/rides/#{assigns.active_ride.id}"
+      true -> "/explore"
+    end
+  end
+
+  defp driver_path(assigns) do
+    cond do
+      not assigns.profile_complete? ->
+        "/onboarding?role=driver"
+
+      assigns.user.kyc_status != :verified ->
+        "/verify?next=driver"
+
+      is_nil(assigns.vehicle) or is_nil(assigns.user.pochi_phone_number) ->
+        "/onboarding?role=driver"
+
+      true ->
+        "/driver"
+    end
+  end
+
+  defp driver_steps(user, vehicle) do
+    [
+      %{label: "Selfie verification", ok: user.kyc_status == :verified},
+      %{label: "Vehicle details", ok: not is_nil(vehicle)},
+      %{label: "Lipa na Pochi number", ok: not is_nil(user.pochi_phone_number)}
+    ]
+  end
+
+  defp incomplete_profile?(%{full_name: full_name, vibe_tags: vibes}) do
+    full_name in [nil, "", "New commuter"] or vibes in [nil, []]
+  end
+
+  defp first_name(nil), do: "commuter"
+  defp first_name(name), do: name |> String.split() |> List.first()
+
+  def render(assigns) do
+    assigns = assign(assigns, :driver_label, driver_label(assigns))
+
+    ~H"""
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:my-6 lg:min-h-[calc(100dvh-4rem)] lg:max-w-[820px] lg:overflow-hidden lg:rounded-[28px] lg:shadow-lg">
+      <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
+
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-7 pb-9 text-brand-slate shadow-sm">
+        <PC.status_bar />
+        <div class="mt-3 flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold tracking-[0.16em] text-brand-slate/60 uppercase">
+              Karibu, {first_name(@user.full_name)}
+            </p>
+            <h1 class="mt-1 font-display text-2xl leading-tight font-extrabold">
+              How are you travelling today?
+            </h1>
+            <p class="mt-1.5 max-w-[280px] text-sm leading-snug text-brand-slate/75">
+              Pick a view. You can switch between riding and driving any time.
+            </p>
+          </div>
+          <PC.avatar
+            initials={VirtualStageWeb.ViewModels.initials(@user.full_name)}
+            tone={VirtualStageWeb.ViewModels.tone_for(@user.id)}
+            size="md"
+            ring
+          />
+        </div>
+      </div>
+
+      <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-5 pb-8">
+        <%!-- Rider ------------------------------------------------------------------%>
+        <button
+          type="button"
+          id="choose-traveler"
+          phx-click="choose_traveler"
+          class="group w-full rounded-3xl border-2 border-brand-cyan bg-white p-5 text-left shadow-sm transition hover:bg-brand-cyan-soft/60 active:scale-[0.99]"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/20">
+              <.icon name="hero-user-group" class="size-6" />
+            </span>
+            <span class="inline-flex items-center gap-1 rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep">
+              Rider view
+            </span>
+          </div>
+
+          <h2 class="mt-3 font-display text-lg font-bold text-brand-slate">I'm riding</h2>
+          <p class="mt-1 text-sm leading-relaxed text-slate-600">
+            Search your route, swipe through verified drivers, pick your exact seat
+            and pay the stage fee before the meetup PIN.
+          </p>
+
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
+              Wallet KES {@wallet.balance}
+            </span>
+            <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
+              {@wallet.free_traveler_credits} free swipes
+            </span>
+            <span
+              :if={@active_ride}
+              class="rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/25"
+            >
+              Ride in progress
+            </span>
+          </div>
+
+          <span class="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-cyan font-display text-sm font-bold text-brand-slate">
+            {if @active_ride, do: "Resume my ride", else: "Continue as rider"}
+            <.icon name="hero-arrow-right" class="size-4" />
+          </span>
+        </button>
+
+        <%!-- Driver -----------------------------------------------------------------%>
+        <button
+          type="button"
+          id="choose-driver"
+          phx-click="choose_driver"
+          class="group mt-4 w-full rounded-3xl border border-slate-200 bg-app-mist p-5 text-left shadow-sm transition hover:border-brand-cyan hover:bg-white active:scale-[0.99]"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-callout-navy text-brand-cyan">
+              <.icon name="hero-truck" class="size-6" />
+            </span>
+            <span class={[
+              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1",
+              (@driver_ready? && "bg-emerald-50 text-emerald-700 ring-emerald-200") ||
+                "bg-white text-amber-700 ring-amber-200"
+            ]}>
+              {if @driver_ready?, do: "Ready to drive", else: "Setup needed"}
+            </span>
+          </div>
+
+          <h2 class="mt-3 font-display text-lg font-bold text-brand-slate">I'm driving</h2>
+          <p class="mt-1 text-sm leading-relaxed text-slate-600">
+            Publish virtual stages on your route, open the seats you want to fill
+            and accept matches. Listing is free — you pay a fee only on a match.
+          </p>
+
+          <ul class="mt-3 space-y-1.5">
+            <li :for={step <- @driver_steps} class="flex items-center gap-2 text-xs">
+              <span class={[
+                "grid size-4 place-items-center rounded-full",
+                (step.ok && "bg-emerald-100 text-emerald-700") ||
+                  "bg-white text-slate-400 ring-1 ring-slate-200"
+              ]}>
+                <.icon name={if(step.ok, do: "hero-check", else: "hero-minus")} class="size-2.5" />
+              </span>
+              <span class={(step.ok && "text-brand-slate") || "text-muted"}>{step.label}</span>
+              <span class="ml-auto text-[11px] font-semibold text-muted">
+                {if step.ok, do: "Done", else: "Needed"}
+              </span>
+            </li>
+          </ul>
+
+          <span class="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-slate font-display text-sm font-bold text-white">
+            {@driver_label}
+            <.icon name="hero-arrow-right" class="size-4" />
+          </span>
+        </button>
+
+        <div class="mt-5 flex items-center justify-between rounded-2xl bg-app-mist px-4 py-3 text-xs">
+          <span class="flex items-center gap-1.5 text-muted">
+            <.icon name="hero-shield-check" class="size-4 text-brand-cyan-deep" />
+            Switch any time from the menu
+          </span>
+          <span class="flex items-center gap-3 font-semibold">
+            <a
+              href={~p"/settings"}
+              class="text-brand-slate underline decoration-slate-300 underline-offset-2"
+            >
+              Settings
+            </a>
+            <a href={~p"/logout"} class="text-rose-600">Sign out</a>
+          </span>
+        </div>
+
+        <div :if={@user.role == :admin} class="mt-3">
+          <a
+            href={~p"/admin"}
+            class="flex min-h-11 items-center justify-between rounded-2xl bg-callout-navy px-4 text-sm font-semibold text-white"
+          >
+            <span class="flex items-center gap-2">
+              <.icon name="hero-cog-6-tooth" class="size-4 text-brand-cyan" /> Admin center
+            </span>
+            <.icon name="hero-chevron-right" class="size-4 text-white/60" />
+          </a>
+        </div>
+
+        <p class="mt-auto pt-6 text-center text-[11px] leading-relaxed text-muted">
+          Verified drivers only · 4-digit meetup PIN · Virtual Stage never holds
+          your fuel money.
+        </p>
+      </div>
+    </div>
+    """
+  end
+
+  defp driver_label(assigns) do
+    cond do
+      assigns.driver_ready? -> "Open driver console"
+      not assigns.profile_complete? -> "Set up driver profile"
+      assigns.user.kyc_status != :verified -> "Verify my identity"
+      true -> "Finish driver setup"
+    end
+  end
+end

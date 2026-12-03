@@ -4,8 +4,8 @@ defmodule VirtualStageWeb.SessionController do
 
   The LiveView cannot mutate the session cookie, so after a successful code check
   it redirects the browser to `/auth/confirm?token=<signed token>`; this
-  controller verifies the token, writes the session and redirects to the right
-  screen (onboarding or explore).
+  controller verifies the token, writes the session and sends the commuter to
+  the role chooser (traveller or driver), which then splits the view.
   """
 
   use VirtualStageWeb, :controller
@@ -20,10 +20,12 @@ defmodule VirtualStageWeb.SessionController do
         |> redirect(to: "/login")
 
       user ->
+        target = if user.role == :admin, do: "/admin", else: "/choose-role"
+
         conn
         |> UserAuth.log_in_user(user)
         |> put_flash(:info, "Karibu, #{first_name(user.full_name)}! You are verified.")
-        |> redirect(to: UserAuth.signed_in_path(user))
+        |> redirect(to: target)
     end
   end
 

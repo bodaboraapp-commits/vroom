@@ -32,8 +32,15 @@ defmodule VirtualStageWeb.Router do
       live "/track/:token", TripLive.PublicTrack, :show
     end
 
+    # --- post-OTP role selection (traveller vs driver) ----------------------
+    live_session :role_choice, on_mount: [{UserAuth, :ensure_authenticated}] do
+      live "/choose-role", RoleLive.Choose, :index
+    end
+
     # --- signed-in commuter screens ----------------------------------------
-    live_session :authenticated, on_mount: [{UserAuth, :ensure_authenticated}] do
+    live_session :authenticated,
+      on_mount: [{UserAuth, :ensure_authenticated}],
+      layout: {VirtualStageWeb.Layouts, :desktop} do
       live "/verify", KycLive.Verify, :index
       live "/onboarding", OnboardingLive.Setup, :index
       live "/explore", TravelerLive.Explore, :index
@@ -45,7 +52,9 @@ defmodule VirtualStageWeb.Router do
     end
 
     # --- admin --------------------------------------------------------------
-    live_session :admin, on_mount: [{UserAuth, :ensure_admin}] do
+    live_session :admin,
+      on_mount: [{UserAuth, :ensure_admin}],
+      layout: {VirtualStageWeb.Layouts, :desktop} do
       live "/admin", AdminLive.Settings, :index
       live "/admin/insights", AdminLive.Insights, :index
     end

@@ -15,16 +15,41 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
 
   @vibe_tags ["Quiet Ride", "Chatty", "Music On", "AC On", "No Smoking"]
 
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     user = socket.assigns.current_user
     vehicle = Transit.get_vehicle_for(user)
+    role = params["role"]
 
+    cond do
+      role == "traveler" and not incomplete_profile?(user) ->
+        {:ok,
+         socket
+         |> put_flash(:info, "Your profile is ready. Find a stage on your route.")
+         |> push_navigate(to: "/explore")}
+
+      role == "driver" and not incomplete_profile?(user) and is_nil(vehicle) ->
+        mount_form(socket, user, vehicle, role, :driver)
+
+      role == "driver" and not incomplete_profile?(user) and is_nil(user.pochi_phone_number) ->
+        mount_form(socket, user, vehicle, role, :pochi)
+
+      role == "driver" and not incomplete_profile?(user) ->
+        {:ok,
+         socket |> put_flash(:info, "Driver setup complete.") |> push_navigate(to: "/driver")}
+
+      true ->
+        mount_form(socket, user, vehicle, role, :profile)
+    end
+  end
+
+  defp mount_form(socket, user, vehicle, role, step) do
     {:ok,
      socket
      |> assign(:page_title, "Set up your profile")
      |> assign(:user, user)
      |> assign(:vibe_tags, @vibe_tags)
-     |> assign(:step, :profile)
+     |> assign(:role, role)
+     |> assign(:step, step)
      |> assign(:vehicle, vehicle)
      |> assign(:profile_form, to_form(User.profile_changeset(user, %{}), as: :profile))
      |> assign(
@@ -51,11 +76,16 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
 
     case Accounts.update_profile(socket.assigns.user, params) do
       {:ok, user} ->
-        {:noreply,
-         socket
-         |> assign(:user, user)
-         |> assign(:step, :driver)
-         |> put_flash(:info, "Profile saved. Karibu, #{first_name(user.full_name)}!")}
+        socket =
+          socket
+          |> assign(:user, user)
+          |> put_flash(:info, "Profile saved. Karibu, #{first_name(user.full_name)}!")
+
+        if socket.assigns[:role] == "traveler" do
+          {:noreply, push_navigate(socket, to: "/explore")}
+        else
+          {:noreply, assign(socket, :step, :driver)}
+        end
 
       {:error, changeset} ->
         {:noreply, assign(socket, :profile_form, to_form(changeset, as: :profile))}
@@ -79,11 +109,14 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
   def handle_event("save_pochi", %{"pochi_phone" => pochi}, socket) do
     case Accounts.update_pochi(socket.assigns.user, pochi) do
       {:ok, user} ->
+        target =
+          if user.kyc_status == :verified, do: "/driver/create", else: "/verify?next=driver"
+
         {:noreply,
          socket
          |> assign(:user, user)
          |> put_flash(:info, "You are ready to drive. Post your first virtual stage.")
-         |> push_navigate(to: "/driver/create")}
+         |> push_navigate(to: target)}
 
       {:error, changeset} ->
         {:noreply, put_flash(socket, :error, error_text(changeset))}
@@ -101,6 +134,10 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     {:noreply, push_navigate(socket, to: "/explore")}
   end
 
+  defp incomplete_profile?(%{full_name: full_name, vibe_tags: vibes}) do
+    full_name in [nil, "", "New commuter"] or vibes in [nil, []]
+  end
+
   defp first_name(nil), do: "commuter"
   defp first_name(name), do: name |> String.split() |> List.first()
 
@@ -112,7 +149,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:my-6 lg:min-h-[calc(100dvh-4rem)] lg:max-w-[820px] lg:overflow-hidden lg:rounded-[28px] lg:shadow-lg">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-9 text-white shadow-sm">
         <div class="flex items-center justify-between">
