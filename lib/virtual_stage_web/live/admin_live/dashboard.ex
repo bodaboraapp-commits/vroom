@@ -111,6 +111,16 @@ defmodule VirtualStageWeb.AdminLive.Dashboard do
             <p class="text-[11px] text-muted">Climate impact and ESG</p>
           </a>
           <a
+            href="/admin/routes"
+            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
+          >
+            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
+              <.icon name="hero-map-pin" class="size-4" />
+            </span>
+            <p class="mt-2 text-sm font-bold text-brand-slate">Routes</p>
+            <p class="text-[11px] text-muted">Every listed commute</p>
+          </a>
+          <a
             href="/admin/driving"
             class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
           >

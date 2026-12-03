@@ -34,6 +34,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "a[href='/choose-role']")
     assert has_element?(view, "a[href='/admin/analytics']")
     assert has_element?(view, "a[href='/admin/co2-reduction']")
+    assert has_element?(view, "a[href='/admin/routes']")
     assert has_element?(view, "a[href='/admin/driving']")
     assert has_element?(view, "a[href='/admin/riding']")
     assert has_element?(view, "a[href='/admin/pricing']")
@@ -139,6 +140,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
           "/admin",
           "/admin/analytics",
           "/admin/co2-reduction",
+          "/admin/routes",
           "/admin/driving",
           "/admin/riding",
           "/admin/pricing",
@@ -205,6 +207,29 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     html = render_click(view, "generate")
     assert html =~ "Generating" or html =~ "Daily digest"
+  end
+
+  test "the Stages module lists and filters platform stages", %{
+    conn: conn,
+    admin: admin
+  } do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+    trip = Fixtures.trip!(driver, vehicle)
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/routes")
+
+    assert html =~ "Routes"
+    assert has_element?(view, "#routes-table")
+    assert has_element?(view, "#admin-route-#{trip.id}")
+    assert html =~ "Ruiru Stage"
+    assert html =~ "Brian Mwangi"
+    assert has_element?(view, "a[href='/choose-role']")
+
+    empty = render_click(view, "filter", %{"status" => "cancelled"})
+    assert empty =~ "No routes match this filter"
+
+    open = render_click(view, "filter", %{"status" => "open"})
+    assert open =~ "Ruiru Stage"
   end
 
   test "the CO2 Reduction module renders the climate ledger and ESG export", %{

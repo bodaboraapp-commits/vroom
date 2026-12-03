@@ -71,6 +71,7 @@ defmodule VirtualStageWeb.Router do
       live "/admin", AdminLive.Dashboard, :index
       live "/admin/analytics", AdminLive.Analytics, :index
       live "/admin/co2-reduction", AdminLive.Reduction, :index
+      live "/admin/routes", AdminLive.Routes, :index
       live "/admin/driving", AdminLive.Driving, :index
       live "/admin/riding", AdminLive.Riding, :index
       live "/admin/pricing", AdminLive.Pricing, :index

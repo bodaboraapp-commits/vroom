@@ -22,6 +22,48 @@ defmodule VirtualStage.Admin do
     )
   end
 
+  @stage_statuses [:open, :full, :in_progress, :completed, :cancelled]
+
+  @doc "All platform stages (newest departures first), optionally filtered by status."
+  def stages(limit \\ 50, status \\ :all) do
+    query =
+      from t in Trip,
+        order_by: [desc: t.departure_time],
+        limit: ^limit,
+        preload: [:driver, :vehicle]
+
+    query =
+      if status in @stage_statuses do
+        where(query, [t], t.status == ^status)
+      else
+        query
+      end
+
+    Repo.all(query)
+  end
+
+  @doc "Stage counts for the admin stages dashboard."
+  def stage_stats do
+    counts =
+      Repo.all(
+        from t in Trip,
+          group_by: t.status,
+          select: {t.status, count(t.id)}
+      )
+      |> Map.new()
+
+    total = counts |> Map.values() |> Enum.sum()
+
+    %{
+      total: total,
+      open: Map.get(counts, :open, 0),
+      full: Map.get(counts, :full, 0),
+      in_progress: Map.get(counts, :in_progress, 0),
+      completed: Map.get(counts, :completed, 0),
+      cancelled: Map.get(counts, :cancelled, 0)
+    }
+  end
+
   @doc "Latest stages with driver and vehicle preloaded."
   def recent_trips(limit \\ 8) do
     Repo.all(

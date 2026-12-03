@@ -70,6 +70,29 @@ defmodule VirtualStage.AdminTest do
     end
   end
 
+  test "stages/2 and stage_stats/0 expose the admin supply snapshot" do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+    open_trip = Fixtures.trip!(driver, vehicle)
+
+    completed_trip = Fixtures.trip!(driver, vehicle)
+
+    completed_trip
+    |> Ecto.Changeset.change(%{status: :completed})
+    |> VirtualStage.Repo.update!()
+
+    open_ids = Admin.stages(20, :open) |> Enum.map(& &1.id)
+    completed_ids = Admin.stages(20, :completed) |> Enum.map(& &1.id)
+
+    assert open_trip.id in open_ids
+    refute completed_trip.id in open_ids
+    assert completed_trip.id in completed_ids
+
+    stats = Admin.stage_stats()
+    assert stats.total >= 2
+    assert stats.open >= 1
+    assert stats.completed >= 1
+  end
+
   test "climate_stats aggregates lifetime CO2 and the greenest corridors" do
     %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
     traveler = Fixtures.user!(%{full_name: "Green Rider"})
@@ -129,5 +152,4 @@ defmodule VirtualStage.AdminTest do
     assert csv =~ "safaricom.co.ke,2,4,40.00,2"
     refute csv =~ "No Org"
   end
-
 end
