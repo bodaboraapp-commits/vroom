@@ -121,19 +121,22 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "a[href='/choose-role']")
   end
 
-  test "platform analytics renders the KPIs, funnel, money and switch view", %{
+  test "platform analytics shows only the recommended KPIs", %{
     conn: conn,
     admin: admin
   } do
     {:ok, view, html} = live(sign_in(conn, admin), "/admin/analytics")
 
     assert html =~ "Platform analytics"
-    assert html =~ "Marketplace"
-    assert html =~ "Supply &amp; demand"
-    assert html =~ "Booking funnel"
-    assert html =~ "Stage-fee money"
-    assert html =~ "Trust &amp; safety"
-    assert html =~ "Last 7 days"
+    assert has_element?(view, "#kpi-dashboard")
+    assert html =~ "Marketplace health"
+
+    # The old all-time detail sections were removed to keep the page clean.
+    refute html =~ "Supply &amp; demand"
+    refute html =~ "Booking funnel"
+    refute html =~ "Stage-fee money"
+    refute html =~ "Trust &amp; safety"
+    refute html =~ "Last 7 days"
 
     assert has_element?(view, "a[href='/choose-role']")
     assert has_element?(view, "a[href='/admin/driving']")
