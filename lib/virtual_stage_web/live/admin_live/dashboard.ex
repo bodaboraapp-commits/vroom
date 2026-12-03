@@ -50,6 +50,16 @@ defmodule VirtualStageWeb.AdminLive.Dashboard do
       </:aside>
 
       <%!-- Snapshot -----------------------------------------------------------%>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-display text-base font-bold text-brand-slate">Platform snapshot</h2>
+        <a
+          href="/admin/insights"
+          class="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-cyan-deep underline decoration-cyan-200 underline-offset-2"
+        >
+          AI operations <.icon name="hero-chevron-right" class="size-3" />
+        </a>
+      </div>
+
       <section class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
           <p class="text-[11px] font-semibold text-muted">Bookings</p>
@@ -80,106 +90,6 @@ defmodule VirtualStageWeb.AdminLive.Dashboard do
             {@analytics.safety.flagged}
           </p>
           <p class="mt-0.5 text-[11px] text-rose-500">{@analytics.safety.pin_locked} PIN locked</p>
-        </div>
-      </section>
-
-      <%!-- Admin modules ------------------------------------------------------%>
-      <section>
-        <div class="flex items-center justify-between">
-          <h2 class="font-display text-base font-bold text-brand-slate">Admin modules</h2>
-          <span class="text-[11px] font-semibold text-muted">Seven tools</span>
-        </div>
-        <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-          <a
-            href="/admin/analytics"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-chart-bar" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">Analytics</p>
-            <p class="text-[11px] text-muted">Marketplace, funnel, money</p>
-          </a>
-          <a
-            href="/admin/co2-reduction"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-leaf" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">CO₂ Reduction</p>
-            <p class="text-[11px] text-muted">Climate impact and ESG</p>
-          </a>
-          <a
-            href="/admin/routes"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-map-pin" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">Routes</p>
-            <p class="text-[11px] text-muted">Every listed commute</p>
-          </a>
-          <a
-            href="/admin/driving"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-truck" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">Driving</p>
-            <p class="text-[11px] text-muted">Drivers, vehicles, stages</p>
-          </a>
-          <a
-            href="/admin/riding"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-user-group" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">Riding</p>
-            <p class="text-[11px] text-muted">Riders, bookings, PINs</p>
-          </a>
-          <a
-            href="/admin/pricing"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-banknotes" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">Pricing</p>
-            <p class="text-[11px] text-muted">Fees and launch offers</p>
-          </a>
-          <a
-            href="/admin/settings"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-cog-6-tooth" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">Setting</p>
-            <p class="text-[11px] text-muted">AI features and access</p>
-          </a>
-          <a
-            href="/admin/integrations"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-link" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">Integration</p>
-            <p class="text-[11px] text-muted">SMS, payments, KYC, AI</p>
-          </a>
-          <a
-            href="/admin/insights"
-            class="group rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 transition hover:bg-brand-cyan-soft hover:ring-brand-cyan/25"
-          >
-            <span class="grid size-8 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-slate-200">
-              <.icon name="hero-sparkles" class="size-4" />
-            </span>
-            <p class="mt-2 text-sm font-bold text-brand-slate">AI operations</p>
-            <p class="text-[11px] text-muted">Digests and dossiers</p>
-          </a>
         </div>
       </section>
 

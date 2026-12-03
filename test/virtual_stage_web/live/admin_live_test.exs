@@ -31,6 +31,8 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     assert html =~ "Dashboard"
     assert html =~ "Administrator"
+    refute html =~ "Admin modules"
+    assert has_element?(view, "a[href='/admin/insights']")
     assert has_element?(view, "a[href='/choose-role']")
     assert has_element?(view, "a[href='/admin/analytics']")
     assert has_element?(view, "a[href='/admin/co2-reduction']")
