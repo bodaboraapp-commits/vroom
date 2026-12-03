@@ -17,7 +17,6 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
      |> assign(:simulated_count, Enum.count(integrations, &(&1.mode == :simulated)))}
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   def render(assigns) do
     ~H"""

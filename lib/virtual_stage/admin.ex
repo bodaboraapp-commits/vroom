@@ -44,6 +44,24 @@ defmodule VirtualStage.Admin do
     )
   end
 
+  @doc "Drivers paired with their vehicle, using one extra query instead of N+1."
+  def drivers_with_vehicles(limit \\ 20) do
+    drivers = drivers(limit)
+    driver_ids = Enum.map(drivers, & &1.id)
+
+    vehicles_by_driver =
+      if driver_ids == [] do
+        %{}
+      else
+        from(v in Vehicle, where: v.driver_id in ^driver_ids)
+        |> Repo.all()
+        |> Enum.group_by(& &1.driver_id)
+        |> Map.new(fn {driver_id, vehicles} -> {driver_id, List.first(vehicles)} end)
+      end
+
+    Enum.map(drivers, &{&1, Map.get(vehicles_by_driver, &1.id)})
+  end
+
   @doc "Riders on the platform."
   def riders(limit \\ 20) do
     Repo.all(
@@ -54,30 +72,6 @@ defmodule VirtualStage.Admin do
     )
   end
 
-  def vehicle_for(%User{} = user), do: VirtualStage.Transit.get_vehicle_for(user)
-
-  def vehicles(%User{} = user) do
-    Repo.all(from v in Vehicle, where: v.driver_id == ^user.id, order_by: [desc: v.inserted_at])
-  end
-
-  def trips_for_driver(%User{} = user, limit \\ 5) do
-    Repo.all(
-      from t in Trip,
-        where: t.driver_id == ^user.id,
-        order_by: [desc: t.departure_time],
-        limit: ^limit
-    )
-  end
-
-  def bookings_for(%User{} = user, limit \\ 5) do
-    Repo.all(
-      from b in Booking,
-        where: b.traveler_id == ^user.id,
-        order_by: [desc: b.inserted_at],
-        limit: ^limit,
-        preload: [:trip]
-    )
-  end
 
   @doc """
   Status of every external provider the platform talks to. Secrets are never

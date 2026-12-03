@@ -44,7 +44,6 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
     end
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   defp normalize(params) do
     Map.put(params, "launch_offer_active", params["launch_offer_active"] == "true")

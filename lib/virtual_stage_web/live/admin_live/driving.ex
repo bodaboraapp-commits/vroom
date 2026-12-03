@@ -4,12 +4,10 @@ defmodule VirtualStageWeb.AdminLive.Driving do
   use VirtualStageWeb, :live_view
 
   alias VirtualStage.{Admin, Insights}
-  alias VirtualStageWeb.AdminComponents
+  alias VirtualStageWeb.{AdminComponents, ViewModels}
 
   def mount(_params, _session, socket) do
-    drivers =
-      Admin.drivers(20)
-      |> Enum.map(fn driver -> {driver, Admin.vehicle_for(driver)} end)
+    drivers = Admin.drivers_with_vehicles(20)
 
     {:ok,
      socket
@@ -19,7 +17,6 @@ defmodule VirtualStageWeb.AdminLive.Driving do
      |> assign(:analytics, Insights.platform_analytics())}
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   def render(assigns) do
     ~H"""
@@ -67,7 +64,7 @@ defmodule VirtualStageWeb.AdminLive.Driving do
             <div class="flex items-start justify-between gap-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-slate font-display text-xs font-bold text-white">
-                  {initials(driver.full_name)}
+                  {ViewModels.initials(driver.full_name)}
                 </span>
                 <div class="min-w-0">
                   <p class="truncate text-sm font-bold text-brand-slate">{driver.full_name}</p>
@@ -113,11 +110,11 @@ defmodule VirtualStageWeb.AdminLive.Driving do
           <table class="w-full text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">
               <tr>
-                <th class="px-3 py-2 font-semibold">Driver</th>
-                <th class="px-3 py-2 font-semibold">Route</th>
-                <th class="px-3 py-2 font-semibold">Departure</th>
-                <th class="px-3 py-2 font-semibold">Seats</th>
-                <th class="px-3 py-2 font-semibold">Status</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Driver</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Route</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Departure</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Seats</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Status</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -149,15 +146,5 @@ defmodule VirtualStageWeb.AdminLive.Driving do
       </section>
     </AdminComponents.shell>
     """
-  end
-
-  defp initials(nil), do: "VS"
-
-  defp initials(name) do
-    name
-    |> String.split(" ", trim: true)
-    |> Enum.take(2)
-    |> Enum.map_join(&String.first/1)
-    |> String.upcase()
   end
 end

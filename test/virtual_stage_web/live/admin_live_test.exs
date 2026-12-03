@@ -94,6 +94,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     {:ok, driving_view, driving_html} = live(sign_in(conn, admin), "/admin/driving")
     assert driving_html =~ "Driving"
     assert driving_html =~ "Brian Mwangi"
+    assert driving_html =~ "Toyota Axio"
     assert has_element?(driving_view, "a[href='/choose-role']")
 
     {:ok, riding_view, riding_html} = live(sign_in(conn, admin), "/admin/riding")

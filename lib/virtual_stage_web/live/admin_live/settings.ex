@@ -44,7 +44,6 @@ defmodule VirtualStageWeb.AdminLive.Settings do
     end
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   defp normalize(params) do
     Map.put(params, "ai_features_enabled", params["ai_features_enabled"] == "true")

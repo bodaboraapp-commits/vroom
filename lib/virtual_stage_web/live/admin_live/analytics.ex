@@ -8,6 +8,8 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
 
   use VirtualStageWeb, :live_view
 
+  import VirtualStageWeb.AdminComponents, only: [money: 1]
+
   alias VirtualStage.Insights
   alias VirtualStageWeb.AdminComponents
   alias VirtualStageWeb.PreviewComponents, as: PC
@@ -22,7 +24,6 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
      |> assign(:activity_max, activity_max(analytics.activity))}
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   defp activity_max(activity) do
     activity
@@ -32,16 +33,6 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
   end
 
   defp bar_height(count, max), do: max(round(count / max * 56), if(count > 0, do: 3, else: 1))
-
-  defp money(%Decimal{} = amount), do: "KES " <> group_digits(Decimal.round(amount, 0))
-  defp money(amount) when is_integer(amount), do: "KES " <> group_digits(Decimal.new(amount))
-  defp money(_), do: "KES 0"
-
-  defp group_digits(%Decimal{} = amount) do
-    amount
-    |> Decimal.to_string(:normal)
-    |> then(&Regex.replace(~r/(\d)(?=(\d{3})+(?!\d))/, &1, "\\1,"))
-  end
 
   defp rating(nil), do: "—"
   defp rating(value) when is_number(value), do: :erlang.float_to_binary(value / 1, decimals: 1)
@@ -87,6 +78,11 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
         </div>
 
         <AdminComponents.switch_view />
+
+        <div class="mt-3 flex items-center justify-between text-[10px] text-white/35">
+          <span>Admin console</span>
+          <a href="/logout" class="font-semibold text-rose-300">Sign out</a>
+        </div>
 
         <p class="mt-3 text-[10px] leading-relaxed text-white/35">
           Updated {Calendar.strftime(@analytics.generated_at, "%d %b · %H:%M")} UTC.
@@ -372,12 +368,6 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
           </div>
         </section>
 
-        <a
-          href="/logout"
-          class="mt-2 block min-h-12 rounded-full bg-app-mist py-3 text-center text-sm font-semibold text-rose-600 ring-1 ring-slate-200"
-        >
-          Sign out
-        </a>
       </div>
     </div>
     """

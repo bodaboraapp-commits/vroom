@@ -30,7 +30,6 @@ defmodule VirtualStageWeb.AdminLive.Insights do
     {:noreply, assign(socket, :generating, true)}
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   def handle_info(:generate_digest, socket) do
     case Insights.generate_daily_digest(Date.utc_today()) do
@@ -56,6 +55,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
   def render(assigns) do
     ~H"""
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:mx-0 lg:min-h-[calc(100dvh-4rem)] lg:max-w-none lg:flex-1 lg:bg-transparent lg:p-4 xl:p-6">
+      <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
@@ -72,6 +72,11 @@ defmodule VirtualStageWeb.AdminLive.Insights do
 
         <AdminComponents.admin_links active={:analytics} />
         <AdminComponents.switch_view />
+
+        <div class="mt-3 flex items-center justify-between text-[10px] text-white/35">
+          <span>Admin console</span>
+          <a href="/logout" class="font-semibold text-rose-300">Sign out</a>
+        </div>
 
         <p class="mt-2 text-sm text-white/75">
           Synthesized from {@stats.unmatched_alerts} unmatched traveler searches, {@stats.open_trips} open stages and {@stats.active_rides} active rides.
@@ -191,8 +196,11 @@ defmodule VirtualStageWeb.AdminLive.Insights do
           </div>
         </section>
 
-        <a href="/admin" class="mt-6 block text-center text-sm font-semibold text-brand-slate">
-          Back to platform settings
+        <a
+          href="/admin"
+          class="mt-6 block text-center text-xs font-semibold text-muted underline decoration-slate-300 underline-offset-2"
+        >
+          Back to dashboard
         </a>
       </div>
     </div>

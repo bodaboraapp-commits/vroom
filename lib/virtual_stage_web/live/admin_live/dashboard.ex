@@ -16,7 +16,6 @@ defmodule VirtualStageWeb.AdminLive.Dashboard do
      |> assign(:flagged, Insights.flagged_bookings(5))}
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   def render(assigns) do
     ~H"""

@@ -29,6 +29,7 @@ defmodule VirtualStageWeb.AdminComponents do
       <a
         :for={{key, href, icon, label} <- @sections}
         href={href}
+        aria-current={if @active == key, do: "page", else: nil}
         class={[
           "inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-semibold transition",
           @active == key && "bg-brand-cyan text-callout-navy shadow-sm",

@@ -4,7 +4,7 @@ defmodule VirtualStageWeb.AdminLive.Riding do
   use VirtualStageWeb, :live_view
 
   alias VirtualStage.{Admin, Insights}
-  alias VirtualStageWeb.AdminComponents
+  alias VirtualStageWeb.{AdminComponents, ViewModels}
 
   def mount(_params, _session, socket) do
     {:ok,
@@ -15,7 +15,6 @@ defmodule VirtualStageWeb.AdminLive.Riding do
      |> assign(:analytics, Insights.platform_analytics())}
   end
 
-  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
 
   def render(assigns) do
     ~H"""
@@ -62,7 +61,7 @@ defmodule VirtualStageWeb.AdminLive.Riding do
           >
             <div class="flex min-w-0 items-center gap-2.5">
               <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-cyan font-display text-xs font-bold text-brand-slate">
-                {initials(rider.full_name)}
+                {ViewModels.initials(rider.full_name)}
               </span>
               <div class="min-w-0">
                 <p class="truncate text-sm font-bold text-brand-slate">{rider.full_name}</p>
@@ -88,12 +87,12 @@ defmodule VirtualStageWeb.AdminLive.Riding do
           <table class="w-full text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">
               <tr>
-                <th class="px-3 py-2 font-semibold">Rider</th>
-                <th class="px-3 py-2 font-semibold">Route</th>
-                <th class="px-3 py-2 font-semibold">Seats</th>
-                <th class="px-3 py-2 font-semibold">Fee</th>
-                <th class="px-3 py-2 font-semibold">PIN</th>
-                <th class="px-3 py-2 font-semibold">Status</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Rider</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Route</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Seats</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Fee</th>
+                <th scope="col" class="px-3 py-2 font-semibold">PIN</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Status</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
@@ -126,15 +125,5 @@ defmodule VirtualStageWeb.AdminLive.Riding do
       </section>
     </AdminComponents.shell>
     """
-  end
-
-  defp initials(nil), do: "VS"
-
-  defp initials(name) do
-    name
-    |> String.split(" ", trim: true)
-    |> Enum.take(2)
-    |> Enum.map_join(&String.first/1)
-    |> String.upcase()
   end
 end

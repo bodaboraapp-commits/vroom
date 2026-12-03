@@ -274,6 +274,7 @@ defmodule VirtualStageWeb.Layouts do
     ~H"""
     <a
       href={@href}
+      aria-current={if @active, do: "page", else: nil}
       class={[
         "flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition",
         @active && "bg-brand-cyan text-callout-navy shadow-sm",
