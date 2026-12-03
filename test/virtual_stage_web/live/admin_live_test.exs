@@ -40,6 +40,9 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "a[href='/admin/pricing']")
     assert has_element?(view, "a[href='/admin/settings']")
     assert has_element?(view, "a[href='/admin/integrations']")
+    assert has_element?(view, "a[href='/admin/insights']")
+    assert html =~ "CO₂ Reduction"
+    assert html =~ "AI operations"
 
     # Rider/driver modules stay out of the admin shell.
     refute html =~ "Find a stage"
@@ -280,25 +283,30 @@ defmodule VirtualStageWeb.AdminLiveTest do
              render_click(view, "export_esg_csv")
   end
 
-  test "pricing saves the CO2 factor next to the stage fees", %{conn: conn, admin: admin} do
-    {:ok, view, html} = live(sign_in(conn, admin), "/admin/pricing")
+  test "the setting page owns the carbon baseline and saves the CO2 factor", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/settings")
 
+    assert html =~ "Carbon baseline"
     assert html =~ "CO₂ factor"
-    assert has_element?(view, "#pricing-form")
+    assert has_element?(view, "#platform-settings-form")
 
     view
-    |> form("#pricing-form", %{
-      settings: %{
-        traveler_stage_fee_kes: "30",
-        driver_stage_fee_kes: "50",
-        launch_offer_active: "true",
-        launch_free_traveler_swipes: "3",
-        launch_free_driver_matches: "3",
-        co2_factor_kg_per_km: "0.2100"
-      }
+    |> form("#platform-settings-form", %{
+      settings: %{ai_features_enabled: "true", co2_factor_kg_per_km: "0.2100"}
     })
     |> render_submit()
 
     assert Decimal.equal?(Billing.get_settings().co2_factor_kg_per_km, Decimal.new("0.2100"))
+
+    {:ok, pricing_view, pricing_html} = live(sign_in(conn, admin), "/admin/pricing")
+    refute pricing_html =~ "Carbon baseline"
+
+    refute has_element?(
+             pricing_view,
+             "#pricing-form input[name='settings[co2_factor_kg_per_km]']"
+           )
   end
 end

@@ -44,7 +44,6 @@ defmodule VirtualStageWeb.AdminLive.Settings do
     end
   end
 
-
   defp normalize(params) do
     Map.put(params, "ai_features_enabled", params["ai_features_enabled"] == "true")
   end
@@ -106,6 +105,22 @@ defmodule VirtualStageWeb.AdminLive.Settings do
               <span class="h-7 w-12 rounded-full bg-slate-200 transition peer-checked:bg-brand-cyan"></span>
               <span class="absolute left-0.5 size-6 rounded-full bg-white shadow transition peer-checked:translate-x-5"></span>
             </label>
+          </div>
+
+          <div class="rounded-2xl bg-brand-cyan-soft/60 p-4 ring-1 ring-brand-cyan/25">
+            <p class="text-sm font-semibold text-brand-slate">Carbon baseline</p>
+            <p class="mb-3 text-xs text-muted">
+              Used for every Green Receipt and platform climate counter. Default
+              is <span class="font-semibold text-brand-slate">0.1800 kg CO₂/km</span>.
+            </p>
+            <.input
+              field={@form[:co2_factor_kg_per_km]}
+              type="number"
+              step="0.0001"
+              min="0.0001"
+              max="1"
+              label="CO₂ factor (kg per km)"
+            />
           </div>
 
           <button

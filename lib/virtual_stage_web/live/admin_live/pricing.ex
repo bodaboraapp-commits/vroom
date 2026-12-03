@@ -112,22 +112,6 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
             />
           </div>
 
-          <div class="rounded-2xl bg-brand-cyan-soft/60 p-4 ring-1 ring-brand-cyan/25">
-            <p class="text-sm font-semibold text-brand-slate">Carbon baseline</p>
-            <p class="mb-3 text-xs text-muted">
-              Used for every Green Receipt and platform climate counter. Default
-              is <span class="font-semibold text-brand-slate">0.1800 kg CO₂/km</span>.
-            </p>
-            <.input
-              field={@form[:co2_factor_kg_per_km]}
-              type="number"
-              step="0.0001"
-              min="0.0001"
-              max="1"
-              label="CO₂ factor (kg per km)"
-            />
-          </div>
-
           <p class="rounded-2xl bg-app-mist px-3.5 py-2.5 text-[11px] leading-relaxed text-muted ring-1 ring-slate-100">
             These are the only amounts Virtual Stage charges. Fuel share is paid
             directly to the driver's Lipa na Pochi at the stage.
@@ -182,7 +166,7 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
           class="mt-4 flex min-h-12 items-center justify-between rounded-2xl bg-brand-cyan-soft px-4 text-sm font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/25"
         >
           <span class="flex items-center gap-2">
-            <.icon name="hero-cog-6-tooth" class="size-4" /> Platform settings &amp; AI toggle
+            <.icon name="hero-cog-6-tooth" class="size-4" /> Settings, AI toggle &amp; carbon baseline
           </span>
           <.icon name="hero-chevron-right" class="size-4" />
         </a>
