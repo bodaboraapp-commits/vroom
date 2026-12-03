@@ -1,6 +1,6 @@
 # Virtual Stage seed data.
 #
-# Creates an admin, two verified drivers with vehicles, two travelers, a set of
+# Creates an admin, four verified drivers with vehicles, two travelers, a set of
 # corridor trips for tomorrow and a live accepted booking so every screen has
 # realistic data immediately after `mix ecto.setup`.
 #
@@ -43,6 +43,23 @@ defmodule Seeds do
 
   def at_utc(date, hour, minute) do
     DateTime.new!(date, Time.new!(hour, minute, 0), "Etc/UTC")
+  end
+
+  def upsert_trip!(%User{} = driver, %Vehicle{} = vehicle, attrs) do
+    attrs = Map.put(attrs, :vehicle_id, vehicle.id)
+
+    case Repo.get_by(Trip,
+           driver_id: driver.id,
+           origin_name: attrs.origin_name,
+           departure_time: attrs.departure_time
+         ) do
+      %Trip{} = trip ->
+        trip
+
+      nil ->
+        {:ok, trip} = Transit.create_trip(driver, attrs)
+        trip
+    end
   end
 end
 
@@ -252,12 +269,123 @@ if Repo.aggregate(Trip, :count) == 0 do
   )
 end
 
+# ---------------------------------------------------------------------------
+# Additional drivers for the full four-driver journey test.
+# Existing databases (already seeded with the original two drivers) still get
+# these rows because each driver/vehicle/trip is upserted idempotently.
+# ---------------------------------------------------------------------------
+
+tomorrow = Date.add(today, 1)
+day_after = Date.add(today, 2)
+
+kevin =
+  Seeds.upsert_user!(%{
+    full_name: "Kevin Omondi",
+    phone_number: "+254711000333",
+    pochi_phone_number: "+254711000333",
+    gender: :male,
+    avatar_url: "/images/logo.svg",
+    vibe_tags: ["Music On", "Chatty", "AC On"],
+    kyc_status: :verified,
+    kyc_provider_ref: "SIM-KYC-KEVIN",
+    wallet_balance_kes: Decimal.new("1600.00"),
+    rating_avg: Decimal.new("4.75"),
+    rating_count: 19,
+    ai_review_summary: "Juja Road regular, friendly and punctual with a clean Probox."
+  })
+
+fatuma =
+  Seeds.upsert_user!(%{
+    full_name: "Fatuma Hassan",
+    phone_number: "+254711000444",
+    pochi_phone_number: "+254711000444",
+    gender: :female,
+    avatar_url: "/images/logo.svg",
+    vibe_tags: ["Quiet Ride", "No Smoking", "AC On"],
+    kyc_status: :verified,
+    kyc_provider_ref: "SIM-KYC-FATUMA",
+    wallet_balance_kes: Decimal.new("1400.00"),
+    rating_avg: Decimal.new("4.90"),
+    rating_count: 31,
+    ai_review_summary: "Mombasa Road quiet rider, praised for safe driving and punctuality."
+  })
+
+kevin_vehicle =
+  Seeds.upsert_vehicle!(kevin, %{
+    make_model: "Toyota Probox",
+    color: "White",
+    license_plate: "KDD 789Z",
+    car_photo_url: "/images/logo.svg",
+    ai_verified_plate: true,
+    max_seats: 4
+  })
+
+fatuma_vehicle =
+  Seeds.upsert_vehicle!(fatuma, %{
+    make_model: "Suzuki Alto",
+    color: "Blue",
+    license_plate: "KCZ 321A",
+    car_photo_url: "/images/logo.svg",
+    ai_verified_plate: true,
+    max_seats: 4
+  })
+
+_kevin_trip =
+  Seeds.upsert_trip!(kevin, kevin_vehicle, %{
+    origin_name: "Juja Stage",
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage("Juja Stage")),
+    destination_name: "Afya Centre CBD",
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage("Afya Centre CBD")),
+    departure_time: Seeds.at_utc(tomorrow, 4, 15),
+    fuel_share_price_kes: "150.00",
+    open_seat_positions: ["front_left", "rear_right", "rear_left"],
+    women_only: false
+  })
+
+_fatuma_trip =
+  Seeds.upsert_trip!(fatuma, fatuma_vehicle, %{
+    origin_name: "Mlolongo Stage",
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage("Mlolongo Stage")),
+    destination_name: "Railways Stage CBD",
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage("Railways Stage CBD")),
+    departure_time: Seeds.at_utc(tomorrow, 4, 45),
+    fuel_share_price_kes: "170.00",
+    open_seat_positions: ["front_left", "rear_right", "rear_middle", "rear_left"],
+    women_only: false
+  })
+
+_kevin_later_trip =
+  Seeds.upsert_trip!(kevin, kevin_vehicle, %{
+    origin_name: "Juja Stage",
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage("Juja Stage")),
+    destination_name: "Afya Centre CBD",
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage("Afya Centre CBD")),
+    departure_time: Seeds.at_utc(tomorrow, 5, 15),
+    fuel_share_price_kes: "160.00",
+    open_seat_positions: ["front_left", "rear_middle", "rear_left"],
+    women_only: false
+  })
+
+_fatuma_later_trip =
+  Seeds.upsert_trip!(fatuma, fatuma_vehicle, %{
+    origin_name: "Mlolongo Stage",
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage("Mlolongo Stage")),
+    destination_name: "Railways Stage CBD",
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage("Railways Stage CBD")),
+    departure_time: Seeds.at_utc(day_after, 4, 45),
+    fuel_share_price_kes: "170.00",
+    open_seat_positions: ["front_left", "rear_right", "rear_middle", "rear_left"],
+    women_only: false
+  })
+
 IO.puts("""
-Virtual Stage seed complete.
+Vroom seed complete.
 
   Admin     +254700000001 (role: admin)  -> /admin
   Driver    +254711000111 (Brian Mwangi) -> /driver  (Ruiru + Karen trips)
   Driver    +254711000222 (Achieng Otieno, women only) -> /driver
+  Driver    +254711000333 (Kevin Omondi) -> /driver  (Juja trips)
+  Driver    +254711000444 (Fatuma Hassan) -> /driver  (Mlolongo trips)
   Traveler  +254722000222 (Wanjiku Kamau) -> /explore (has a live accepted ride)
   Traveler  +254733000333 (Peter Kariuki)
 
