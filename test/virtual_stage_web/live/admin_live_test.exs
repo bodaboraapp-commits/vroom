@@ -33,6 +33,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Administrator"
     assert has_element?(view, "a[href='/choose-role']")
     assert has_element?(view, "a[href='/admin/analytics']")
+    assert has_element?(view, "a[href='/admin/co2-reduction']")
     assert has_element?(view, "a[href='/admin/driving']")
     assert has_element?(view, "a[href='/admin/riding']")
     assert has_element?(view, "a[href='/admin/pricing']")
@@ -137,6 +138,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     for path <- [
           "/admin",
           "/admin/analytics",
+          "/admin/co2-reduction",
           "/admin/driving",
           "/admin/riding",
           "/admin/pricing",
@@ -203,6 +205,31 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     html = render_click(view, "generate")
     assert html =~ "Generating" or html =~ "Daily digest"
+  end
+
+  test "the CO2 Reduction module renders the climate ledger and ESG export", %{
+    conn: conn,
+    admin: admin
+  } do
+    Fixtures.user!(%{
+      full_name: "Green Commuter",
+      total_co2_saved_kg: Decimal.new("80.00"),
+      total_shared_rides: 4
+    })
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/co2-reduction")
+
+    assert html =~ "CO₂ Reduction"
+    assert html =~ "Total CO₂ avoided"
+    assert html =~ "Top 5 greenest corridors"
+    assert html =~ "Emission baseline"
+    assert html =~ "Corporate / university ESG"
+    assert has_element?(view, "#export-esg-csv")
+    assert has_element?(view, "a[href='/choose-role']")
+    assert has_element?(view, "a[href='/admin/pricing']")
+
+    assert {:error, {:redirect, %{to: "/admin/esg_report.csv"}}} =
+             render_click(view, "export_esg_csv")
   end
 
   test "the dashboard renders climate impact and the ESG export action", %{

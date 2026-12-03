@@ -12,6 +12,7 @@ defmodule VirtualStageWeb.AdminComponents do
   @sections [
     {:dashboard, "/admin", "hero-home", "Dashboard"},
     {:analytics, "/admin/analytics", "hero-chart-bar", "Analytics"},
+    {:reduction, "/admin/co2-reduction", "hero-leaf", "CO₂ Reduction"},
     {:driving, "/admin/driving", "hero-truck", "Driving"},
     {:riding, "/admin/riding", "hero-user-group", "Riding"},
     {:pricing, "/admin/pricing", "hero-banknotes", "Pricing"},
