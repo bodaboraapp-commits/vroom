@@ -137,4 +137,14 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     render_click(view, "toggle_search_options")
     assert has_element?(view, "#search-options")
   end
+
+  test "traveller explore does not offer driver or wallet shortcuts", %{
+    conn: conn,
+    traveler: traveler
+  } do
+    {:ok, view, html} = live(sign_in(conn, traveler), "/explore")
+
+    refute has_element?(view, "a[href='/driver/create']")
+    refute html =~ "Offer a stage"
+  end
 end

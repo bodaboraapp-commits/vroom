@@ -752,21 +752,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             />
           </div>
         </div>
-
-        <div class="mt-6 grid grid-cols-2 gap-2">
-          <.link
-            navigate="/driver/create"
-            class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
-          >
-            <.icon name="hero-plus" class="size-4" /> Offer a stage
-          </.link>
-          <.link
-            navigate="/wallet"
-            class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
-          >
-            <.icon name="hero-wallet" class="size-4" /> Wallet
-          </.link>
-        </div>
       </div>
 
       <div :if={@selected_trip} class="relative z-40 lg:col-span-2">
