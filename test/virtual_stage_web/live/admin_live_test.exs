@@ -214,6 +214,25 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Generating" or html =~ "Daily digest"
   end
 
+  test "analytics renders the hero KPI dashboard with period switching", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/analytics")
+
+    assert has_element?(view, "#kpi-dashboard")
+    assert html =~ "Marketplace health"
+    assert html =~ "Last 30 days"
+    assert html =~ "Completed rides"
+    assert html =~ "Repeat rider rate"
+
+    week = render_click(view, "set_range", %{"range" => "7d"})
+    assert week =~ "Last 7 days"
+
+    all = render_click(view, "set_range", %{"range" => "all"})
+    assert all =~ "All time"
+  end
+
   test "the Stages module lists and filters platform stages", %{
     conn: conn,
     admin: admin

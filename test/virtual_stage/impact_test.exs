@@ -167,4 +167,22 @@ defmodule VirtualStage.ImpactTest do
       assert Repo.get!(Trip, trip.id).status == :completed
     end
   end
+
+  test "booking lifecycle timestamps are recorded for accepted and completed rides", context do
+    trip = Fixtures.trip!(context.driver, context.vehicle)
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, accepted} = Transit.accept_booking(context.driver, booking.id)
+    assert %DateTime{} = accepted.accepted_at
+    assert is_nil(accepted.completed_at)
+
+    {:ok, _} = Transit.verify_meetup_pin(context.driver, accepted.id, accepted.meetup_pin)
+    {:ok, completed} = Transit.complete_booking(context.traveler, accepted.id)
+
+    assert %DateTime{} = completed.completed_at
+    assert DateTime.compare(completed.completed_at, completed.accepted_at) != :lt
+  end
+
 end

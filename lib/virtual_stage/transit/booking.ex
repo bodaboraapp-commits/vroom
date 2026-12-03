@@ -46,11 +46,27 @@ defmodule VirtualStage.Transit.Booking do
     field :ai_dispute_dossier, :map
     field :segment_distance_km, :decimal, default: Decimal.new("0.00")
     field :co2_saved_kg, :decimal, default: Decimal.new("0.00")
+    field :accepted_at, :utc_datetime_usec
+    field :completed_at, :utc_datetime_usec
 
     timestamps(type: :utc_datetime_usec)
   end
 
   def statuses, do: @statuses
+
+  @doc "Accept transition: records the match timestamp used by time-to-match KPIs."
+  def accept_changeset(booking, attrs) do
+    booking
+    |> changeset(attrs)
+    |> put_change(:accepted_at, DateTime.utc_now())
+  end
+
+  @doc "Completion transition: records the lifecycle timestamp used by windowed KPIs."
+  def complete_changeset(booking, attrs) do
+    booking
+    |> changeset(attrs)
+    |> put_change(:completed_at, DateTime.utc_now())
+  end
 
   def changeset(booking \\ %__MODULE__{}, attrs) do
     booking

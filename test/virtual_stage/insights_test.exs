@@ -76,4 +76,55 @@ defmodule VirtualStage.InsightsTest do
     assert stats.users >= 2
     _ = booking
   end
+
+  test "kpi_dashboard exposes hero + secondary metrics for a window" do
+    kpis = Insights.kpi_dashboard(:"30d")
+
+    assert kpis.range == :"30d"
+    assert kpis.range_label == "Last 30 days"
+    assert kpis.comparison_label == "vs previous 30 days"
+    assert length(kpis.hero) == 6
+    assert length(kpis.secondary) == 6
+    assert Enum.all?(kpis.hero, &(&1.previous != nil))
+    assert Enum.map(kpis.hero, & &1.key) == [
+             :completed_rides,
+             :stage_fee_revenue,
+             :match_completion_rate,
+             :seat_fill_rate,
+             :repeat_rider_rate,
+             :co2_saved_kg
+           ]
+
+    all_time = Insights.kpi_dashboard(:all)
+    assert all_time.range_label == "All time"
+    assert all_time.comparison_label == "All-time view"
+    assert Enum.all?(all_time.hero, &is_nil(&1.previous))
+  end
+
+  test "kpi_dashboard counts completed rides, revenue, CO2 and time-to-match", context do
+    trip = Fixtures.trip!(context.driver, context.vehicle)
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, accepted} = Transit.accept_booking(context.driver, booking.id)
+    {:ok, _} = Transit.verify_meetup_pin(context.driver, accepted.id, accepted.meetup_pin)
+    {:ok, completed} = Transit.complete_booking(context.traveler, accepted.id)
+
+    kpis = Insights.kpi_dashboard(:"30d")
+
+    completed_metric = Enum.find(kpis.hero, &(&1.key == :completed_rides))
+    revenue_metric = Enum.find(kpis.hero, &(&1.key == :stage_fee_revenue))
+    co2_metric = Enum.find(kpis.hero, &(&1.key == :co2_saved_kg))
+    match_metric = Enum.find(kpis.hero, &(&1.key == :match_completion_rate))
+    time_metric = Enum.find(kpis.secondary, &(&1.key == :median_time_to_match))
+
+    assert completed_metric.value == 1
+    assert Decimal.compare(revenue_metric.value, Decimal.new("0")) == :gt
+    assert Decimal.equal?(co2_metric.value, completed.co2_saved_kg)
+    assert match_metric.value == 100
+    assert is_number(time_metric.value)
+    assert time_metric.value >= 0
+  end
+
 end

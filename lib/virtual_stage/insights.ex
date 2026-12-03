@@ -136,6 +136,351 @@ defmodule VirtualStage.Insights do
     }
   end
 
+
+  @kpi_ranges [:"7d", :"30d", :"90d", :all]
+
+  @doc "Allowed windows for the marketplace KPI dashboard."
+  def kpi_ranges, do: @kpi_ranges
+
+  @doc """
+  High-level marketplace health for a window (`:"7d"`, `:"30d"`, `:"90d"`, `:all`).
+
+  Each hero/secondary metric carries its previous-window value plus both a
+  percentage change and (for rates) a percentage-point change, so the LiveView
+  can render direction without recomputing.
+  """
+  def kpi_dashboard(range \\ :"30d") when range in @kpi_ranges do
+    now = DateTime.utc_now()
+    {window_start, previous_start} = kpi_window(range, now)
+    current = kpi_snapshot(window_start, now)
+    previous = if previous_start, do: kpi_snapshot(previous_start, window_start), else: nil
+
+    %{
+      range: range,
+      range_label: kpi_range_label(range),
+      comparison_label: kpi_comparison_label(range),
+      hero: [
+        kpi_metric(
+          :completed_rides,
+          "Completed rides",
+          current.completed_rides,
+          prev(previous, :completed_rides),
+          :number
+        ),
+        kpi_metric(
+          :stage_fee_revenue,
+          "Stage-fee revenue",
+          current.revenue,
+          prev(previous, :revenue),
+          :money
+        ),
+        kpi_metric(
+          :match_completion_rate,
+          "Match → completion",
+          current.match_completion_rate,
+          prev(previous, :match_completion_rate),
+          :percent
+        ),
+        kpi_metric(
+          :seat_fill_rate,
+          "Seat fill rate",
+          current.seat_fill_rate,
+          prev(previous, :seat_fill_rate),
+          :percent
+        ),
+        kpi_metric(
+          :repeat_rider_rate,
+          "Repeat rider rate",
+          current.repeat_rider_rate,
+          prev(previous, :repeat_rider_rate),
+          :percent
+        ),
+        kpi_metric(
+          :co2_saved_kg,
+          "CO₂ avoided",
+          current.co2_saved_kg,
+          prev(previous, :co2_saved_kg),
+          :kg
+        )
+      ],
+      secondary: [
+        kpi_metric(:new_users, "New users", current.new_users, prev(previous, :new_users), :number),
+        kpi_metric(
+          :driver_activation_rate,
+          "Driver activation",
+          current.driver_activation_rate,
+          prev(previous, :driver_activation_rate),
+          :percent
+        ),
+        kpi_metric(
+          :median_time_to_match,
+          "Median time to match",
+          current.median_time_to_match,
+          prev(previous, :median_time_to_match),
+          :minutes
+        ),
+        kpi_metric(
+          :unmatched_demand_ratio,
+          "Unmatched demand",
+          current.unmatched_demand_ratio,
+          prev(previous, :unmatched_demand_ratio),
+          :percent
+        ),
+        kpi_metric(
+          :refund_rate,
+          "Refund rate",
+          current.refund_rate,
+          prev(previous, :refund_rate),
+          :percent
+        ),
+        kpi_metric(
+          :incident_rate,
+          "Incidents / 1k rides",
+          current.incident_rate,
+          prev(previous, :incident_rate),
+          :rate
+        )
+      ]
+    }
+  end
+
+  defp prev(nil, _key), do: nil
+  defp prev(snapshot, key), do: Map.get(snapshot, key)
+
+  defp kpi_window(:all, _now), do: {~U[2000-01-01 00:00:00Z], nil}
+
+  defp kpi_window(range, now) do
+    days =
+      case range do
+        :"7d" -> 7
+        :"30d" -> 30
+        :"90d" -> 90
+      end
+
+    window_start = DateTime.add(now, -days * 86_400, :second)
+    previous_start = DateTime.add(window_start, -days * 86_400, :second)
+
+    {window_start, previous_start}
+  end
+
+  defp kpi_range_label(:"7d"), do: "Last 7 days"
+  defp kpi_range_label(:"30d"), do: "Last 30 days"
+  defp kpi_range_label(:"90d"), do: "Last 90 days"
+  defp kpi_range_label(:all), do: "All time"
+
+  defp kpi_comparison_label(:all), do: "All-time view"
+  defp kpi_comparison_label(:"7d"), do: "vs previous 7 days"
+  defp kpi_comparison_label(:"30d"), do: "vs previous 30 days"
+  defp kpi_comparison_label(:"90d"), do: "vs previous 90 days"
+
+  defp kpi_snapshot(window_start, window_end) do
+    completed_rides =
+      Repo.aggregate(
+        from(b in Booking,
+          where: b.completed_at >= ^window_start and b.completed_at < ^window_end
+        ),
+        :count
+      )
+
+    accepted_rides =
+      Repo.aggregate(
+        from(b in Booking,
+          where: b.accepted_at >= ^window_start and b.accepted_at < ^window_end
+        ),
+        :count
+      )
+
+    seats_booked =
+      Repo.one(
+        from b in Booking,
+          where: b.completed_at >= ^window_start and b.completed_at < ^window_end,
+          select: coalesce(sum(b.seats_booked), 0)
+      )
+      |> to_int()
+
+    seats_offered =
+      Repo.one(
+        from t in Trip,
+          where: t.inserted_at >= ^window_start and t.inserted_at < ^window_end,
+          select: coalesce(sum(t.total_seats), 0)
+      )
+      |> to_int()
+
+    women_only_seats =
+      Repo.one(
+        from t in Trip,
+          where:
+            t.women_only == true and t.inserted_at >= ^window_start and
+              t.inserted_at < ^window_end,
+          select: coalesce(sum(t.total_seats), 0)
+      )
+      |> to_int()
+
+    rides_per_rider =
+      Repo.all(
+        from b in Booking,
+          where: b.completed_at >= ^window_start and b.completed_at < ^window_end,
+          group_by: b.traveler_id,
+          select: count(b.id)
+      )
+
+    riders = length(rides_per_rider)
+    repeat_riders = Enum.count(rides_per_rider, &(&1 >= 2))
+
+    revenue =
+      sum_kes(
+        from b in Booking,
+          where: b.completed_at >= ^window_start and b.completed_at < ^window_end,
+          select: coalesce(sum(b.traveler_fee_paid_kes + b.driver_fee_paid_kes), 0)
+      )
+
+    co2_kg =
+      sum_kes(
+        from b in Booking,
+          where: b.completed_at >= ^window_start and b.completed_at < ^window_end,
+          select: coalesce(sum(b.co2_saved_kg), 0)
+      )
+
+    refunds =
+      Repo.aggregate(
+        from(w in WalletTransaction,
+          where:
+            w.type == :decline_refund_credit and w.inserted_at >= ^window_start and
+              w.inserted_at < ^window_end
+        ),
+        :count
+      )
+
+    flagged =
+      Repo.aggregate(
+        from(b in Booking,
+          where:
+            (b.pin_attempts >= 5 or not is_nil(b.ai_dispute_dossier)) and
+              b.updated_at >= ^window_start and b.updated_at < ^window_end
+        ),
+        :count
+      )
+
+    unmatched =
+      Repo.aggregate(
+        from(a in RouteAlert,
+          where:
+            a.fulfilled == false and a.inserted_at >= ^window_start and
+              a.inserted_at < ^window_end
+        ),
+        :count
+      )
+
+    verified_drivers =
+      Repo.aggregate(
+        from(u in User, where: u.role == :user and u.kyc_status == :verified),
+        :count
+      )
+
+    active_drivers =
+      Repo.one(
+        from(t in Trip,
+          where: t.inserted_at >= ^window_start and t.inserted_at < ^window_end,
+          select: count(t.driver_id, :distinct)
+        )
+      ) || 0
+
+    match_pairs =
+      Repo.all(
+        from b in Booking,
+          where:
+            not is_nil(b.accepted_at) and b.accepted_at >= ^window_start and
+              b.accepted_at < ^window_end,
+          select: {b.inserted_at, b.accepted_at}
+      )
+
+    %{
+      completed_rides: completed_rides,
+      accepted_rides: accepted_rides,
+      revenue: revenue,
+      co2_saved_kg: co2_kg,
+      seats_booked: seats_booked,
+      seats_offered: seats_offered,
+      women_only_seats: women_only_seats,
+      riders: riders,
+      repeat_riders: repeat_riders,
+      new_users:
+        Repo.aggregate(
+          from(u in User,
+            where: u.inserted_at >= ^window_start and u.inserted_at < ^window_end
+          ),
+          :count
+        ),
+      verified_drivers: verified_drivers,
+      active_drivers: active_drivers,
+      refunds: refunds,
+      flagged: flagged,
+      unmatched: unmatched,
+      median_time_to_match: median_minutes(match_pairs),
+      match_completion_rate: percent(completed_rides, accepted_rides),
+      seat_fill_rate: percent(seats_booked, seats_offered),
+      repeat_rider_rate: percent(repeat_riders, riders),
+      women_only_supply_share: percent(women_only_seats, seats_offered),
+      driver_activation_rate: percent(active_drivers, verified_drivers),
+      unmatched_demand_ratio: percent(unmatched, completed_rides),
+      refund_rate: percent(refunds, accepted_rides),
+      incident_rate: incident_rate(flagged, completed_rides)
+    }
+  end
+
+  defp kpi_metric(key, label, value, previous, format) do
+    %{
+      key: key,
+      label: label,
+      value: value,
+      previous: previous,
+      format: format,
+      delta_pct: percent_change(value, previous),
+      delta_pp: percentage_points(value, previous, format)
+    }
+  end
+
+  defp percent_change(_value, nil), do: nil
+  defp percent_change(value, %Decimal{} = previous), do: percent_change(value, Decimal.to_float(previous))
+  defp percent_change(%Decimal{} = value, previous), do: percent_change(Decimal.to_float(value), previous)
+  defp percent_change(_value, previous) when not is_number(previous) or previous == 0, do: nil
+  defp percent_change(value, previous), do: round((value - previous) / previous * 100)
+
+  defp percentage_points(_value, nil, _format), do: nil
+  defp percentage_points(_value, _previous, format) when format not in [:percent, :rate], do: nil
+
+  defp percentage_points(value, previous, _format) do
+    Float.round((value - previous) / 1, 1)
+  end
+
+  defp median_minutes([]), do: nil
+
+  defp median_minutes(pairs) do
+    minutes =
+      pairs
+      |> Enum.map(fn {inserted_at, accepted_at} ->
+        max(DateTime.diff(accepted_at, inserted_at, :second), 0) / 60
+      end)
+      |> Enum.sort()
+
+    count = length(minutes)
+
+    median =
+      if rem(count, 2) == 0 do
+        (Enum.at(minutes, div(count, 2) - 1) + Enum.at(minutes, div(count, 2))) / 2
+      else
+        Enum.at(minutes, div(count, 2))
+      end
+
+    Float.round(median / 1, 1)
+  end
+
+  defp incident_rate(_flagged, 0), do: 0.0
+  defp incident_rate(flagged, completed), do: Float.round(flagged / completed * 1000, 2)
+
+  defp percent(_numerator, 0), do: 0
+  defp percent(numerator, denominator), do: round(numerator / denominator * 100)
+
   @doc """
   Everything the `/admin/analytics` dashboard needs: marketplace size, supply,
   demand, booking funnel, stage-fee money and trust signals.
@@ -214,8 +559,7 @@ defmodule VirtualStage.Insights do
             :count
           ),
         seats_offered: seats_offered,
-        women_only:
-          Repo.aggregate(from(t in Trip, where: t.women_only == true), :count),
+        women_only: Repo.aggregate(from(t in Trip, where: t.women_only == true), :count),
         fill_rate: rate(seats_booked, seats_offered)
       },
       demand: %{

@@ -539,7 +539,7 @@ defmodule VirtualStage.Transit do
       end)
       |> Ecto.Multi.run(:accepted, fn repo, %{booking: booking, driver_payment: payment} ->
         booking
-        |> Booking.changeset(%{
+        |> Booking.accept_changeset(%{
           status: :accepted,
           meetup_pin: generate_pin(),
           pin_attempts: 0,
@@ -809,7 +809,7 @@ defmodule VirtualStage.Transit do
         Ecto.Multi.new()
         |> Ecto.Multi.run(:booking, fn repo, _changes ->
           booking
-          |> Booking.changeset(%{
+          |> Booking.complete_changeset(%{
             status: :completed,
             segment_distance_km: distance_km,
             co2_saved_kg: co2_kg
