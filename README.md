@@ -82,7 +82,7 @@ Demo accounts (OTP is printed in the server log in development):
 ## Tests
 
 ```powershell
-mix test     # 95 context, LiveView and webhook tests
+mix test     # 110 tests: contexts, PostGIS, concurrency, AI, webhooks, LiveViews
 ```
 
 Coverage includes OTP lifecycle, fee funding order, PostGIS matching, seat race
