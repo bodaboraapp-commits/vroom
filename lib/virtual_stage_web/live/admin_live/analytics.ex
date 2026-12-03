@@ -48,10 +48,10 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
 
   def render(assigns) do
     ~H"""
-    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1000px] lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
 
-      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
+      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
@@ -94,7 +94,7 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
         </p>
       </div>
 
-      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[920px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[920px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <%!-- Marketplace ------------------------------------------------------%>
         <section>
           <div class="flex items-center justify-between">
@@ -200,7 +200,7 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
                 </span>
                 <span class={[
                   "rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums",
-                  route.gap > 0 && "bg-rose-50 text-rose-600" || "bg-emerald-50 text-emerald-700"
+                  (route.gap > 0 && "bg-rose-50 text-rose-600") || "bg-emerald-50 text-emerald-700"
                 ]}>
                   gap {route.gap}
                 </span>
@@ -256,8 +256,7 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
             </div>
           </div>
           <p class="mt-2 text-[11px] text-muted">
-            Declined {@analytics.bookings.declined} · cancelled {@analytics.bookings.cancelled}
-            · auto-refunded on decline/timeout.
+            Declined {@analytics.bookings.declined} · cancelled {@analytics.bookings.cancelled} · auto-refunded on decline/timeout.
           </p>
         </section>
 
@@ -296,7 +295,9 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
             </div>
           </div>
           <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-app-mist/60 px-3.5 py-2.5 text-[11px] text-muted ring-1 ring-slate-100">
-            <span>{money(@analytics.money.wallet_balances)} rider wallets · {money(@analytics.money.topups)} M-Pesa top-ups</span>
+            <span>{money(@analytics.money.wallet_balances)} rider wallets · {money(
+              @analytics.money.topups
+            )} M-Pesa top-ups</span>
             <span>Fuel share stays on Lipa na Pochi — the platform only earns stage fees.</span>
           </div>
         </section>
@@ -362,9 +363,12 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
             </div>
           </div>
           <div class="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-muted">
-            <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-brand-cyan"></span> bookings</span>
-            <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-brand-slate/70"></span> stages</span>
-            <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-slate-300"></span> new users</span>
+            <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-brand-cyan"></span>
+            bookings</span>
+            <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-brand-slate/70"></span>
+            stages</span>
+            <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-slate-300"></span>
+            new users</span>
           </div>
         </section>
 

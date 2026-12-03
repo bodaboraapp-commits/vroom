@@ -83,10 +83,10 @@ defmodule VirtualStageWeb.AdminComponents do
 
   def shell(assigns) do
     ~H"""
-    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1000px] lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
 
-      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
+      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
@@ -113,7 +113,7 @@ defmodule VirtualStageWeb.AdminComponents do
         </div>
       </div>
 
-      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[920px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[920px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         {render_slot(@inner_block)}
       </div>
     </div>
