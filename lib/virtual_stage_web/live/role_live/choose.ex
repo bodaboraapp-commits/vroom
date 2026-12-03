@@ -25,6 +25,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
      |> assign(:wallet, Billing.wallet_summary(user))
      |> assign(:active_ride, Transit.active_ride_for(user))
      |> assign(:driver_ready?, Accounts.driver_ready?(user))
+     |> assign(:admin?, user.role == :admin)
      |> assign(:driver_steps, driver_steps(user, vehicle))
      |> assign(:profile_complete?, not RoleRouting.incomplete_profile?(user))}
   end
@@ -79,6 +80,24 @@ defmodule VirtualStageWeb.RoleLive.Choose do
       </div>
 
       <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-5 pb-8">
+        <div
+          :if={@admin?}
+          class="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-callout-navy px-4 py-3 text-white"
+        >
+          <div>
+            <p class="text-[10px] font-bold tracking-[0.14em] text-brand-cyan uppercase">
+              Admin mode
+            </p>
+            <p class="text-xs text-white/60">Pick a view to open the commuter app.</p>
+          </div>
+          <a
+            href={~p"/admin"}
+            class="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-white/15"
+          >
+            Admin center
+          </a>
+        </div>
+
         <%!-- Rider ------------------------------------------------------------------%>
         <button
           type="button"

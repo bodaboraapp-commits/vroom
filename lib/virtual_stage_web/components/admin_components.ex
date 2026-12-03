@@ -53,33 +53,28 @@ defmodule VirtualStageWeb.AdminComponents do
   end
 
   @doc """
-  Keeps the rider/driver switch available inside the admin shell. The admin
-  section remains in the sidebar, so switching back to the console is one tap.
+  Admin mode keeps only admin modules visible. This button opens the existing
+  rider/driver role chooser, and the admin section stays available afterwards.
   """
   def switch_view(assigns) do
     ~H"""
-    <div class="mt-3 grid grid-cols-2 gap-1.5">
-      <a
-        href="/auth/role?role=traveler"
-        class="flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-white/5 text-[11px] font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
-      >
+    <a
+      href="/choose-role"
+      class="mt-3 flex min-h-10 items-center justify-between gap-2 rounded-xl bg-white/5 px-3 text-[11px] font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
+    >
+      <span class="flex items-center gap-2">
         <span class="grid size-5 place-items-center rounded-full bg-brand-cyan/15 text-brand-cyan">
-          <.icon name="hero-user-group" class="size-3" />
+          <.icon name="hero-arrow-path" class="size-3" />
         </span>
-        Rider view
-      </a>
-      <a
-        href="/auth/role?role=driver"
-        class="flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-white/5 text-[11px] font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
-      >
-        <span class="grid size-5 place-items-center rounded-full bg-brand-cyan/15 text-brand-cyan">
-          <.icon name="hero-truck" class="size-3" />
-        </span>
-        Driver view
-      </a>
-    </div>
+        Switch view
+      </span>
+      <span class="flex items-center gap-1 text-[10px] text-white/40">
+        Rider / Driver
+        <.icon name="hero-chevron-right" class="size-3" />
+      </span>
+    </a>
     <p class="mt-1.5 text-center text-[10px] text-white/35">
-      Switch view anytime · the admin section stays available
+      Pick rider or driver on the role screen · the admin section stays available
     </p>
     """
   end

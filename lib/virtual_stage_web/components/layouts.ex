@@ -28,22 +28,31 @@ defmodule VirtualStageWeb.Layouts do
   def desktop(assigns) do
     admin? = match?(%{role: :admin}, assigns[:current_user])
     role = assigns[:role]
+    admin_mode? = admin? and is_nil(role)
     other_role = if role == "driver", do: "traveler", else: "driver"
+
+    switch_href =
+      if admin?, do: "/choose-role", else: "/auth/role?role=#{other_role}"
+
+    switch_label =
+      cond do
+        admin? -> "Switch view"
+        other_role == "driver" -> "Switch to driver view"
+        true -> "Switch to rider view"
+      end
 
     assigns =
       assigns
       |> assign(:section, section_for(assigns[:page_title]))
       |> assign(:initials, initials(assigns[:current_user]))
       |> assign(:admin?, admin?)
+      |> assign(:admin_mode?, admin_mode?)
       |> assign(:role, role)
-      |> assign(:traveler_view?, admin? or role in [nil, "traveler"])
-      |> assign(:driver_view?, admin? or role in [nil, "driver"])
+      |> assign(:traveler_view?, not admin_mode? and (admin? or role in [nil, "traveler"]))
+      |> assign(:driver_view?, not admin_mode? and (admin? or role in [nil, "driver"]))
       |> assign(:role_label, role_label(admin?, role))
-      |> assign(:switch_role, other_role)
-      |> assign(
-        :switch_label,
-        if(other_role == "driver", do: "Switch to driver view", else: "Switch to rider view")
-      )
+      |> assign(:switch_href, switch_href)
+      |> assign(:switch_label, switch_label)
 
     ~H"""
     <div class="desktop-app min-h-[100dvh] bg-[#EEF2F7] lg:flex">
@@ -87,7 +96,7 @@ defmodule VirtualStageWeb.Layouts do
             />
           </div>
 
-          <div>
+          <div :if={not @admin_mode?}>
             <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
               Account
             </p>
@@ -151,7 +160,7 @@ defmodule VirtualStageWeb.Layouts do
             </div>
           </div>
           <a
-            href={"/auth/role?role=" <> @switch_role}
+            href={@switch_href}
             class="mt-3 flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-cyan/15 text-xs font-semibold text-brand-cyan ring-1 ring-brand-cyan/25 transition hover:bg-brand-cyan/25"
           >
             <.icon name="hero-arrow-path" class="size-3.5" /> {@switch_label}
@@ -247,6 +256,8 @@ defmodule VirtualStageWeb.Layouts do
     """
   end
 
+  defp role_label(true, "traveler"), do: "Administrator · Rider view"
+  defp role_label(true, "driver"), do: "Administrator · Driver view"
   defp role_label(true, _role), do: "Administrator"
   defp role_label(false, "driver"), do: "Driver account"
   defp role_label(false, "traveler"), do: "Rider account"

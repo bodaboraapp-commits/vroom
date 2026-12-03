@@ -37,6 +37,16 @@ defmodule VirtualStageWeb.RoleLiveTest do
              render_click(view, "choose_traveler")
   end
 
+  test "an admin lands on the role chooser with a way back to the console", %{conn: conn} do
+    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    {:ok, view, html} = live(sign_in(conn, admin), "/choose-role")
+
+    assert html =~ "Admin mode"
+    assert has_element?(view, "a[href='/admin']")
+    assert has_element?(view, "#choose-traveler")
+    assert has_element?(view, "#choose-driver")
+  end
+
   test "choosing the driver view goes through the session controller", %{conn: conn} do
     user = complete_user()
     {:ok, view, _html} = live(sign_in(conn, user), "/choose-role")

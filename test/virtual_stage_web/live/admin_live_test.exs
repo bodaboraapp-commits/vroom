@@ -48,6 +48,20 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert settings.launch_free_traveler_swipes == 5
   end
 
+  test "the admin console only shows admin modules until a view is picked", %{conn: conn, admin: admin} do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin")
+
+    assert html =~ "Administrator"
+    assert html =~ "Platform analytics"
+    assert has_element?(view, "a[href='/choose-role']")
+
+    # Rider/driver modules stay out of the admin shell.
+    refute html =~ "Find a stage"
+    refute html =~ "Driver dashboard"
+    refute html =~ "Offer a seat"
+    refute html =~ "Wallet"
+  end
+
   test "non admins are bounced back to their own view", %{conn: conn, traveler: traveler} do
     conn =
       Plug.Test.init_test_session(conn, %{"user_id" => traveler.id, "role" => "traveler"})
@@ -71,19 +85,18 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Last 7 days"
 
     # The admin section keeps the rider/driver switch available.
-    assert has_element?(view, "a[href='/auth/role?role=traveler']")
-    assert has_element?(view, "a[href='/auth/role?role=driver']")
+    assert has_element?(view, "a[href='/choose-role']")
     assert has_element?(view, "a[href='/admin/analytics']")
     assert has_element?(view, "a[href='/admin/insights']")
   end
 
   test "admin settings and insights keep the view switch", %{conn: conn, admin: admin} do
     {:ok, settings_view, _html} = live(sign_in(conn, admin), "/admin")
-    assert has_element?(settings_view, "a[href='/auth/role?role=driver']")
+    assert has_element?(settings_view, "a[href='/choose-role']")
     assert has_element?(settings_view, "a[href='/admin/analytics']")
 
     {:ok, insights_view, _html} = live(sign_in(conn, admin), "/admin/insights")
-    assert has_element?(insights_view, "a[href='/auth/role?role=traveler']")
+    assert has_element?(insights_view, "a[href='/choose-role']")
     assert has_element?(insights_view, "a[href='/admin/analytics']")
   end
 
