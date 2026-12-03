@@ -136,7 +136,7 @@ increment should end with `mix precommit` green and a demo path.
 - [x] 4 digit PIN handshake, Pochi card reveal, live tracking data
 - [x] Wallet ledger + M-Pesa STK webhook (idempotent)
 - [x] Guarded ride chat
-- [x] Context/unit test suite (69 tests)
+- [x] Context/unit + LiveView test suite (110 tests)
 
 ### Increment 2 — "trust and safety" (Phase 3/4)
 - [x] Smile ID KYC service + HMAC webhook + PubSub auto-advance
