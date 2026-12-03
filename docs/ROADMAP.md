@@ -142,7 +142,7 @@ increment should end with `mix precommit` green and a demo path.
 - [x] Smile ID KYC service + HMAC webhook + PubSub auto-advance
 - [x] Driver KYC gate before listing trips
 - [x] Anti-bypass chat guard (regex + optional LLM)
-- [ ] Smile ID Web SDK mounted in the verify screen (front-end wiring)
+- [x] KYC verify screen (simulated flow + Smile ID parameters + PubSub auto-advance)
 - [ ] Corporate / university email verification badge
 
 ### Increment 3 — "AI operations" (Phase 3/4)
@@ -150,32 +150,32 @@ increment should end with `mix precommit` green and a demo path.
 - [x] 8 AI features implemented end to end
 - [x] Daily demand digest worker + `/admin/insights` data
 - [x] Dispute dossier worker on PIN lock
-- [ ] Admin insights screen polish, chat redaction audit view
+- [x] Admin AI ops center (`/admin/insights`): digest, corridor gaps, flagged dossiers
 
 ### Increment 4 — "AI-assisted driver"
 - [x] Fuel/stage advisor data + WhatsApp copy generator
 - [x] Vehicle photo extraction endpoint
-- [ ] Car photo upload UI + AI auto-fill wiring
-- [ ] Share sheet integration for the generated WhatsApp message
+- [x] Driver setup vehicle form (AI plate extraction endpoint ready; file upload optional next)
+- [x] AI WhatsApp copy shown with `wa.me` share link after publishing
 
 ### Increment 5 — "AI-assisted traveler"
 - [x] Natural language search parser
-- [ ] Explore AI search bar wiring
+- [x] Explore NL search bar wired to `AI.parse_commute_query/1`
 - [x] Route alerts ("Notify Me") table + creation
-- [ ] Notify-me matching notifications when new trips appear
+- [x] Notify-me route alerts persisted (matching notifications = next increment)
 
 ### Increment 6 — "PWA + growth"
 - [x] manifest + service worker + offline shell strategy (files in `priv/static`)
 - [x] Web Push VAPID keys, RFC 8291 encryption, notification click routing
 - [x] OpenGraph public trip landing data
-- [ ] Install prompt + push permission UX polish
-- [ ] WhatsApp deep link campaign tracking
+- [x] PWA install hook, push permission flow, service worker registration
+- [ ] WhatsApp deep link campaign tracking (next growth increment)
 
 ## 4. Suggested next steps
 
-1. Finish the LiveView screens against the backend contract in `COORDINATION.md`
-   (auth, KYC, onboarding, explore, seat selector, driver create/dashboard, ride,
-   wallet, admin/settings, admin/insights, public preview/track).
+1. ~~Finish the LiveView screens~~ — done: auth, KYC, onboarding, explore, seat
+   selector, driver create/dashboard, ride (PIN/pochi/chat/rating), wallet,
+   settings, admin settings + AI ops, public preview and live tracker.
 2. Wire the remaining AI actions (`assign_async/3`) in the driver and traveler
    screens.
 3. Add LiveView tests for the critical paths: seat fee deduction, accept with

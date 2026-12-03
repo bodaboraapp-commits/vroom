@@ -4,18 +4,20 @@ defmodule VirtualStageWeb.PageController do
   alias VirtualStage.Accounts
 
   @doc """
-  Entry point. Signed-in commuters land on the swipe deck, everyone else is
-  invited to phone-OTP login. The static design preview stays available at
-  `/preview` for product review.
+  Public entry point for the production website.
+
+  Signed-in commuters continue straight into the app; everyone else sees the
+  installable PWA landing page with a phone-OTP sign-in CTA. The self-contained
+  design preview stays available at `/preview`.
   """
   def home(conn, _params) do
     case get_session(conn, "user_id") do
       nil ->
-        redirect(conn, to: "/login")
+        render(conn, :home)
 
       user_id ->
         case Accounts.get_user(user_id) do
-          nil -> redirect(conn, to: "/login")
+          nil -> render(conn, :home)
           user -> redirect(conn, to: signed_in_path(user))
         end
     end

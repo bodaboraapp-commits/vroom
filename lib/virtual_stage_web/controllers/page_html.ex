@@ -1,10 +1,10 @@
 defmodule VirtualStageWeb.PageHTML do
   @moduledoc """
-  This module contains pages rendered by PageController.
-
-  See the `page_html` directory for all templates available.
+  Public marketing/landing pages rendered by PageController.
   """
   use VirtualStageWeb, :html
+
+  alias VirtualStageWeb.PreviewComponents
 
   embed_templates "page_html/*"
 end
