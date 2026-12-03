@@ -244,7 +244,7 @@ defmodule VirtualStageWeb.Layouts do
           </div>
         </header>
 
-        <div class="flex-1">{@inner_content}</div>
+        <div class="min-w-0 flex-1">{@inner_content}</div>
       </div>
 
       <div

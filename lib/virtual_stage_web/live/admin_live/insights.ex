@@ -55,7 +55,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
 
   def render(assigns) do
     ~H"""
-    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1000px] lg:bg-transparent lg:p-6">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:mx-0 lg:min-h-[calc(100dvh-4rem)] lg:max-w-none lg:flex-1 lg:bg-transparent lg:p-4 xl:p-6">
       <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
@@ -78,7 +78,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
         </p>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[920px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-0 lg:mt-0 lg:w-full lg:max-w-none lg:flex-1 lg:rounded-[28px] lg:px-6 lg:py-7 lg:shadow-lg xl:px-8">
         <section>
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold text-brand-slate">Daily digest</h2>
