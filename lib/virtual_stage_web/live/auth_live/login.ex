@@ -111,142 +111,180 @@ defmodule VirtualStageWeb.AuthLive.Login do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:max-w-none lg:grid lg:grid-cols-[1.08fr_1fr] lg:bg-[#0B1220] lg:shadow-none">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-10 text-white shadow-sm">
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-10 text-white shadow-sm lg:flex lg:flex-col lg:justify-center lg:rounded-none lg:px-14 lg:py-16 lg:shadow-none xl:px-20">
         <div class="flex items-center justify-between">
-          <PC.brand_mark class="size-11 text-brand-cyan-deep" />
+          <PC.brand_mark class="size-11 text-brand-cyan-deep lg:size-14" />
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             Kenya · commuter carpooling
           </span>
         </div>
 
-        <h1 class="mt-6 font-display text-3xl leading-tight font-extrabold tracking-tight">
+        <h1 class="mt-6 font-display text-3xl leading-tight font-extrabold tracking-tight lg:mt-10 lg:max-w-[520px] lg:text-5xl">
           Split the fuel.<br />Keep the good company.
         </h1>
-        <p class="mt-2 max-w-[300px] text-sm leading-snug text-white/85">
+        <p class="mt-2 max-w-[300px] text-sm leading-snug text-white/85 lg:mt-5 lg:max-w-[440px] lg:text-base lg:leading-relaxed">
           Swipe through verified drivers on your corridor, pick your exact seat
           and pay the driver directly at the stage.
         </p>
+
+        <ul class="mt-8 hidden space-y-3 text-sm text-white/85 lg:block">
+          <li class="flex items-start gap-3">
+            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/20">
+              <.icon name="hero-shield-check" class="size-3.5" />
+            </span>
+            Smile ID selfie verification and 4-digit handshake PINs.
+          </li>
+          <li class="flex items-start gap-3">
+            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/20">
+              <.icon name="hero-map" class="size-3.5" />
+            </span>
+            PostGIS corridor matching across 19 Nairobi stages.
+          </li>
+          <li class="flex items-start gap-3">
+            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/20">
+              <.icon name="hero-lock-closed" class="size-3.5" />
+            </span>
+            Zero escrow — fuel money goes straight to the driver's Lipa na Pochi.
+          </li>
+        </ul>
+
+        <p class="mt-8 hidden text-xs text-white/50 lg:block">
+          <a href="/" class="underline decoration-white/30 underline-offset-2">Virtual Stage</a>
+          ·
+          <a href="/preview" class="underline decoration-white/30 underline-offset-2">Design preview</a>
+        </p>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10">
-        <div :if={@step == :phone} class="space-y-5">
-          <div>
-            <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
-              Step 1 of 2
-            </p>
-            <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
-              Enter your phone number
-            </h2>
-            <p class="mt-1 text-sm text-muted">
-              We will text you a 6 digit code. Your number is only shared with a
-              driver after a confirmed match.
-            </p>
-          </div>
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10 lg:-mt-0 lg:flex lg:flex-col lg:justify-center lg:rounded-none lg:px-14 lg:py-16 xl:px-20">
+        <div class="lg:mx-auto lg:w-full lg:max-w-[440px]">
+          <div :if={@step == :phone} class="space-y-5">
+            <div>
+              <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+                Step 1 of 2
+              </p>
+              <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
+                Enter your phone number
+              </h2>
+              <p class="mt-1 text-sm text-muted">
+                We will text you a 6 digit code. Your number is only shared with a
+                driver after a confirmed match.
+              </p>
+            </div>
 
-          <form id="phone-form" phx-submit="request_code" class="space-y-4">
-            <label class="block">
-              <span class="mb-1.5 block text-xs font-semibold text-brand-slate">Phone number</span>
-              <div class="flex min-h-14 items-center gap-2 rounded-2xl border border-slate-200 bg-app-mist px-4 focus-within:border-brand-cyan">
-                <span class="font-display text-sm font-bold text-brand-slate">🇰🇪 +254</span>
-                <input
-                  type="tel"
-                  name="phone"
-                  value={@phone}
-                  inputmode="numeric"
-                  autocomplete="tel-national"
-                  placeholder="712 345 678"
-                  class="min-h-12 w-full border-0 bg-transparent p-0 text-base font-semibold text-brand-slate placeholder:text-slate-400 focus:ring-0"
-                  required
-                />
-              </div>
-            </label>
+            <form id="phone-form" phx-submit="request_code" class="space-y-4">
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-semibold text-brand-slate">Phone number</span>
+                <div class="flex h-14 items-center rounded-2xl border border-slate-200 bg-app-mist pl-3 pr-4 transition focus-within:border-brand-cyan focus-within:ring-2 focus-within:ring-brand-cyan/15">
+                  <span class="flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap">
+                    <span class="grid h-6 w-7 place-items-center rounded-md bg-brand-cyan-soft text-[10px] font-extrabold tracking-[0.06em] text-brand-cyan-deep">
+                      KE
+                    </span>
+                    <span class="font-display text-sm font-bold tabular-nums text-brand-slate">
+                      +254
+                    </span>
+                  </span>
+                  <span class="mx-3 h-6 w-px shrink-0 bg-slate-200" aria-hidden="true"></span>
+                  <input
+                    type="tel"
+                    name="phone"
+                    value={@phone}
+                    inputmode="numeric"
+                    autocomplete="tel-national"
+                    placeholder="712 345 678"
+                    aria-label="Phone number without the +254 country code"
+                    class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base font-semibold tracking-wide tabular-nums text-brand-slate placeholder:font-medium placeholder:tracking-normal placeholder:text-slate-400 focus:ring-0"
+                    required
+                  />
+                </div>
+              </label>
 
-            <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
+              <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
 
-            <button
-              type="submit"
-              phx-disable-with="Sending code…"
-              class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
-            >
-              Send me a code
-            </button>
-          </form>
+              <button
+                type="submit"
+                phx-disable-with="Sending code…"
+                class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+              >
+                Send me a code
+              </button>
+            </form>
 
-          <p class="text-center text-xs leading-relaxed text-muted">
-            By continuing you agree to travel safely, verify the number plate at
-            the stage and pay fuel share directly with Lipa na Pochi.
-          </p>
-        </div>
-
-        <div :if={@step == :otp} class="space-y-5">
-          <div>
-            <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
-              Step 2 of 2
-            </p>
-            <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
-              Enter the 6 digit code
-            </h2>
-            <p class="mt-1 text-sm text-muted">
-              Sent to <span class="font-semibold text-brand-slate">{@phone}</span>.
+            <p class="text-center text-xs leading-relaxed text-muted">
+              By continuing you agree to travel safely, verify the number plate at
+              the stage and pay fuel share directly with Lipa na Pochi.
             </p>
           </div>
 
-          <div
-            :if={@dev_code}
-            class="rounded-2xl bg-brand-cyan-soft px-3 py-2.5 text-sm text-brand-slate ring-1 ring-brand-cyan/25"
-          >
-            <span class="font-semibold">Dev mode:</span>
-            your code is <span class="font-mono font-bold">{@dev_code}</span>
+          <div :if={@step == :otp} class="space-y-5">
+            <div>
+              <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+                Step 2 of 2
+              </p>
+              <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
+                Enter the 6 digit code
+              </h2>
+              <p class="mt-1 text-sm text-muted">
+                Sent to <span class="font-semibold text-brand-slate">{@phone}</span>.
+              </p>
+            </div>
+
+            <div
+              :if={@dev_code}
+              class="rounded-2xl bg-brand-cyan-soft px-3 py-2.5 text-sm text-brand-slate ring-1 ring-brand-cyan/25"
+            >
+              <span class="font-semibold">Dev mode:</span>
+              your code is <span class="font-mono font-bold">{@dev_code}</span>
+            </div>
+
+            <form id="otp-form" phx-submit="verify" class="space-y-4">
+              <input
+                type="text"
+                name="code"
+                value={@otp}
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                placeholder="••••••"
+                class="min-h-16 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-center font-display text-2xl font-bold tracking-[0.4em] text-brand-slate placeholder:tracking-[0.4em] focus:border-brand-cyan focus:ring-0"
+                required
+              />
+
+              <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
+
+              <button
+                type="submit"
+                phx-disable-with="Verifying…"
+                class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+              >
+                Verify and continue
+              </button>
+            </form>
+
+            <div class="flex items-center justify-between text-sm">
+              <button
+                type="button"
+                phx-click="change_phone"
+                class="min-h-11 font-semibold text-brand-slate"
+              >
+                Use another number
+              </button>
+              <button
+                type="button"
+                phx-click="resend"
+                class="min-h-11 font-semibold text-brand-cyan-deep"
+              >
+                Resend code
+              </button>
+            </div>
           </div>
 
-          <form id="otp-form" phx-submit="verify" class="space-y-4">
-            <input
-              type="text"
-              name="code"
-              value={@otp}
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              maxlength="6"
-              pattern="[0-9]{6}"
-              placeholder="••••••"
-              class="min-h-16 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-center font-display text-2xl font-bold tracking-[0.4em] text-brand-slate placeholder:tracking-[0.4em] focus:border-brand-cyan focus:ring-0"
-              required
-            />
-
-            <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
-
-            <button
-              type="submit"
-              phx-disable-with="Verifying…"
-              class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
-            >
-              Verify and continue
-            </button>
-          </form>
-
-          <div class="flex items-center justify-between text-sm">
-            <button
-              type="button"
-              phx-click="change_phone"
-              class="min-h-11 font-semibold text-brand-slate"
-            >
-              Use another number
-            </button>
-            <button
-              type="button"
-              phx-click="resend"
-              class="min-h-11 font-semibold text-brand-cyan-deep"
-            >
-              Resend code
-            </button>
+          <div class="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
+            <.icon name="hero-shield-check" class="size-4 #{@tone_cyan}" />
+            Verified drivers · handshake PIN · zero-escrow payments
           </div>
-        </div>
-
-        <div class="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
-          <.icon name="hero-shield-check" class="size-4 #{@tone_cyan}" />
-          Verified drivers · handshake PIN · zero-escrow payments
         </div>
       </div>
     </div>
