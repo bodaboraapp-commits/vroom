@@ -11,29 +11,36 @@ defmodule VirtualStageWeb.BrandComponents do
   def wordmark(assigns) do
     ~H"""
     <span class={[
-      "inline-flex items-baseline font-display font-black uppercase tracking-tight leading-none",
+      "inline-flex items-center font-display font-black uppercase tracking-tight leading-none",
       @class
     ]}>
       <span class="sr-only">Vroom</span>
       <span aria-hidden="true">VR</span>
       <svg
         aria-hidden="true"
-        viewBox="0 0 100 68"
-        class="mx-[0.06em] h-[1.1em] w-auto self-center"
+        viewBox="-6 0 112 68"
+        class="mx-[0.07em] h-[0.8em] w-auto"
         fill="none"
       >
         <path
           d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34C62 6 95 8 95 34C95 60 62 62 50 34Z"
           stroke="currentColor"
-          stroke-width="16"
+          stroke-width="15"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
         <path
-          d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34C62 6 95 8 95 34C95 60 62 62 50 34Z"
-          stroke="#6EC6E2"
-          stroke-width="5.5"
-          stroke-dasharray="6 9"
+          d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34"
+          stroke="#0284C7"
+          stroke-width="5.2"
+          stroke-dasharray="5.5 9"
+          stroke-linecap="round"
+        />
+        <path
+          d="M50 34C62 6 95 8 95 34C95 60 62 62 50 34"
+          stroke="#0284C7"
+          stroke-width="5.2"
+          stroke-dasharray="5.5 9"
           stroke-linecap="round"
         />
       </svg>
