@@ -95,6 +95,17 @@ defmodule VirtualStage.InsightsTest do
              :co2_saved_kg
            ]
 
+    trended = Enum.filter(kpis.hero, &Map.has_key?(&1, :trend))
+    assert Enum.map(trended, & &1.key) == [
+             :completed_rides,
+             :stage_fee_revenue,
+             :seat_fill_rate,
+             :co2_saved_kg
+           ]
+
+    assert Enum.all?(trended, fn metric -> length(metric.trend) >= 7 end)
+    refute Map.has_key?(Enum.find(kpis.hero, &(&1.key == :match_completion_rate)), :trend)
+
     all_time = Insights.kpi_dashboard(:all)
     assert all_time.range_label == "All time"
     assert all_time.comparison_label == "All-time view"

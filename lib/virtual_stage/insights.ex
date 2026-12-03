@@ -155,6 +155,8 @@ defmodule VirtualStage.Insights do
     current = kpi_snapshot(window_start, now)
     previous = if previous_start, do: kpi_snapshot(previous_start, window_start), else: nil
 
+    trends = kpi_trends(range, window_start, now)
+
     %{
       range: range,
       range_label: kpi_range_label(range),
@@ -202,7 +204,8 @@ defmodule VirtualStage.Insights do
           prev(previous, :co2_saved_kg),
           :kg
         )
-      ],
+      ]
+      |> with_trends(trends),
       secondary: [
         kpi_metric(:new_users, "New users", current.new_users, prev(previous, :new_users), :number),
         kpi_metric(
@@ -689,4 +692,114 @@ defmodule VirtualStage.Insights do
       }
     end
   end
+
+  defp with_trends(metrics, trends) do
+    Enum.map(metrics, fn metric ->
+      case Map.get(trends, metric.key) do
+        nil -> metric
+        series -> Map.put(metric, :trend, series)
+      end
+    end)
+  end
+
+  defp kpi_trends(range, window_start, now) do
+    {unit, trend_start} = kpi_trend_start(range, window_start, now)
+    buckets = kpi_buckets(unit, trend_start, now)
+    completed_rows = kpi_completed_rows(trend_start, now)
+    trip_rows = kpi_trip_rows(trend_start, now)
+
+    completed_rides = bucket_sum(buckets, unit, completed_rows, fn _row -> 1 end)
+    revenue = bucket_sum(buckets, unit, completed_rows, fn row -> Decimal.to_float(row.fee) end)
+    co2 = bucket_sum(buckets, unit, completed_rows, fn row -> Decimal.to_float(row.co2) end)
+    seats_booked = bucket_sum(buckets, unit, completed_rows, & &1.seats)
+    seats_offered = bucket_sum(buckets, unit, trip_rows, & &1.seats)
+
+    seat_fill =
+      Enum.zip_with(seats_booked, seats_offered, fn booked, offered ->
+        if offered > 0, do: round(booked / offered * 100), else: 0
+      end)
+
+    %{
+      completed_rides: completed_rides,
+      stage_fee_revenue: revenue,
+      seat_fill_rate: seat_fill,
+      co2_saved_kg: Enum.map(co2, &Float.round(&1 / 1, 2))
+    }
+  end
+
+  defp kpi_trend_start(:all, _window_start, now) do
+    {:month, DateTime.add(now, -365 * 86_400, :second)}
+  end
+
+  defp kpi_trend_start(:"90d", window_start, _now), do: {:week, window_start}
+  defp kpi_trend_start(_range, window_start, _now), do: {:day, window_start}
+
+  defp kpi_buckets(:day, start_at, now) do
+    start_date = DateTime.to_date(start_at)
+    today = DateTime.to_date(now)
+
+    Date.range(start_date, today)
+    |> Enum.map(& &1)
+  end
+
+  defp kpi_buckets(:week, start_at, now) do
+    start_week = Date.beginning_of_week(DateTime.to_date(start_at), :monday)
+    end_week = Date.beginning_of_week(DateTime.to_date(now), :monday)
+
+    Date.range(start_week, end_week, 7)
+    |> Enum.map(& &1)
+  end
+
+  defp kpi_buckets(:month, start_at, now) do
+    start_date = DateTime.to_date(start_at)
+    end_date = DateTime.to_date(now)
+
+    Date.range(Date.beginning_of_month(start_date), Date.beginning_of_month(end_date), 1)
+    |> Enum.filter(&(&1.day == 1))
+    |> Enum.map(&{&1.year, &1.month})
+  end
+
+  defp bucket_key(%DateTime{} = value, :day), do: DateTime.to_date(value)
+  defp bucket_key(%DateTime{} = value, :week), do: Date.beginning_of_week(DateTime.to_date(value), :monday)
+
+  defp bucket_key(%DateTime{} = value, :month) do
+    date = DateTime.to_date(value)
+    {date.year, date.month}
+  end
+
+  defp bucket_sum(buckets, unit, rows, mapper) do
+    index = buckets |> Enum.with_index() |> Map.new()
+
+    rows
+    |> Enum.reduce(List.duplicate(0, length(buckets)), fn row, acc ->
+      key = bucket_key(row.at, unit)
+
+      case Map.fetch(index, key) do
+        {:ok, position} -> List.update_at(acc, position, &(&1 + mapper.(row)))
+        :error -> acc
+      end
+    end)
+  end
+
+  defp kpi_completed_rows(start_at, end_at) do
+    Repo.all(
+      from b in Booking,
+        where: b.completed_at >= ^start_at and b.completed_at < ^end_at,
+        select: %{
+          at: b.completed_at,
+          seats: b.seats_booked,
+          co2: b.co2_saved_kg,
+          fee: b.traveler_fee_paid_kes + b.driver_fee_paid_kes
+        }
+    )
+  end
+
+  defp kpi_trip_rows(start_at, end_at) do
+    Repo.all(
+      from t in Trip,
+        where: t.inserted_at >= ^start_at and t.inserted_at < ^end_at,
+        select: %{at: t.inserted_at, seats: t.total_seats}
+    )
+  end
+
 end

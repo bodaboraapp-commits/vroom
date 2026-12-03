@@ -148,6 +148,11 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
               <p class={["mt-0.5 text-[11px] font-semibold", delta_class(metric)]}>
                 {delta_text(metric)}
               </p>
+              <VirtualStageWeb.UiComponents.sparkline
+                :if={Map.get(metric, :trend)}
+                values={Map.get(metric, :trend)}
+                class="text-brand-cyan-deep"
+              />
             </div>
           </div>
 
