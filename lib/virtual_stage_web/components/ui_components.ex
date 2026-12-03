@@ -133,4 +133,94 @@ defmodule VirtualStageWeb.UiComponents do
     </span>
     """
   end
+
+  @doc """
+  Larger area trend chart for the analytics "Trend review" section. Shows the
+  selected period as an area + line with the latest point highlighted.
+  """
+  attr :values, :list, required: true
+  attr :label, :string, required: true
+  attr :value, :string, required: true
+  attr :delta, :string, default: nil
+  attr :delta_class, :string, default: "text-muted"
+  attr :class, :any, default: nil
+
+  def trend_chart(assigns) do
+    values = Enum.map(assigns.values || [], &to_float/1)
+    {line, area, last_point} = chart_geometry(values)
+
+    assigns =
+      assigns
+      |> assign(:line, line)
+      |> assign(:area, area)
+      |> assign(:last_point, last_point)
+      |> assign(:show?, length(values) >= 2)
+
+    ~H"""
+    <div class={["rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100", @class]}>
+      <div class="flex items-start justify-between gap-2">
+        <p class="text-[11px] font-semibold text-muted">{@label}</p>
+        <p class="font-display text-lg font-extrabold tabular-nums text-brand-slate">{@value}</p>
+      </div>
+
+      <p :if={@delta} class={["text-[11px] font-semibold", @delta_class]}>{@delta}</p>
+
+      <svg
+        :if={@show?}
+        viewBox="0 0 200 64"
+        preserveAspectRatio="none"
+        class="mt-3 h-20 w-full text-brand-cyan-deep"
+        role="img"
+        aria-label={"Trend chart for " <> @label}
+      >
+        <polygon points={@area} fill="currentColor" fill-opacity="0.12" />
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          points={@line}
+        />
+        <circle :if={@last_point} cx={@last_point.x} cy={@last_point.y} r="2.5" fill="currentColor" />
+      </svg>
+
+      <div class="mt-1 flex items-center justify-between text-[10px] text-muted">
+        <span>start</span>
+        <span>latest</span>
+      </div>
+    </div>
+    """
+  end
+
+  defp chart_geometry([]), do: {"", "", nil}
+
+  defp chart_geometry(values) do
+    count = length(values)
+    min = Enum.min(values)
+    max = Enum.max(values)
+    range = max - min
+
+    points =
+      values
+      |> Enum.with_index()
+      |> Enum.map(fn {value, index} ->
+        x = if count == 1, do: 0, else: index / (count - 1) * 200
+
+        y =
+          if range == 0 do
+            62
+          else
+            62 - (value - min) / range * 56
+          end
+
+        %{x: Float.round(x / 1, 1), y: Float.round(y / 1, 1)}
+      end)
+
+    line = Enum.map_join(points, " ", fn point -> "#{point.x},#{point.y}" end)
+    area = "0,64 " <> line <> " 200,64"
+
+    {line, area, List.last(points)}
+  end
+
 end

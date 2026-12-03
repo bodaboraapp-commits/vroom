@@ -229,8 +229,11 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Completed rides"
     assert html =~ "Repeat rider rate"
 
-    # Four hero cards carry a CEO trend sparkline at the bottom.
+    # Four hero cards carry a CEO trend sparkline at the bottom...
     assert length(Regex.scan(~r/aria-label="KPI trend"/, html)) == 4
+    # ...and the page adds a larger trend-review chart for each of the four.
+    assert has_element?(view, "#trend-review")
+    assert length(Regex.scan(~r/aria-label="Trend chart for /, html)) == 4
 
     week = render_click(view, "set_range", %{"range" => "7d"})
     assert week =~ "Last 7 days"

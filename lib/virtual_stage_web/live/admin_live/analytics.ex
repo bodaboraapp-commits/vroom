@@ -171,6 +171,32 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
             </div>
           </div>
         </section>
+
+        <section id="trend-review" class="rounded-3xl bg-white p-4 ring-1 ring-slate-100 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="font-display text-base font-bold text-brand-slate">Trend review</h2>
+              <p class="mt-0.5 text-[11px] text-muted">
+                {@kpis.range_label} · the four metrics that matter most
+              </p>
+            </div>
+            <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
+              CEO view
+            </span>
+          </div>
+
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div :for={metric <- @kpis.hero} :if={Map.get(metric, :trend)}>
+              <VirtualStageWeb.UiComponents.trend_chart
+                values={metric.trend}
+                label={metric.label}
+                value={format_metric(metric)}
+                delta={delta_text(metric)}
+                delta_class={delta_class(metric)}
+              />
+            </div>
+          </div>
+        </section>
       </div>
     </div>
     """
