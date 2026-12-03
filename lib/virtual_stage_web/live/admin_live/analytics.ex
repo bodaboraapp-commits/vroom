@@ -112,6 +112,14 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
   defp signed(value) when value > 0, do: "+#{value}"
   defp signed(value), do: "#{value}"
 
+  # Additive totals (rides, money) read best as columns; a rate reads as a line;
+  # a continuous quantity like CO2 reads as an area.
+  defp chart_type(:completed_rides), do: :bar
+  defp chart_type(:stage_fee_revenue), do: :bar
+  defp chart_type(:seat_fill_rate), do: :line
+  defp chart_type(:co2_saved_kg), do: :area
+  defp chart_type(_metric), do: :line
+
   def render(assigns) do
     ~H"""
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:mx-0 lg:min-h-[calc(100dvh-4rem)] lg:max-w-none lg:flex-1 lg:bg-transparent lg:p-4 xl:p-6">
@@ -257,6 +265,7 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
               <VirtualStageWeb.UiComponents.trend_chart
                 values={metric.trend}
                 labels={Map.get(metric, :trend_labels, [])}
+                type={chart_type(metric.key)}
                 label={metric.label}
                 value={format_metric(metric)}
                 delta={delta_text(metric)}

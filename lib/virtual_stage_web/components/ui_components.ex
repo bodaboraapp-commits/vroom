@@ -142,8 +142,10 @@ defmodule VirtualStageWeb.UiComponents do
   end
 
   @doc """
-  Full trend chart for the analytics dashboard: area + line with a y-axis scale,
-  a zero baseline and date labels for the start, middle and latest bucket.
+  Trend chart for the analytics dashboard. Supports bar, line and area
+  presentations so additive metrics (counts, money) use columns while rates use
+  lines and continuous quantities use an area. Includes a y-axis scale, zero
+  baseline, gridlines and date labels for start/middle/latest buckets.
   """
   attr :values, :list, required: true
   attr :labels, :list, default: []
@@ -153,19 +155,23 @@ defmodule VirtualStageWeb.UiComponents do
   attr :delta_class, :string, default: "text-muted"
   attr :axis_prefix, :string, default: ""
   attr :axis_suffix, :string, default: ""
+  attr :type, :atom, default: :line, values: [:bar, :line, :area]
   attr :class, :any, default: nil
 
   def trend_chart(assigns) do
     values = Enum.map(assigns.values || [], &to_float/1)
     labels = assigns.labels || []
     max = nice_max(Enum.max(values ++ [0.0]))
-    {line, area, last_point} = chart_geometry(values, max)
+    geometry = chart_geometry(values, max, assigns.type)
 
     assigns =
       assigns
-      |> assign(:line, line)
-      |> assign(:area, area)
-      |> assign(:last_point, last_point)
+      |> assign(:line, geometry.line)
+      |> assign(:area, geometry.area)
+      |> assign(:bars, geometry.bars)
+      |> assign(:bar_width, geometry.bar_width)
+      |> assign(:points, geometry.points)
+      |> assign(:last_point, geometry.last_point)
       |> assign(:show?, length(values) >= 2)
       |> assign(:y_max, axis_label(max, assigns.axis_prefix, assigns.axis_suffix))
       |> assign(:y_mid, axis_label(max / 2, assigns.axis_prefix, assigns.axis_suffix))
@@ -207,6 +213,7 @@ defmodule VirtualStageWeb.UiComponents do
               class="h-full w-full overflow-visible text-brand-cyan-deep"
               role="img"
               aria-label={"Trend chart for " <> @label}
+              data-chart-type={@type}
             >
               <line
                 :for={y <- [4, 28, 52, 76, 100]}
@@ -217,22 +224,47 @@ defmodule VirtualStageWeb.UiComponents do
                 stroke="#E2E8F0"
                 stroke-width="0.6"
               />
-              <polygon points={@area} fill="currentColor" fill-opacity="0.12" />
-              <polyline
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                points={@line}
-              />
-              <circle
-                :if={@last_point}
-                cx={@last_point.x}
-                cy={@last_point.y}
-                r="2.2"
-                fill="currentColor"
-              />
+
+              <g :if={@type == :bar}>
+                <rect
+                  :for={bar <- @bars}
+                  x={bar.x}
+                  y={bar.y}
+                  width={@bar_width}
+                  height={bar.height}
+                  rx="1.2"
+                  fill="currentColor"
+                  fill-opacity="0.8"
+                />
+              </g>
+
+              <g :if={@type in [:line, :area]}>
+                <polygon :if={@type == :area} points={@area} fill="currentColor" fill-opacity="0.12" />
+                <polyline
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  vector-effect="non-scaling-stroke"
+                  points={@line}
+                />
+                <circle
+                  :for={point <- @points}
+                  :if={@type == :line and point.value > 0}
+                  cx={point.x}
+                  cy={point.y}
+                  r="1.4"
+                  fill="currentColor"
+                />
+                <circle
+                  :if={@last_point}
+                  cx={@last_point.x}
+                  cy={@last_point.y}
+                  r="2.2"
+                  fill="currentColor"
+                />
+              </g>
             </svg>
           </div>
           <div class="mt-1.5 flex justify-between gap-2 text-[10px] text-slate-400">
@@ -246,24 +278,54 @@ defmodule VirtualStageWeb.UiComponents do
     """
   end
 
-  defp chart_geometry([], _max), do: {"", "", nil}
+  defp chart_geometry([], _max, _type) do
+    %{line: "", area: "", bars: [], bar_width: 1, points: [], last_point: nil}
+  end
 
-  defp chart_geometry(values, max) do
+  defp chart_geometry(values, max, _type) do
     count = length(values)
+    slot = 100 / count
+    bar_width = slot * 0.55
 
     points =
       values
       |> Enum.with_index()
       |> Enum.map(fn {value, index} ->
-        x = if count == 1, do: 0, else: index / (count - 1) * 100
+        x = if count == 1, do: 50, else: 2 + index / (count - 1) * 96
         y = 100 - value / max * 96
-        %{x: Float.round(x / 1, 1), y: Float.round(y / 1, 1)}
+
+        %{
+          x: Float.round(x / 1, 1),
+          y: Float.round(y / 1, 1),
+          value: value
+        }
+      end)
+
+    bars =
+      values
+      |> Enum.with_index()
+      |> Enum.map(fn {value, index} ->
+        y = 100 - value / max * 96
+        x = slot * index + (slot - bar_width) / 2
+
+        %{
+          x: Float.round(x / 1, 2),
+          y: Float.round(y / 1, 2),
+          height: Float.round(100 - y, 2)
+        }
       end)
 
     line = Enum.map_join(points, " ", fn point -> "#{point.x},#{point.y}" end)
     area = "0,100 " <> line <> " 100,100"
 
-    {line, area, List.last(points)}
+    %{
+      line: line,
+      area: area,
+      bars: bars,
+      bar_width: Float.round(bar_width / 1, 2),
+      points: points,
+      last_point: List.last(points)
+    }
   end
 
   defp nice_max(max) when max <= 0, do: 1.0
