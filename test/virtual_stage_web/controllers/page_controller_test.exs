@@ -19,7 +19,7 @@ defmodule VirtualStageWeb.PageControllerTest do
     assert html =~ "Install the app"
     assert html =~ "data-install-bar"
     assert html =~ "Install Vroom"
-    assert html =~ "M12 23C12 11 25 7 35 16"
+    assert html =~ "M50 34C38 6 5 8 5 34"
     assert html =~ "data-dismiss"
     assert html =~ "Questions commuters actually ask"
     assert html =~ "Your stage is waiting"

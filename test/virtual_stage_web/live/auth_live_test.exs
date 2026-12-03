@@ -15,7 +15,7 @@ defmodule VirtualStageWeb.AuthLiveTest do
 
     assert html =~ "Enter your phone number"
     assert html =~ "Vroom"
-    assert html =~ "M12 23C12 11 25 7 35 16"
+    assert html =~ "M50 34C38 6 5 8 5 34"
     assert has_element?(view, "#phone-form")
   end
 

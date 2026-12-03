@@ -18,22 +18,22 @@ defmodule VirtualStageWeb.BrandComponents do
       <span aria-hidden="true">Vr</span>
       <svg
         aria-hidden="true"
-        viewBox="0 0 96 46"
+        viewBox="0 0 100 68"
         class="mx-[0.06em] h-[1em] w-auto self-center"
         fill="none"
       >
         <path
-          d="M12 23C12 11 25 7 35 16C43 23 53 23 61 16C71 7 84 11 84 23C84 35 71 39 61 30C53 23 43 23 35 30C25 39 12 35 12 23Z"
+          d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34C62 6 95 8 95 34C95 60 62 62 50 34Z"
           stroke="currentColor"
-          stroke-width="11"
+          stroke-width="10"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
         <path
-          d="M12 23C12 11 25 7 35 16C43 23 53 23 61 16C71 7 84 11 84 23C84 35 71 39 61 30C53 23 43 23 35 30C25 39 12 35 12 23Z"
+          d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34C62 6 95 8 95 34C95 60 62 62 50 34Z"
           stroke="#6EC6E2"
-          stroke-width="3.8"
-          stroke-dasharray="4 7"
+          stroke-width="4.5"
+          stroke-dasharray="5 8"
           stroke-linecap="round"
         />
       </svg>
