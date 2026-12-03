@@ -1,16 +1,34 @@
 defmodule VirtualStageWeb.PageControllerTest do
   use VirtualStageWeb.ConnCase
 
-  test "GET / lands on the product entry point", %{conn: conn} do
+  alias VirtualStage.Fixtures
+
+  test "GET / renders the marketing landing page for visitors", %{conn: conn} do
     conn = get(conn, ~p"/")
+    html = html_response(conn, 200)
 
-    case conn.status do
-      200 ->
-        html = html_response(conn, 200)
-        assert html =~ "Virtual Stage"
+    assert html =~ "Share the road."
+    assert html =~ "Split the fare."
+    assert html =~ "How it works"
+    assert html =~ "Nineteen named stages"
+    assert html =~ "Trust &amp; safety"
+    assert html =~ "Eight AI features"
+    assert html =~ "Flat stage fees"
+    assert html =~ "Install the app"
+    assert html =~ "Questions commuters actually ask"
+    assert html =~ "Your stage is waiting"
+    assert html =~ "Continue with phone"
+    assert html =~ "support@virtualstage.co.ke"
+  end
 
-      status when status in [301, 302, 303, 307, 308] ->
-        assert redirected_to(conn) in ["/preview", "/explore", "/login"]
-    end
+  test "GET / sends signed-in commuters into the app", %{conn: conn} do
+    user = Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => user.id})
+      |> get(~p"/")
+
+    assert redirected_to(conn) in ["/explore", "/onboarding"]
   end
 end

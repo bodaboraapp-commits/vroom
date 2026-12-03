@@ -1,0 +1,66 @@
+defmodule VirtualStageWeb.DesktopLayoutTest do
+  use VirtualStageWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias VirtualStage.Fixtures
+
+  setup do
+    Fixtures.settings!()
+    user = Fixtures.user!(%{full_name: "Wanjiku Kamau", gender: :female})
+    %{user: user}
+  end
+
+  defp sign_in(conn, user) do
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+  end
+
+  test "signed-in screens render the desktop app shell alongside the mobile chrome", %{
+    conn: conn,
+    user: user
+  } do
+    {:ok, _view, html} = live(sign_in(conn, user), "/wallet")
+
+    # Desktop chrome: persistent navigation + top bar.
+    assert html =~ "desktop-app"
+    assert html =~ "Driver dashboard"
+    assert html =~ "Offer a seat"
+    assert html =~ "Find a stage"
+    assert html =~ "Sign out"
+    assert html =~ "Wanjiku Kamau"
+
+    # The original mobile navigation is still in the markup; CSS hides it on lg.
+    assert html =~ "app-mobile-nav"
+    assert html =~ "Your stage balance"
+  end
+
+  test "the login screen is a split layout on desktop", %{conn: conn} do
+    {:ok, _view, html} = live(conn, "/login")
+
+    assert html =~ "Split the fuel"
+    assert html =~ "Smile ID selfie verification"
+    assert html =~ "lg:grid-cols-[1.08fr_1fr]"
+  end
+
+  test "the public landing page is a full-width desktop marketing page", %{conn: conn} do
+    html = conn |> get(~p"/") |> html_response(200)
+
+    assert html =~ "Share the road"
+    assert html =~ "Nairobi commuter carpooling"
+    assert html =~ "lg:grid-cols-[1.05fr_0.95fr]"
+
+    # The landing page is a proper long-form marketing page, not just the app shell.
+    for section <- [
+          "How it works",
+          "Nineteen named stages",
+          "Trust &amp; safety",
+          "Eight AI features",
+          "Flat stage fees",
+          "Install the app",
+          "Questions commuters actually ask",
+          "Your stage is waiting"
+        ] do
+      assert html =~ section
+    end
+  end
+end
