@@ -117,7 +117,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <PC.brand_mark class="size-11 text-brand-cyan-deep lg:size-14" />
-            <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white lg:text-xl" />
+            <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-brand-slate lg:text-xl" />
           </div>
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             Kenya · commuter carpooling
