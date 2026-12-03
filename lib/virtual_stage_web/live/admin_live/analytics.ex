@@ -81,7 +81,7 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
 
   def render(assigns) do
     ~H"""
-    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:mx-0 lg:min-h-[calc(100dvh-4rem)] lg:max-w-none lg:flex-1 lg:bg-transparent lg:p-0">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:mx-0 lg:min-h-[calc(100dvh-4rem)] lg:max-w-none lg:flex-1 lg:bg-transparent lg:p-4 xl:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
 
       <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
@@ -109,11 +109,8 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
         </div>
       </div>
 
-      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-0 lg:mt-0 lg:min-h-[calc(100dvh-4rem)] lg:w-full lg:max-w-none lg:flex-1 lg:rounded-none lg:px-6 lg:py-6 lg:shadow-none xl:px-8">
-        <section
-          id="kpi-dashboard"
-          class="flex flex-1 flex-col rounded-none bg-white p-0 ring-0 sm:p-0"
-        >
+      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-0 lg:mt-0 lg:w-full lg:max-w-none lg:flex-1 lg:rounded-[28px] lg:px-6 lg:py-7 lg:shadow-lg xl:px-8">
+        <section id="kpi-dashboard" class="rounded-3xl bg-white p-4 ring-1 ring-slate-100 sm:p-5">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 class="font-display text-base font-bold text-brand-slate">Marketplace health</h2>
@@ -123,9 +120,7 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
             </div>
             <div class="flex flex-wrap gap-1.5">
               <button
-                :for={
-                  {range, label} <- [{"7d", "7d"}, {"30d", "30d"}, {"90d", "90d"}, {"all", "All"}]
-                }
+                :for={{range, label} <- [{"7d", "7d"}, {"30d", "30d"}, {"90d", "90d"}, {"all", "All"}]}
                 type="button"
                 phx-click="set_range"
                 phx-value-range={range}
@@ -141,10 +136,10 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
             </div>
           </div>
 
-          <div class="mt-3 grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <div
               :for={metric <- @kpis.hero}
-              class="flex h-full flex-col rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100"
+              class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100"
             >
               <p class="text-[11px] font-semibold text-muted">{metric.label}</p>
               <p class="mt-0.5 font-display text-xl font-extrabold tabular-nums text-brand-slate">
@@ -156,12 +151,12 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
               <VirtualStageWeb.UiComponents.sparkline
                 :if={Map.get(metric, :trend)}
                 values={Map.get(metric, :trend)}
-                class="mt-auto h-12 text-brand-cyan-deep"
+                class="text-brand-cyan-deep"
               />
             </div>
           </div>
 
-          <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <div
               :for={metric <- @kpis.secondary}
               class="rounded-xl bg-app-mist/70 p-2.5 ring-1 ring-slate-100"
