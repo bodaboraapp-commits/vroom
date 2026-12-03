@@ -3,6 +3,7 @@
 > **SYSTEM INSTRUCTIONS FOR AI CODING AGENT (Cursor / Windsurf / Claude Code / Cline):**
 > You are a Principal Elixir / Phoenix LiveView, Geospatial & Applied AI Systems Engineer. Read this entire `PROJECT_SPEC.md` carefully before writing any code. Build **Virtual Stage**, a mobile-first Progressive Web App (PWA) for commuter carpooling in Kenya, strictly adhering to the Elixir/Phoenix architecture, PostGIS geospatial queries, `Ecto.Multi` concurrency rules, Oban background workers, multimodal AI intelligence pipelines, security boundaries, and the exact Cyan/Slate UI Design Guardrails defined below.
 > **Execution Rule:** Build strictly phase-by-phase (Section 8). Write complete, production-ready Elixir, HEEx, SQL, and JS Hook code. Never leave `TODO` placeholders, stubbed webhooks, or mock database logic.
+> **Compatibility Rule:** Every LiveView template, JS Hook and PWA asset must satisfy the browser/device support matrix, permission fallbacks and connectivity rules in **Section 10**. A screen that only works in Chrome on a fast connection is considered incomplete.
 
 ---
 
@@ -22,6 +23,8 @@
 ## 2. Tech Stack & Dependencies
 *   **Language & Framework:** Elixir `1.17+` / Phoenix `1.7+` with **Phoenix LiveView** (`--binary-id` UUID primary keys).
 *   **Frontend & PWA:** Tailwind CSS + Alpine.js / Phoenix JS Hooks (`phx-hook`) + `manifest.json` + Service Worker (`sw.js`) + Web Push VAPID (`web_push_encryption`).
+*   **Browser & Device Targets (Section 10):** Android Chrome `110+` (primary market), Samsung Internet, Brave and Opera/Opera Mini (with a data-saver warning banner if WebSockets/JS are stripped); iOS Mobile Safari `16.4+` (Web Push and home-screen PWA support) plus WebKit-based iOS browsers (Chrome/Firefox on iOS); desktop Chrome, Edge, Safari and Firefox rendering the centered `max-w-[430px]` mobile frame.
+*   **Cross-Browser Fallback Layer (Section 10):** feature-detected hardware APIs (camera, geolocation, clipboard, USSD), a `PwaInstallHook` for Android `beforeinstallprompt` and iOS "Add to Home Screen" guidance, client-side `<canvas>` image compression, a LiveView reconnection pill, and a service-worker offline shell (`offline.html`). No unguarded `navigator.*` or `window.*` API may be called.
 *   **Database & Geospatial:** PostgreSQL `16+` with **PostGIS** + **Ecto** + **`geo_postgis`** (`~> 3.7`).
 *   **Background Jobs & Timers:** **Oban** (`~> 2.18`) for 15-minute booking expiration & auto-wallet refunds, SMS dispatching, AI review summarization, and daily demand forecasting.
 *   **Real-Time PubSub:** `Phoenix.PubSub` for live GPS coordinates, real-time chat with AI anti-bypass guarding, and instant Lipa na Pochi card reveal upon PIN verification.
@@ -48,13 +51,13 @@
 ### B. Phone OTP Onboarding & Automated 3P Selfie KYC
 1.  **Phone OTP (`/login`):** User enters Kenyan phone (`+254...`). Phoenix hashes a 6-digit OTP (5-min TTL, max 5 attempts) and sends via Africa's Talking. New accounts automatically receive `launch_free_traveler_swipes` and `launch_free_driver_matches` if `launch_offer_active == true`.
 2.  **Profile Setup:** Name, gender, avatar photo, vibe tags (`Quiet Ride`, `Chatty`, `Music On`, `AC On`, `No Smoking`), optional corporate/university email verification.
-3.  **3P Selfie Verification (`/verify`):** Required before creating driver trips; optional trust badge for travelers. Mounts **Smile ID Web SDK** (`navigator.mediaDevices.getUserMedia`) for live selfie + National ID/DL match. Smile ID webhook (`POST /webhooks/kyc`) updates `kyc_status = :verified` and broadcasts via `PubSub` to advance the UI automatically.
+3.  **3P Selfie Verification (`/verify`):** Required before creating driver trips; optional trust badge for travelers. Mounts **Smile ID Web SDK** (`navigator.mediaDevices.getUserMedia`) for live selfie + National ID/DL match. The camera step is feature-detected: on HTTPS it uses `getUserMedia`, handles `NotAllowedError` / `NotFoundError` with actionable copy, and always offers a `<input type="file" accept="image/*" capture="environment">` fallback for older Android WebViews and desktop (Section 10.3). Smile ID webhook (`POST /webhooks/kyc`) updates `kyc_status = :verified` and broadcasts via `PubSub` to advance the UI automatically.
 4.  **AI-Assisted Driver Vehicle & Pochi Setup:**
-    *   Driver snaps a photo of their vehicle; **Vision AI (`Services.AI.extract_vehicle_details/1`)** auto-fills Make, Model, Color, and Kenyan License Plate (`KCA 123X`), verifies photo clarity, and flags duplicate plates.
+    *   Driver snaps a photo of their vehicle (camera hook, else file input; downscaled client-side to max `1280px` wide JPEG quality `0.8` before upload — Section 10.6); **Vision AI (`Services.AI.extract_vehicle_details/1`)** auto-fills Make, Model, Color, and Kenyan License Plate (`KCA 123X`), verifies photo clarity, and flags duplicate plates.
     *   Driver registers their **Lipa na Pochi phone number** (`pochi_phone_number`).
 
 ### C. Driver Flow: Creating a "Virtual Bus Stop" (`/driver/create`)
-1.  Selects Origin ("Virtual Stage") and Destination via Google Places JS Hook.
+1.  Selects Origin ("Virtual Stage") and Destination via Google Places JS Hook, with a manual stage picker fallback (Section 10.3) when GPS/Places is denied, times out or is unavailable.
 2.  **AI Safe Stage & Fuel-Split Advisor (`assign_async`):** Suggests well-lit, traffic-safe pickup landmarks (e.g., Shell/Rubis petrol stations, footbridges, malls) along the corridor and recommends an optimal KES fuel-split range based on route distance.
 3.  Toggles open seat positions on Right-Hand Drive layout (`front_left`, `rear_right`, `rear_middle`, `rear_left`) and sets Departure Time.
 4.  Listing is **100% free**. Driver only pays `driver_stage_fee_kes` when accepting a match.
@@ -71,7 +74,7 @@
 5.  Once paid, booking moves to `pending_driver` and schedules an **Oban delayed job** (`ExpireBookingWorker`) for `15 minutes`.
 
 ### E. Driver Acceptance & Oban Auto-Refund
-1.  Driver receives Web Push + SMS + live banner alert.
+1.  Driver receives Web Push + SMS + live banner alert. Push is attempted only after feature detection; if `push_subscription` is `nil` or the push service returns `410 Gone`, `PushNotifyWorker` falls back to Africa's Talking SMS for **Match Request Received**, **Match Accepted** and **PIN Verified** (Section 10.4).
 2.  **Accept (`Transit.accept_booking/2`):** Deducts `driver_stage_fee_kes` (from `free_driver_credits`, `wallet_balance_kes`, or STK Push). Inside `Ecto.Multi` (`lock: "FOR UPDATE"`), verifies `selected_seats` are still open, removes them from `open_seat_positions`, decrements `available_seats`, generates a random 4-digit `meetup_pin`, sets `status = :accepted`, cancels the Oban timeout job, and unlocks real-time chat.
 3.  **AI Meetup Landmark Tip:** Upon acceptance, an async task posts an AI-generated visual meetup landmark tip into the booking chat (e.g., *"Suggested meetup point: Rubis Petrol Station exit along Thika Superhighway"*).
 4.  **Decline or 15-Min Timeout (`Transit.decline_booking/2` & `ExpireBookingWorker`):** Sets `status = :declined` and **atomically refunds `traveler_fee_paid_kes` into `users.wallet_balance_kes`** (or restores promo credit) with a `WalletTransaction` audit record.
@@ -83,7 +86,7 @@
 4.  **Atomic Side Effects:**
     *   Validates PIN (max 5 attempts), logs `pin_verified_at` and GPS `meetup_verified_point`, and sets `status = :in_transit`.
     *   Broadcasts `{:pin_verified, booking}` via `Phoenix.PubSub` to traveler's LiveView.
-    *   **Traveler Screen Instantly Reveals Lipa na Pochi Card:** Shows driver's `pochi_phone_number`, total fuel share (`fuel_share_price_kes * seats_booked`), One-Tap Copy button, and `Dial *334#` shortcut.
+    *   **Traveler Screen Instantly Reveals Lipa na Pochi Card:** Shows driver's `pochi_phone_number`, total fuel share (`fuel_share_price_kes * seats_booked`), a One-Tap Copy button (Clipboard API with `document.execCommand('copy')` fallback), and a `Dial *334#` shortcut that renders `href="tel:*334#"` on mobile and a "Dial *334# on your phone" helper badge on desktop (Section 10.3).
     *   Activates live GPS tracking URL (`/track/:live_share_token`).
 5.  **Post-Trip Rating & AI Summary Refresh:** When either party submits a rating/review, `Workers.SummarizeReviewsWorker` (Oban) updates `user.ai_review_summary`.
 
@@ -163,7 +166,21 @@ lib/
     │       ├── settings.ex         # Admin panel to edit KES stage fees, launch offers & AI toggles
     │       └── insights.ex         # Admin AI Demand Digest & Flagged Booking Dispute Dossiers
     └── components/
-        └── ui_components.ex        # Reusable SplitHeader, RouteTimeline, PinBoxes, PochiCard, BottomCTA
+        └── ui_components.ex        # SplitHeader, RouteTimeline, PinBoxes, PochiCard, BottomCTA,
+                                    # ConnectionStatusPill, PwaInstallBanner, IosInstallModal, UssdHelperBadge
+
+assets/js/hooks/
+├── pwa_install.js        # Android beforeinstallprompt + iOS A2HS modal state
+├── swipe_card.js         # pointer/touch swipe deck (top 2 cards, passive listeners)
+├── camera_capture.js     # getUserMedia + NotAllowedError/NotFoundError/file fallback
+├── geo_tracker.js        # geolocation timeout + manual stage/Places fallback
+├── pochi_copy.js         # Clipboard API + document.execCommand('copy') fallback
+└── image_compress.js     # <canvas> downscale to 1280px / JPEG 0.8 before upload
+
+priv/static/
+├── manifest.json         # display standalone, portrait, maskable 192/512 icons, theme #6EC6E2
+├── sw.js                 # app shell + fonts + offline.html cache strategy
+└── offline.html          # static offline fallback (no PII, no auth state)
 ```
 
 ---
@@ -371,18 +388,29 @@ The AI coding agent **must** enforce every visual and ergonomic rule below acros
 *   **Subtle Non-Intrusive AI UX:** Never make AI features feel like a noisy chatbot. Render AI suggestions (Fuel-Split range, Safe Stage pills, WhatsApp share copy, and NL Search bar) as sleek native chips and cards inside the Cyan/Slate design system.
 *   **Zero Dead-Ends:** Use `phx-disable-with` on all submits, pulsing skeleton cards while loading, and actionable empty states (*"No stages open right now"* + *"Notify Me"* button that creates a `route_alert` record).
 
+### 5. Cross-Browser Install, Permission & Connectivity UI
+*   **Reconnection pill (never a dead end):** Wire LiveView's `phx-disconnected` / `phx-connected` events to a non-intrusive top pill (`fixed top-4 inset-x-4 z-[60] mx-auto max-w-[430px] rounded-full bg-[#1E293B] text-white text-xs font-semibold py-2 px-4 shadow-lg`) reading **"Reconnecting to Virtual Stage…"**. The pill must never block the current screen or discard form state; hide it automatically once the socket reconnects.
+*   **Install banner (Android/Chromium):** Dismissible banner above the bottom navigation reading **"Install Virtual Stage app"** with `Install` and `Later` actions, shown only after the deferred `beforeinstallprompt` event is captured. Suppress it when `display-mode: standalone` matches or the user dismissed it (persist `vs_install_dismissed` for 14 days in `localStorage`).
+*   **iOS Add-to-Home-Screen guidance:** iOS Safari never fires `beforeinstallprompt`. Detect iOS + `window.navigator.standalone === false` and render a tailored modal/card with the Safari **Share (⍐) → "Add to Home Screen" → Add** steps, plus a "Not on Safari?" note. Never show the Android install button on iOS.
+*   **Data-saver / no-JS banner:** When Opera Mini or a data-saving proxy strips WebSockets/JS, render a slim `<noscript>`/connection banner: **"Data-saving mode detected — open in Chrome or Safari for live seats."** Static public pages (`/trip/:id`, `/track/:token`) must still render server-side.
+*   **Camera & permission screens:** Always pair a live camera attempt with a visible file-input fallback and retry action. Permission copy must explain HTTPS, browser settings and the fallback; a denied camera can never block trip creation or KYC submission.
+*   **Geolocation fallback UI:** If `getCurrentPosition` is denied or times out indoors, show **"Search for your stage"** (manual stage picker / Google Places search) instead of an error-only state. Never block checkout, tracking or trip creation on GPS.
+*   **Clipboard & USSD helpers:** Copy actions show a `"Copied!"` toast; if the Clipboard API fails, the `execCommand('copy')` path must still work. Mobile viewports render `href="tel:*334#"`; desktop viewports render a **"Dial *334# on your phone"** helper badge instead of a dead `tel:` link.
+*   **Text and targets:** Compatibility UI must obey the same rules as every other screen: `text-xs` minimum (`12px`), `44px × 44px` tap targets, `min-h-[100dvh]` (never `100vh`), and the centered `max-w-[430px]` frame on desktop.
+
 ---
 
 ## 8. Step-by-Step Build Execution Plan
 
 Execute in this strict order:
-1.  **Phase 1 — Project & PWA Setup:** Run `mix phx.new virtual_stage --binary-id`. Add `:geo_postgis`, `:oban`, `:req`, `:web_push_encryption`, `:bcrypt_elixir`. Configure `Postgrex.Types` with `Geo.PostGIS.Extension`, `manifest.json`, `sw.js`, Google Fonts (`Plus Jakarta Sans` & `Inter`), and custom Tailwind color tokens.
-2.  **Phase 2 — Database & Atomic Contexts:** Create all 10 Ecto migrations (Section 6). Build `Accounts`, `Billing`, `Transit`, `Chat`, and `Insights` contexts with `Ecto.Multi` row-locking (`FOR UPDATE`), PostGIS route matching, 4-digit PIN generation, and `ExpireBookingWorker` Oban auto-refunds.
-3.  **Phase 3 — Applied AI Service & Oban Intelligence Workers:** Implement `Services.AI` (`extract_vehicle_details/1`, `suggest_stage_and_fuel/3`, `generate_whatsapp_copy/1`, `parse_commute_query/1`, `screen_chat_message/1`) and Oban workers (`SummarizeReviewsWorker`, `DailyDemandDigestWorker`, `GenerateDisputeDossierWorker`).
-4.  **Phase 4 — Auth, Smile ID KYC & Admin AI/Pricing Center:** Implement `AuthLive.Login` + `Services.AfricasTalking`, `KycLive.Verify` + `SmileIdHook` + `WebhookController.smile_id/2`, `AdminLive.Settings`, and `AdminLive.Insights`.
-5.  **Phase 5 — Driver Virtual Stage, AI Vehicle Scan & WhatsApp OpenGraph:** Build `DriverLive.CreateTrip` (AI car photo auto-fill, Google Places, AI fuel/stage advisor, open seat toggles, Pochi validation, AI WhatsApp share copy) and `TripLive.PublicPreview` with dynamic OpenGraph `<meta>` tags.
-6.  **Phase 6 — Traveler AI Search, Swipe Deck, Top-Down Seat Map & M-Pesa STK:** Build `TravelerLive.Explore` (with NL search bar + `SwipeCardHook`), `SeatSelectorComponent` (Right-Hand Drive), `WalletLive.Index`, and `Services.MpesaDaraja` + `WebhookController.mpesa_stk/2`.
-7.  **Phase 7 — 4-Digit PIN Handshake, Guarded Chat, Pochi Reveal & Live GPS:** Build `RideLive.Active` (Traveler PIN display, Driver PIN keypad, `PubSub` Pochi card reveal, AI-guarded LiveView chat) and `TripLive.PublicTrack` (`GeoTrackerHook`).
+1.  **Phase 1 — Project, PWA Setup & Compatibility Shell:** Run `mix phx.new virtual_stage --binary-id`. Add `:geo_postgis`, `:oban`, `:req`, `:web_push_encryption`, `:bcrypt_elixir`. Configure `Postgrex.Types` with `Geo.PostGIS.Extension`, self-hosted Google Fonts (`Plus Jakarta Sans` & `Inter`), and custom Tailwind color tokens. Create `manifest.json` (`display: "standalone"`, `orientation: "portrait"`, maskable `192x192` and `512x512` icons, `theme_color: "#6EC6E2"`), `sw.js` (app shell + fonts + `/offline.html` caching; never cache `/live`), `offline.html`, the `PwaInstallHook` (Android `beforeinstallprompt` banner + iOS `navigator.standalone` A2HS modal), the connection-status pill, and the `<noscript>`/data-saver banner (Section 10).
+2.  **Phase 2 — Database & Atomic Contexts:** Create all 10 Ecto migrations (Section 6). Build `Accounts`, `Billing`, `Transit`, `Chat`, and `Insights` contexts with `Ecto.Multi` row-locking (`FOR UPDATE`), PostGIS route matching, 4-digit PIN generation, and `ExpireBookingWorker` Oban auto-refunds. Implement `PushNotifyWorker` critical-alert delivery with the Web Push → Africa's Talking SMS fallback contract (`push_subscription` nil or `410 Gone`, Section 10.4).
+3.  **Phase 3 — Applied AI Service & Oban Intelligence Workers:** Implement `Services.AI` (`extract_vehicle_details/1`, `suggest_stage_and_fuel/3`, `generate_whatsapp_copy/1`, `parse_commute_query/1`, `screen_chat_message/1`) and Oban workers (`SummarizeReviewsWorker`, `DailyDemandDigestWorker`, `GenerateDisputeDossierWorker`). AI image inputs must accept the client-compressed upload (Section 10.6) and no AI feature may assume camera/GPS availability; every AI call keeps the local fallback so slow 3G or a missing provider never blocks a booking.
+4.  **Phase 4 — Auth, Smile ID KYC & Admin AI/Pricing Center:** Implement `AuthLive.Login` + `Services.AfricasTalking`, `KycLive.Verify` + `SmileIdHook` + `WebhookController.smile_id/2`, `AdminLive.Settings`, and `AdminLive.Insights`. Wire the camera permission flow (HTTPS check, `NotAllowedError`/`NotFoundError` copy, file-input fallback — Section 10.3) and the push-permission flow (feature detection, iOS "install first" reminder, SMS fallback messaging — Section 10.4).
+5.  **Phase 5 — Driver Virtual Stage, AI Vehicle Scan & WhatsApp OpenGraph:** Build `DriverLive.CreateTrip` (AI car photo auto-fill with camera/file-input fallback and `<canvas>` compression, Google Places with manual stage fallback, AI fuel/stage advisor, open seat toggles, Pochi validation, AI WhatsApp share copy) and `TripLive.PublicPreview` with dynamic OpenGraph `<meta>` tags and a server-rendered (no-JS) share preview.
+6.  **Phase 6 — Traveler AI Search, Swipe Deck, Top-Down Seat Map & M-Pesa STK:** Build `TravelerLive.Explore` (with NL search bar + `SwipeCardHook` using pointer/touch events with passive listeners and graceful mouse/keyboard support), `SeatSelectorComponent` (Right-Hand Drive), `WalletLive.Index`, and `Services.MpesaDaraja` + `WebhookController.mpesa_stk/2`. Include the Reconnecting pill, form-state preservation on flaky 3G/4G, the clipboard fallback and the desktop USSD helper badge (Sections 10.3 and 10.5).
+7.  **Phase 7 — 4-Digit PIN Handshake, Guarded Chat, Pochi Reveal & Live GPS:** Build `RideLive.Active` (Traveler PIN display, Driver PIN keypad, `PubSub` Pochi card reveal, AI-guarded LiveView chat) and `TripLive.PublicTrack` (`GeoTrackerHook` with `enableHighAccuracy: true`, `timeout: 10000`, manual search fallback if GPS is denied/times out, and a server-rendered map for emergency contacts on low-end browsers).
+8.  **Phase 8 — Cross-Browser & Device Compatibility Gate (Section 10):** Run the Section 10.8 acceptance matrix on Android Chrome `110+`, Samsung Internet, Brave, Opera/Opera Mini (data saver), iOS Safari `16.4+` (browser tab and installed), iOS Chrome/Firefox (WebKit), and desktop Chrome/Edge/Safari/Firefox. Verify install prompts, camera/file fallback, geolocation denial/timeout fallback, clipboard fallback, USSD helper, push/SMS fallback, reconnection pill, offline page and 3G-throttled image compression before sign-off.
 
 ---
 
@@ -392,3 +420,223 @@ Execute in this strict order:
 *   **Seat-Level Concurrency:** `Transit.accept_booking/2` must lock the `trips` row (`FOR UPDATE`) and verify `booking.selected_seats` are still present in `trip.open_seat_positions` before confirming.
 *   **PIN Brute-Force Lock & AI Dispute Trigger:** Lock PIN verification on a booking after `5` failed attempts (`pin_attempts >= 5`) and automatically enqueue `Workers.GenerateDisputeDossierWorker`.
 *   **Idempotent Webhooks & Resilient AI:** Verify HMAC signatures (Smile ID) and `CheckoutRequestID` uniqueness (M-Pesa Daraja) inside database transactions. Wrap all `Services.AI` HTTP requests in `try/rescue` with strict timeouts so external AI latency never disrupts core transit operations.
+*   **Secure-Context Permission Handling:** Camera, geolocation, clipboard and push APIs may only be requested from an explicit user gesture on an HTTPS origin. Every call is feature-detected and wrapped in `try/rescue` / error-callback handling, so a denied permission can never crash a LiveView or block a booking (Section 10.3).
+*   **No PII in Client Caches:** The service worker caches only static app-shell assets (`/`, `/offline.html`, fonts, hashed CSS/JS). Booking data, PINs, Pochi numbers, GPS coordinates and auth/session state are never written to `CacheStorage` or `localStorage` (Section 10.7).
+
+---
+
+## 10. Web App, Cross-Browser & Device Compatibility Guardrails
+
+These rules are **mandatory** for every LiveView template, JS Hook, service-worker
+asset and API integration. The product is used on budget Android phones on 3G
+along Thika Road, Mombasa Road and Waiyaki Way, and on iPhones in Nairobi CBD.
+A feature that only works in one browser or on a fast connection is a defect.
+
+### 10.1 Supported Browsers, Engines & Device Matrix
+
+| Platform | Browser | Minimum / Notes | Required behavior |
+| :--- | :--- | :--- | :--- |
+| Android (primary) | Chrome for Android | `v110+`, Chromium engine | Full PWA, Web Push, camera, GPS, clipboard, install banner |
+| Android | Samsung Internet | Current Chromium-based release | Same as Chrome; verify clipboard + install prompt |
+| Android | Brave | Current Chromium release | Same as Chrome; verify shields do not strip WebSockets |
+| Android | Opera / Opera Mini | Current | Full in Opera; **data-saver warning banner** if WebSockets/JS are stripped (Opera Mini) |
+| iOS | Mobile Safari | **iOS 16.4+** for Web Push + home-screen PWA | Full app in Safari; push only after "Add to Home Screen" |
+| iOS | Chrome / Firefox on iOS | Current (WebKit engine only) | Must work identically to Safari; no Chromium-only APIs |
+| Desktop | Chrome, Edge | Current | Centered `max-w-[430px]` frame; install prompt optional |
+| Desktop | Safari, Firefox | Current | Centered frame; `tel:` shows the desktop "Dial *334#" helper |
+
+*   **Feature floor:** the JS bundle targets ES2020 (matching the Phoenix esbuild
+    target); every API is feature-detected before use and every hook must
+    degrade to a working fallback when the API is missing.
+*   **Real-time floor:** if the WebSocket cannot connect, LiveView must fall back
+    to its long-poll transport; if even that fails, static pages (public preview
+    and public tracker) must still render server-side.
+*   **Unsupported browsers:** show a non-blocking notice with a link to the
+    supported list; never render a blank screen.
+
+### 10.2 PWA Installation (Android) & iOS Safari "Add to Home Screen"
+
+**Manifest requirements (exact):**
+
+```json
+{
+  "name": "Virtual Stage — commute together",
+  "short_name": "Virtual Stage",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8FAFC",
+  "theme_color": "#6EC6E2",
+  "icons": [
+    { "src": "/images/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
+```
+
+*   **Android/Chromium:** register a `PwaInstallHook` that captures and defers
+    `beforeinstallprompt`, then renders a clean dismissible **"Install Virtual
+    Stage App"** banner. `Install` calls `deferredPrompt.prompt()` and records the
+    `userChoice` outcome; `Later` persists `vs_install_dismissed` for 14 days.
+    Suppress the banner when `window.matchMedia('(display-mode: standalone)').matches`.
+*   **iOS Safari:** `beforeinstallprompt` does not exist. Detect iOS via UA and
+    `window.navigator.standalone`; when it is `false`, render the tailored
+    **Share (⍐) → "Add to Home Screen" → Add** instructional modal with the iOS
+    share icon. When `navigator.standalone === true` (installed), never show
+    install prompts.
+*   **Desktop:** no install nag; the app renders in the centered device frame.
+    Optionally surface a subtle "Install" affordance only if the browser fires
+    `beforeinstallprompt`.
+*   **Theme metadata:** include `<meta name="theme-color" content="#6EC6E2">`,
+    `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`,
+    `apple-touch-icon`, and the manifest link in `root.html.heex`.
+
+### 10.3 Hardware APIs & Permission Fallbacks
+
+All hardware APIs are **progressive enhancements**. Never call them directly
+without feature detection, never call them outside a user gesture, and never
+let a denied permission block a flow.
+
+**Camera — `navigator.mediaDevices.getUserMedia` (Smile ID selfie KYC, AI car/plate scan)**
+*   Require a **secure context** (`window.isSecureContext` / HTTPS); otherwise show
+    the secure-context explanation and use the file fallback.
+*   Feature-detect `navigator.mediaDevices?.getUserMedia` before calling.
+*   Handle `NotAllowedError` (permission denied → explain browser settings and
+    offer retry/file input), `NotFoundError` (no camera → file input),
+    `NotReadableError` (camera busy), and `OverconstrainedError` (fallback to
+    `facingMode: { ideal: "environment" }` then default).
+*   Always provide the fallback:
+    `<input type="file" accept="image/*" capture="environment">` for older Android
+    WebViews and desktop, then validate type/size and compress client-side (10.6).
+*   Stop every `MediaStream` track when the hook is destroyed or the user closes
+    the camera to release the LED/privacy indicator.
+
+**Geolocation — `navigator.geolocation`**
+*   Feature-detect `"geolocation" in navigator`.
+*   `getCurrentPosition` and `watchPosition` use
+    `{ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }`.
+*   On `PERMISSION_DENIED`, `POSITION_UNAVAILABLE` or `TIMEOUT`, fall back to the
+    manual Google Places / stage picker; never surface a dead-end error screen.
+*   The public tracker and stage search remain usable without GPS; live tracking
+    simply shows "waiting for driver location" until a fix arrives.
+
+**Clipboard & USSD — Lipa na Pochi reveal**
+*   Copy: attempt `navigator.clipboard.writeText(number)`; on rejection or when
+    the Clipboard API is missing, fall back to a temporary `<textarea>` +
+    `document.execCommand('copy')`. Show a `"Copied!"` toast on success and a
+    "long-press to copy" helper on failure.
+*   USSD: on mobile viewports render `<a href="tel:*334#">Dial *334#</a>`; on
+    desktop render a non-link **"Dial *334# on your phone"** helper badge instead
+    of a broken `tel:` link.
+
+### 10.4 Web Push Notification & SMS Fallback
+
+*   **Feature detection first:** only request permission when
+    `'serviceWorker' in navigator && 'PushManager' in window`; otherwise hide the
+    enable-push control and explain that SMS alerts will be used.
+*   **iOS rule:** iOS Safari only supports Web Push for **installed** home-screen
+    PWAs. On iOS, prompt the user to add the app to the Home Screen first, then
+    request notification permission from within the installed PWA. Never show a
+    notification-permission button in an iOS browser tab.
+*   **Subscription storage:** store `{endpoint, keys:{p256dh, auth}}` in
+    `users.push_subscription`; send with VAPID (`Services.Push.WebPush`,
+    RFC 8291 `aes128gcm` payload encryption).
+*   **Mandatory SMS fallback:** `PushNotifyWorker` sends the Web Push only when a
+    subscription exists. If `push_subscription` is `nil`, delivery errors, or the
+    push service returns **`410 Gone`** (or `404`), clear the stale subscription
+    and send the same alert via **Africa's Talking SMS**. This is mandatory for
+    critical alerts: **Match Request Received**, **Match Accepted**, **PIN
+    Verified**. Non-critical alerts may be push-only.
+*   **User control:** a settings toggle must explain the fallback ("Push
+    notifications on. SMS fallback is used if push cannot be delivered.").
+
+### 10.5 Low-Bandwidth & Intermittent Connectivity (3G/4G, dead zones)
+
+Commuters pass through dead zones on Thika Road, Mombasa Road and Waiyaki Way;
+the app must survive a dropped socket without losing work.
+
+*   **Reconnection UI:** handle LiveView `phx-disconnected` / `phx-reconnecting` /
+    `phx-connected` events; show a non-intrusive top pill
+    **"Reconnecting to Virtual Stage…"** while disconnected, auto-hidden on
+    reconnect. Never replace the whole screen with an error page.
+*   **Form-state preservation:** keep forms server-driven (LiveView) so typed
+    values survive reconnects; never force a page reload or clear inputs on
+    disconnect. Use `phx-disable-with` to prevent duplicate submits offline.
+*   **Minimal payloads:** defer non-critical `assign_async` work, paginate
+    chat/ledger, compress images before upload, and avoid polling. Seat/booking
+    actions must have optimistic-disabled state while pending.
+*   **Graceful timeouts:** network calls use bounded timeouts (`5s` interactive AI,
+    `15s` background); failures fall back to local heuristics rather than blocking.
+*   **Offline messaging:** when the service worker serves the offline page, show
+    "You are offline — your stage fee, PIN and chat are safe and will resume."
+
+### 10.6 Client-Side Image Compression (vehicle photo, avatar)
+
+*   Before any vehicle/avatar upload, read the file with `createImageBitmap` (or
+    an `<img>` + `canvas` fallback), downscale to a **maximum width of 1280px**
+    (preserve aspect ratio, never upscale), and export **JPEG quality `0.8`**
+    (`canvas.toBlob(..., 'image/jpeg', 0.8)`).
+*   Reject unsupported types and oversized originals (e.g. > 12MB) with friendly
+    copy; enforce a server-side size/type cap as well.
+*   Respect EXIF orientation where available (`createImageBitmap(file, { imageOrientation: 'from-image' })`).
+*   Show upload progress and allow retry on 3G; never lose the selected file on a
+    transient failure. Server-side AI/vision receives the compressed asset URL.
+
+### 10.7 Service Worker Caching & Offline Fallback
+
+*   **App shell cache:** precache `/`, `/offline.html`, the manifest, maskable
+    icons, fonts (`.woff2`) and hashed CSS/JS assets.
+*   **Strategies:** cache-first for static assets; network-first with cache
+    fallback for navigation; never intercept `/live`, `/phoenix`, WebSocket or
+    poll transports.
+*   **Offline page:** navigation failures resolve to `/offline.html` with a
+    "Try again" action and no sensitive data.
+*   **Cache safety:** version the cache (`virtual-stage-vN`), activate cleans old
+    caches, and never cache API responses, booking data, PINs, Pochi numbers or
+    GPS coordinates. Service worker registration is skipped in development.
+*   **Updates:** a new service worker calls `skipWaiting()` + `clients.claim()`;
+    beacons/pushes may wake the app and must not depend on a stale cached shell.
+
+### 10.8 Acceptance Criteria & Compatibility Test Matrix
+
+A release is blocked until all of the following pass on the Section 10.1 matrix:
+
+| Area | Acceptance criterion |
+| :--- | :--- |
+| Install (Android) | Install banner appears only when eligible, dismisses correctly, and installed app opens at `/` in standalone/portrait |
+| Install (iOS) | A2HS modal shows Safari Share steps; installed app detects standalone and hides install prompts |
+| Camera | Camera flow works on HTTPS; denying permission or no-camera shows the file-input fallback and still completes KYC/vehicle setup |
+| Geolocation | Denied/timeout GPS shows the manual stage picker and never blocks booking |
+| Clipboard | Copy works via Clipboard API and via `execCommand` fallback; "Copied!" toast shown |
+| USSD | Mobile shows `tel:*334#`; desktop shows "Dial *334# on your phone" badge |
+| Push | Permission requested only when serviceWorker + PushManager exist; iOS guidance shown; 410/nil subscription triggers SMS fallback |
+| Reconnect | Toggling the network shows "Reconnecting to Virtual Stage…" without losing form state, then hides on reconnect |
+| Offline | Offline navigation serves `/offline.html`; `/live` is never cached; PII never in CacheStorage |
+| Compression | A 5MB phone photo is downscaled to ≤1280px JPEG 0.8 and uploads successfully over throttled 3G |
+| Desktop | All screens render in the centered `max-w-[430px]` frame in Chrome, Edge, Safari and Firefox |
+
+Manual QA must include at least: one budget Android device (Chrome +
+Opera Mini data-saver), one Samsung Internet device, one iOS device (Safari tab
+and installed PWA), and desktop Chrome/Safari/Firefox with DevTools 3G
+throttling and offline mode.
+
+### 10.9 Enforcement Rules & Anti-Patterns
+
+*   **Never** call `navigator.geolocation`, `navigator.mediaDevices`,
+    `navigator.clipboard`, `Notification`, `PushManager` or `serviceWorker`
+    without feature detection and a working fallback path.
+*   **Never** assume Web Push exists (iOS), assume a camera exists, assume GPS is
+    granted, or assume the Clipboard API is available.
+*   **Never** block a booking, payment, PIN verification or chat on a permission
+    prompt, a slow network call, or an AI response.
+*   **Never** cache PII, session cookies, booking payloads or GPS in the service
+    worker cache or `localStorage`.
+*   **Never** use UA sniffing except for the documented iOS install guidance and
+    the Opera Mini data-saver banner; everything else uses feature detection.
+*   **Never** ship unguarded ES2020+ syntax beyond the build target, inline vendor
+    scripts, or external asset URLs that break the offline shell.
+*   **Always** preserve the Cyan/Slate design system, 44px touch targets,
+    `min-h-[100dvh]`, the centered device frame, and `text-xs` minimum typography
+    across every browser and fallback screen.
