@@ -235,7 +235,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
               class="rounded-2xl bg-brand-cyan-soft px-3 py-2.5 text-sm text-brand-slate ring-1 ring-brand-cyan/25"
             >
               <span class="font-semibold">Dev mode:</span>
-              your code is <span class="font-mono font-bold">{@dev_code}</span>
+              your code is <span class="font-bold tabular-nums">{@dev_code}</span>
             </div>
 
             <form id="otp-form" phx-submit="verify" class="space-y-4">
@@ -285,6 +285,15 @@ defmodule VirtualStageWeb.AuthLive.Login do
             <.icon name="hero-shield-check" class="size-4 #{@tone_cyan}" />
             Verified drivers · handshake PIN · zero-escrow payments
           </div>
+
+          <p class="mt-4 text-center text-xs">
+            <a
+              href={~p"/admin/login"}
+              class="font-semibold text-muted underline decoration-slate-300 underline-offset-2 transition hover:text-brand-slate"
+            >
+              Platform admin sign in
+            </a>
+          </p>
         </div>
       </div>
     </div>

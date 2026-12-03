@@ -28,6 +28,7 @@ defmodule VirtualStageWeb.Router do
     # --- public screens -----------------------------------------------------
     live_session :public, on_mount: [{UserAuth, :current_user}] do
       live "/login", AuthLive.Login, :index
+      live "/admin/login", AdminAuthLive.Login, :index
       live "/trip/:id", TripLive.PublicPreview, :show
       live "/track/:token", TripLive.PublicTrack, :show
     end

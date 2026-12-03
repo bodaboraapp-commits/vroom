@@ -89,4 +89,31 @@ defmodule VirtualStageWeb.SessionControllerTest do
     assert redirected_to(conn) == "/login"
     refute get_session(conn, "role")
   end
+
+  test "an admin token on the admin entry signs in and opens the console", %{conn: conn} do
+    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    token = UserAuth.login_token(admin)
+
+    conn = get(conn, "/auth/confirm?token=" <> URI.encode_www_form(token) <> "&next=admin")
+
+    assert redirected_to(conn) == "/admin"
+    assert get_session(conn, "user_id") == admin.id
+  end
+
+  test "a commuter token on the admin entry is rejected without a session", %{conn: conn} do
+    commuter = Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
+    token = UserAuth.login_token(commuter)
+
+    conn = get(conn, "/auth/confirm?token=" <> URI.encode_www_form(token) <> "&next=admin")
+
+    assert redirected_to(conn) == "/admin/login"
+    refute get_session(conn, "user_id")
+  end
+
+  test "an expired admin token returns to the admin login page", %{conn: conn} do
+    conn = get(conn, "/auth/confirm?token=invalid&next=admin")
+
+    assert redirected_to(conn) == "/admin/login"
+    refute get_session(conn, "user_id")
+  end
 end

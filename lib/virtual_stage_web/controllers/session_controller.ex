@@ -6,6 +6,10 @@ defmodule VirtualStageWeb.SessionController do
   it redirects the browser to `/auth/confirm?token=<signed token>`; this
   controller verifies the token, writes the session and sends the commuter to
   the role chooser (traveller or driver), which then splits the view.
+
+  Admin sign in uses the same handoff with `&next=admin`; the account role is
+  checked here before any session is written, so commuter OTPs can never open
+  the platform console.
   """
 
   use VirtualStageWeb, :controller
@@ -15,20 +19,17 @@ defmodule VirtualStageWeb.SessionController do
   alias VirtualStageWeb.RoleRouting
   alias VirtualStageWeb.UserAuth
 
-  def confirm(conn, %{"token" => token}) do
+  def confirm(conn, %{"token" => token} = params) do
+    admin_entry? = params["next"] == "admin"
+
     case UserAuth.verify_login_token(token) do
       nil ->
         conn
         |> put_flash(:error, "That sign in link expired. Please request a new code.")
-        |> redirect(to: "/login")
+        |> redirect(to: if(admin_entry?, do: "/admin/login", else: "/login"))
 
       user ->
-        target = if user.role == :admin, do: "/admin", else: "/choose-role"
-
-        conn
-        |> UserAuth.log_in_user(user)
-        |> put_flash(:info, "Karibu, #{first_name(user.full_name)}! You are verified.")
-        |> redirect(to: target)
+        sign_in(conn, user, admin_entry?)
     end
   end
 
@@ -63,6 +64,33 @@ defmodule VirtualStageWeb.SessionController do
 
   def choose_role(conn, _params), do: redirect(conn, to: "/choose-role")
 
+  def delete(conn, _params) do
+    conn
+    |> UserAuth.log_out_user()
+    |> put_flash(:info, "Signed out. See you at the stage.")
+    |> redirect(to: "/login")
+  end
+
+  defp sign_in(conn, %User{role: :admin} = user, _admin_entry?) do
+    conn
+    |> UserAuth.log_in_user(user)
+    |> put_flash(:info, "Welcome back, #{first_name(user.full_name)}. Admin console unlocked.")
+    |> redirect(to: "/admin")
+  end
+
+  defp sign_in(conn, %User{}, true) do
+    conn
+    |> put_flash(:error, "That number is not authorised for platform admin access.")
+    |> redirect(to: "/admin/login")
+  end
+
+  defp sign_in(conn, %User{} = user, false) do
+    conn
+    |> UserAuth.log_in_user(user)
+    |> put_flash(:info, "Karibu, #{first_name(user.full_name)}! You are verified.")
+    |> redirect(to: "/choose-role")
+  end
+
   defp current_user(conn) do
     with user_id when is_binary(user_id) <- get_session(conn, "user_id"),
          %User{} = user <- Accounts.get_user(user_id) do
@@ -70,13 +98,6 @@ defmodule VirtualStageWeb.SessionController do
     else
       _ -> nil
     end
-  end
-
-  def delete(conn, _params) do
-    conn
-    |> UserAuth.log_out_user()
-    |> put_flash(:info, "Signed out. See you at the stage.")
-    |> redirect(to: "/login")
   end
 
   defp first_name(nil), do: "commuter"
