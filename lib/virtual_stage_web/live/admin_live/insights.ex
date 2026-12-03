@@ -70,7 +70,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
           </span>
         </div>
 
-        <AdminComponents.admin_links active={:insights} />
+        <AdminComponents.admin_links active={:analytics} />
         <AdminComponents.switch_view />
 
         <p class="mt-2 text-sm text-white/75">

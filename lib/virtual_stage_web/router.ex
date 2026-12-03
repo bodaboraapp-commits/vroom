@@ -68,8 +68,13 @@ defmodule VirtualStageWeb.Router do
     live_session :admin,
       on_mount: [{UserAuth, :ensure_admin}],
       layout: {VirtualStageWeb.Layouts, :desktop} do
-      live "/admin", AdminLive.Settings, :index
+      live "/admin", AdminLive.Dashboard, :index
       live "/admin/analytics", AdminLive.Analytics, :index
+      live "/admin/driving", AdminLive.Driving, :index
+      live "/admin/riding", AdminLive.Riding, :index
+      live "/admin/pricing", AdminLive.Pricing, :index
+      live "/admin/settings", AdminLive.Settings, :index
+      live "/admin/integrations", AdminLive.Integrations, :index
       live "/admin/insights", AdminLive.Insights, :index
     end
 

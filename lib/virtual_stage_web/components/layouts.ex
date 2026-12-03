@@ -125,22 +125,46 @@ defmodule VirtualStageWeb.Layouts do
               Admin
             </p>
             <.desktop_nav_link
+              href="/admin"
+              icon="hero-home"
+              label="Dashboard"
+              active={@section == :dashboard}
+            />
+            <.desktop_nav_link
               href="/admin/analytics"
               icon="hero-chart-bar"
-              label="Platform analytics"
+              label="Analytics"
               active={@section == :analytics}
             />
             <.desktop_nav_link
-              href="/admin"
-              icon="hero-cog-6-tooth"
-              label="Pricing & settings"
-              active={@section == :admin}
+              href="/admin/driving"
+              icon="hero-truck"
+              label="Driving"
+              active={@section == :driving}
             />
             <.desktop_nav_link
-              href="/admin/insights"
-              icon="hero-sparkles"
-              label="AI insights"
-              active={@section == :insights}
+              href="/admin/riding"
+              icon="hero-user-group"
+              label="Riding"
+              active={@section == :riding}
+            />
+            <.desktop_nav_link
+              href="/admin/pricing"
+              icon="hero-banknotes"
+              label="Pricing"
+              active={@section == :pricing}
+            />
+            <.desktop_nav_link
+              href="/admin/settings"
+              icon="hero-cog-6-tooth"
+              label="Setting"
+              active={@section == :settings}
+            />
+            <.desktop_nav_link
+              href="/admin/integrations"
+              icon="hero-link"
+              label="Integration"
+              active={@section == :integrations}
             />
           </div>
         </nav>
@@ -266,7 +290,13 @@ defmodule VirtualStageWeb.Layouts do
   defp section_for(title) do
     cond do
       is_nil(title) -> :explore
-      String.contains?(title, "Admin settings") -> :admin
+      String.contains?(title, "Admin dashboard") -> :dashboard
+      String.contains?(title, "Platform analytics") -> :analytics
+      String.contains?(title, "Driving") -> :driving
+      String.contains?(title, "Riding") -> :riding
+      String.contains?(title, "Pricing") -> :pricing
+      String.contains?(title, "Integration") -> :integrations
+      String.contains?(title, "Admin settings") -> :settings
       String.contains?(title, "analytics") -> :analytics
       String.contains?(title, "Find your stage") -> :explore
       String.contains?(title, "Your ride") -> :explore
@@ -309,7 +339,7 @@ defmodule VirtualStageWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <div class={["app-backdrop relative min-h-[100dvh] w-full overflow-x-hidden", @class]}>
+    <div class={["app-backdrop relative min-h-[100dvh] w-full overflow-x-clip", @class]}>
       <div class="relative z-10 min-h-[100dvh]">{render_slot(@inner_block)}</div>
       <.flash_group flash={@flash} />
 

@@ -1,37 +1,36 @@
 defmodule VirtualStageWeb.AdminLive.Settings do
-  @moduledoc """
-  Admin pricing & launch-offer center (`/admin`). Singleton platform settings:
-  traveler/driver stage fees, launch promo credits and the AI feature switch.
-  """
+  @moduledoc "Admin platform settings: AI feature switch, access and environment pointers."
 
   use VirtualStageWeb, :live_view
 
   alias VirtualStage.{Billing, Insights}
   alias VirtualStageWeb.AdminComponents
-  alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(_params, _session, socket) do
     settings = Billing.get_settings()
 
     {:ok,
      socket
-     |> assign(:page_title, "Admin settings")
+     |> assign(:page_title, "Setting")
      |> assign(:settings, settings)
      |> assign(:form, to_form(Billing.change_settings(settings), as: :settings))
-     |> assign(:stats, Insights.platform_stats())
+     |> assign(:analytics, Insights.platform_analytics())
      |> assign(:saved, false)}
   end
 
   def handle_event("validate", %{"settings" => params}, socket) do
     {:noreply,
      assign(socket,
-       form: to_form(Billing.change_settings(socket.assigns.settings, params), as: :settings),
+       form:
+         to_form(Billing.change_settings(socket.assigns.settings, normalize(params)),
+           as: :settings
+         ),
        saved: false
      )}
   end
 
   def handle_event("save", %{"settings" => params}, socket) do
-    case Billing.update_settings(socket.assigns.settings, params) do
+    case Billing.update_settings(socket.assigns.settings, normalize(params)) do
       {:ok, settings} ->
         {:noreply,
          socket
@@ -45,108 +44,56 @@ defmodule VirtualStageWeb.AdminLive.Settings do
     end
   end
 
-  def handle_event("logout", _params, socket) do
-    {:noreply, redirect(socket, to: "/logout")}
+  def handle_event("logout", _params, socket), do: {:noreply, redirect(socket, to: "/logout")}
+
+  defp normalize(params) do
+    Map.put(params, "ai_features_enabled", params["ai_features_enabled"] == "true")
   end
 
   def render(assigns) do
     ~H"""
-    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
-      <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
-        <PC.status_bar />
-        <div class="mt-4 flex items-start justify-between">
-          <div>
-            <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
-              Admin · Platform
-            </p>
-            <h1 class="mt-1 font-display text-2xl font-extrabold">Platform settings</h1>
+    <AdminComponents.shell
+      flash={@flash}
+      active={:settings}
+      kicker="Admin · Setting"
+      title="Setting"
+      subtitle="Platform-wide switches, access and the operator environment."
+    >
+      <:aside>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-2xl bg-white/10 px-3 py-2.5">
+            <p class="text-xs text-white/60">Admins</p>
+            <p class="font-display text-lg font-bold tabular-nums">{@analytics.users.admins}</p>
           </div>
-          <span class="rounded-full bg-brand-cyan/15 px-3 py-2 text-[11px] font-semibold text-brand-cyan ring-1 ring-brand-cyan/25">
-            Admin
-          </span>
-        </div>
-
-        <AdminComponents.admin_links active={:settings} />
-        <AdminComponents.switch_view />
-
-        <div class="mt-4 grid grid-cols-3 gap-2">
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Users</p>
-            <p class="font-display text-lg font-bold tabular-nums">{@stats.users}</p>
+            <p class="font-display text-lg font-bold tabular-nums">{@analytics.users.total}</p>
           </div>
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
-            <p class="text-xs text-white/60">Open stages</p>
-            <p class="font-display text-lg font-bold tabular-nums">{@stats.open_trips}</p>
-          </div>
-          <div class="rounded-2xl bg-white/10 px-3 py-2.5">
-            <p class="text-xs text-white/60">Fees earned</p>
-            <p class="font-display text-lg font-bold tabular-nums">{@stats.revenue_kes}</p>
+            <p class="text-xs text-white/60">Fees</p>
+            <p class="font-display text-sm font-bold tabular-nums">
+              {AdminComponents.money(@analytics.money.total_fees)}
+            </p>
           </div>
         </div>
-      </div>
+      </:aside>
 
-      <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+      <section>
+        <h2 class="font-display text-base font-bold text-brand-slate">AI features</h2>
+
         <.form
           for={@form}
           id="platform-settings-form"
           phx-change="validate"
           phx-submit="save"
-          class="space-y-4"
+          class="mt-3 space-y-4"
         >
-          <div class="grid grid-cols-2 gap-3">
-            <.input
-              field={@form[:traveler_stage_fee_kes]}
-              type="number"
-              step="1"
-              min="0"
-              label="Traveler fee (KES)"
-            />
-            <.input
-              field={@form[:driver_stage_fee_kes]}
-              type="number"
-              step="1"
-              min="0"
-              label="Driver fee (KES)"
-            />
-          </div>
-
-          <div class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
-            <p class="text-sm font-semibold text-brand-slate">Launch offer</p>
-            <p class="mb-3 text-xs text-muted">
-              New accounts automatically receive the promo credits below.
-            </p>
-            <label class="mb-3 flex items-center justify-between gap-3">
-              <span class="text-sm text-brand-slate">Offer active</span>
-              <input
-                type="checkbox"
-                name="settings[launch_offer_active]"
-                value="true"
-                checked={@form[:launch_offer_active].value == true}
-                class="size-5 rounded border-slate-300 text-brand-cyan focus:ring-brand-cyan"
-              />
-            </label>
-            <div class="grid grid-cols-2 gap-3">
-              <.input
-                field={@form[:launch_free_traveler_swipes]}
-                type="number"
-                min="0"
-                label="Free traveler swipes"
-              />
-              <.input
-                field={@form[:launch_free_driver_matches]}
-                type="number"
-                min="0"
-                label="Free driver matches"
-              />
-            </div>
-          </div>
-
           <div class="flex items-center justify-between rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <div>
-              <p class="text-sm font-semibold text-brand-slate">AI features</p>
+              <p class="text-sm font-semibold text-brand-slate">AI features enabled</p>
               <p class="text-xs text-muted">
-                Fuel advisor, NL search, chat guard, digests and dossiers.
+                Fuel advisor, NL search, chat guard, digests and dispute dossiers.
+                Local heuristics stay available if a provider is down.
               </p>
             </div>
             <label class="relative inline-flex cursor-pointer items-center">
@@ -167,25 +114,55 @@ defmodule VirtualStageWeb.AdminLive.Settings do
             phx-disable-with="Saving…"
             class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md"
           >
-            Save platform settings
+            Save settings
           </button>
         </.form>
 
-        <a
-          href="/admin/insights"
-          class="mt-4 flex min-h-12 items-center justify-between rounded-2xl bg-brand-cyan-soft px-4 text-sm font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/25"
-        >
-          <span class="flex items-center gap-2">
-            <.icon name="hero-sparkles" class="size-4" /> Open AI operations center
-          </span>
-          <.icon name="hero-chevron-right" class="size-4" />
-        </a>
+        <p :if={@saved} class="mt-2 text-center text-xs font-semibold text-emerald-600">
+          Saved.
+        </p>
+      </section>
 
-        <a href="/logout" class="mt-6 block text-center text-sm font-semibold text-rose-600">
-          Sign out
-        </a>
-      </div>
-    </div>
+      <section>
+        <h2 class="font-display text-base font-bold text-brand-slate">Access &amp; environment</h2>
+        <div class="mt-3 space-y-2">
+          <a
+            href="/admin/integrations"
+            class="flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
+          >
+            <span class="flex items-center gap-2">
+              <.icon name="hero-link" class="size-4 text-brand-cyan-deep" /> Integration status
+            </span>
+            <span class="flex items-center gap-1 text-[11px] text-muted">
+              SMS · M-Pesa · KYC · Push · AI <.icon name="hero-chevron-right" class="size-4" />
+            </span>
+          </a>
+          <a
+            href="/admin/pricing"
+            class="flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
+          >
+            <span class="flex items-center gap-2">
+              <.icon name="hero-banknotes" class="size-4 text-brand-cyan-deep" />
+              Stage fees &amp; launch offer
+            </span>
+            <span class="flex items-center gap-1 text-[11px] text-muted">
+              KES {@settings.traveler_stage_fee_kes} / {@settings.driver_stage_fee_kes}
+              <.icon name="hero-chevron-right" class="size-4" />
+            </span>
+          </a>
+          <div class="rounded-2xl bg-app-mist px-4 py-3 text-sm ring-1 ring-slate-100">
+            <p class="flex items-center gap-2 font-semibold text-brand-slate">
+              <.icon name="hero-shield-check" class="size-4 text-brand-cyan-deep" /> Admin access
+            </p>
+            <p class="mt-1 text-[11px] leading-relaxed text-muted">
+              Admins sign in through <span class="font-semibold text-brand-slate">/admin/login</span>.
+              Roles are checked server-side on every admin route; non-admins are
+              bounced back to their rider or driver view.
+            </p>
+          </div>
+        </div>
+      </section>
+    </AdminComponents.shell>
     """
   end
 end

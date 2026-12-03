@@ -23,21 +23,42 @@ defmodule VirtualStageWeb.AdminLiveTest do
     conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
   end
 
-  test "admin settings update fees and the AI toggle", %{conn: conn, admin: admin} do
+  test "the dashboard is the admin landing page and only shows admin modules", %{
+    conn: conn,
+    admin: admin
+  } do
     {:ok, view, html} = live(sign_in(conn, admin), "/admin")
 
-    assert html =~ "Platform settings"
-    assert has_element?(view, "#platform-settings-form")
+    assert html =~ "Dashboard"
+    assert html =~ "Administrator"
+    assert has_element?(view, "a[href='/choose-role']")
+    assert has_element?(view, "a[href='/admin/analytics']")
+    assert has_element?(view, "a[href='/admin/driving']")
+    assert has_element?(view, "a[href='/admin/riding']")
+    assert has_element?(view, "a[href='/admin/pricing']")
+    assert has_element?(view, "a[href='/admin/settings']")
+    assert has_element?(view, "a[href='/admin/integrations']")
+
+    # Rider/driver modules stay out of the admin shell.
+    refute html =~ "Find a stage"
+    refute html =~ "Driver dashboard"
+    refute html =~ "Offer a seat"
+  end
+
+  test "pricing updates stage fees and the launch offer", %{conn: conn, admin: admin} do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/pricing")
+
+    assert html =~ "Pricing"
+    assert has_element?(view, "#pricing-form")
 
     view
-    |> form("#platform-settings-form", %{
+    |> form("#pricing-form", %{
       settings: %{
         traveler_stage_fee_kes: "40",
         driver_stage_fee_kes: "70",
         launch_offer_active: "true",
         launch_free_traveler_swipes: "5",
-        launch_free_driver_matches: "4",
-        ai_features_enabled: "true"
+        launch_free_driver_matches: "4"
       }
     })
     |> render_submit()
@@ -46,28 +67,50 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert Decimal.equal?(settings.traveler_stage_fee_kes, Decimal.new("40.00"))
     assert Decimal.equal?(settings.driver_stage_fee_kes, Decimal.new("70.00"))
     assert settings.launch_free_traveler_swipes == 5
+    assert settings.launch_free_driver_matches == 4
   end
 
-  test "the admin console only shows admin modules until a view is picked", %{conn: conn, admin: admin} do
-    {:ok, view, html} = live(sign_in(conn, admin), "/admin")
+  test "settings toggles the AI features switch", %{conn: conn, admin: admin} do
+    {:ok, _} = Billing.update_settings(Billing.get_settings(), %{"ai_features_enabled" => false})
 
-    assert html =~ "Administrator"
-    assert html =~ "Platform analytics"
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/settings")
+    assert has_element?(view, "#platform-settings-form")
+
+    view
+    |> form("#platform-settings-form", %{settings: %{ai_features_enabled: "true"}})
+    |> render_submit()
+
+    assert Billing.get_settings().ai_features_enabled == true
+    assert render(view) =~ "Saved."
+  end
+
+  test "driving and riding pages list the marketplace", %{
+    conn: conn,
+    admin: admin,
+    traveler: traveler
+  } do
+    %{driver: _driver} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+
+    {:ok, driving_view, driving_html} = live(sign_in(conn, admin), "/admin/driving")
+    assert driving_html =~ "Driving"
+    assert driving_html =~ "Brian Mwangi"
+    assert has_element?(driving_view, "a[href='/choose-role']")
+
+    {:ok, riding_view, riding_html} = live(sign_in(conn, admin), "/admin/riding")
+    assert riding_html =~ "Riding"
+    assert riding_html =~ traveler.full_name
+    assert has_element?(riding_view, "a[href='/choose-role']")
+  end
+
+  test "integrations lists every provider and its mode", %{conn: conn, admin: admin} do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/integrations")
+
+    assert html =~ "Integration"
+    assert html =~ "Africa&#39;s Talking SMS" or html =~ "Africa's Talking SMS"
+    assert html =~ "Safaricom Daraja"
+    assert html =~ "Smile ID KYC"
+    assert html =~ "Web Push"
     assert has_element?(view, "a[href='/choose-role']")
-
-    # Rider/driver modules stay out of the admin shell.
-    refute html =~ "Find a stage"
-    refute html =~ "Driver dashboard"
-    refute html =~ "Offer a seat"
-    refute html =~ "Wallet"
-  end
-
-  test "non admins are bounced back to their own view", %{conn: conn, traveler: traveler} do
-    conn =
-      Plug.Test.init_test_session(conn, %{"user_id" => traveler.id, "role" => "traveler"})
-
-    assert {:error, {:redirect, %{to: target}}} = live(conn, "/admin")
-    assert target in ["/explore", "/onboarding?role=traveler"]
   end
 
   test "platform analytics renders the KPIs, funnel, money and switch view", %{
@@ -84,20 +127,33 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Trust &amp; safety"
     assert html =~ "Last 7 days"
 
-    # The admin section keeps the rider/driver switch available.
     assert has_element?(view, "a[href='/choose-role']")
-    assert has_element?(view, "a[href='/admin/analytics']")
-    assert has_element?(view, "a[href='/admin/insights']")
+    assert has_element?(view, "a[href='/admin/driving']")
+    assert has_element?(view, "a[href='/admin/integrations']")
   end
 
-  test "admin settings and insights keep the view switch", %{conn: conn, admin: admin} do
-    {:ok, settings_view, _html} = live(sign_in(conn, admin), "/admin")
-    assert has_element?(settings_view, "a[href='/choose-role']")
-    assert has_element?(settings_view, "a[href='/admin/analytics']")
+  test "all admin modules keep the role switch available", %{conn: conn, admin: admin} do
+    for path <- [
+          "/admin",
+          "/admin/analytics",
+          "/admin/driving",
+          "/admin/riding",
+          "/admin/pricing",
+          "/admin/settings",
+          "/admin/integrations",
+          "/admin/insights"
+        ] do
+      {:ok, view, _html} = live(sign_in(conn, admin), path)
+      assert has_element?(view, "a[href='/choose-role']"), "missing switch on #{path}"
+    end
+  end
 
-    {:ok, insights_view, _html} = live(sign_in(conn, admin), "/admin/insights")
-    assert has_element?(insights_view, "a[href='/choose-role']")
-    assert has_element?(insights_view, "a[href='/admin/analytics']")
+  test "non admins are bounced back to their own view", %{conn: conn, traveler: traveler} do
+    conn =
+      Plug.Test.init_test_session(conn, %{"user_id" => traveler.id, "role" => "traveler"})
+
+    assert {:error, {:redirect, %{to: target}}} = live(conn, "/admin")
+    assert target in ["/explore", "/onboarding?role=traveler"]
   end
 
   test "AI insights render the digest, corridor gaps and flagged bookings", %{
