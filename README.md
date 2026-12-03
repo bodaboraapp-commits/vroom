@@ -39,6 +39,23 @@ mix assets.setup
 mix phx.server        # http://127.0.0.1:4000
 ```
 
+Set `PORT=9111` before `mix phx.server` to run on another port.
+
+### Routes
+
+| URL | What it is |
+| :--- | :--- |
+| `/` | Production landing page (signed-in users go to `/explore`) |
+| `/login` | Phone-OTP sign in |
+| `/explore` | Traveler swipe deck + AI search + seat map |
+| `/driver` / `/driver/create` | Driver dashboard and virtual-stage creator |
+| `/rides/:id` | Handshake PIN, Lipa na Pochi reveal, guarded chat |
+| `/wallet`, `/settings`, `/onboarding`, `/verify` | Commuter account screens |
+| `/admin`, `/admin/insights` | Admin pricing + AI operations |
+| `/trip/:id`, `/track/:token` | Public WhatsApp preview and live tracking |
+| `/preview` | Self-contained design preview (in-memory fixtures, no DB) |
+| `/health` | Unauthenticated JSON health check |
+
 Demo accounts (OTP is printed in the server log in development):
 
 | Role | Phone |
@@ -49,15 +66,37 @@ Demo accounts (OTP is printed in the server log in development):
 | Traveler (Wanjiku, live accepted ride) | `+254722000222` |
 | Traveler (Peter) | `+254733000333` |
 
+## Progressive Web App
+
+* `/manifest.json` (installable, `start_url: /`, 192/512 icons, shortcuts) and
+  `/sw.js` (network-first shell, offline fallback, push + notification click) are
+  served as static assets.
+* `app.js` registers the service worker on localhost and HTTPS, and exposes an
+  install pill via the `PwaInstall` hook (browser prompt on Chrome/Edge, Share →
+  Add to Home Screen hint on iOS).
+* `/offline.html` is a branded offline shell; VAPID keys enable web push match
+  alerts for installed apps.
+* Installability requires HTTPS in production (`localhost` is allowed during
+  development).
+
 ## Tests
 
 ```powershell
-mix test     # 69 context/unit + webhook tests
+mix test     # 95 context, LiveView and webhook tests
 ```
 
 Coverage includes OTP lifecycle, fee funding order, PostGIS matching, seat race
 conditions, expiry refunds, PIN brute-force lock, anti-bypass chat masking,
-idempotent M-Pesa/KYC webhooks, AI heuristics and the admin insights digest.
+idempotent M-Pesa/KYC webhooks, AI heuristics, the admin insights digest, plus
+LiveView coverage for login, explore/seat selection, the ride handshake and the
+driver dashboard.
+
+## Production deploy
+
+* [`Dockerfile`](Dockerfile) + [`docs/DEPLOY_DOCKER.md`](docs/DEPLOY_DOCKER.md) —
+  multi-stage release image, automatic migrations, `/health` probe, PWA notes.
+* [`.env.example`](.env.example) — every required secret/provider variable.
+* [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) — shared-host deployment.
 
 ## Documentation
 
@@ -65,6 +104,8 @@ idempotent M-Pesa/KYC webhooks, AI heuristics and the admin insights digest.
   providers, demo accounts, troubleshooting.
 * [`docs/ROADMAP.md`](docs/ROADMAP.md) — module map, booking/KYC state machines,
   AI feature table, MVP and incremental delivery plan.
+* [`docs/DEPLOY_DOCKER.md`](docs/DEPLOY_DOCKER.md) — production container,
+  migrations, health probe and PWA hosting notes.
 * [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) — GitHub → cPanel pull and
   Elixir host deployment.
 * [`PROJECT_SPEC-v2.md`](PROJECT_SPEC-v2.md) — product + engineering spec.

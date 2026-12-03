@@ -76,7 +76,47 @@ defmodule VirtualStage.Transit do
       %Trip{}
       |> Trip.changeset(attrs)
       |> Repo.insert()
+      |> case do
+        {:ok, trip} ->
+          notify_matching_route_alerts(trip)
+          {:ok, trip}
+
+        error ->
+          error
+      end
     end
+  end
+
+  @doc """
+  Fulfils unfulfilled "Notify Me" route alerts that match a newly published stage
+  and pushes an in-app notification to each waiting traveler.
+
+  This closes the demand loop behind the admin AI digest: an unmatched search on
+  Juja → CBD is flagged `fulfilled` the moment a driver opens that stage.
+  """
+  def notify_matching_route_alerts(%Trip{} = trip) do
+    alerts =
+      Repo.all(
+        from a in RouteAlert,
+          where: a.fulfilled == false,
+          where: a.origin_name == ^trip.origin_name,
+          where: a.destination_name == ^trip.destination_name
+      )
+
+    for alert <- alerts do
+      Repo.update_all(from(a in RouteAlert, where: a.id == ^alert.id), set: [fulfilled: true])
+
+      enqueue_push(alert.traveler_id, %{
+        title: "A stage just opened on your route",
+        body:
+          "#{trip.origin_name} → #{trip.destination_name} at " <>
+            "#{VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} now has " <>
+            "#{trip.available_seats} seat(s).",
+        url: "/trip/#{trip.id}"
+      })
+    end
+
+    {:ok, length(alerts)}
   end
 
   defp get_vehicle!(driver, vehicle_id) do

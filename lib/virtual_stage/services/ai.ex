@@ -37,7 +37,7 @@ defmodule VirtualStage.Services.AI do
   end
 
   @doc "Feature 2 - suggest safe stage landmarks and a fair fuel split per seat."
-  def suggest_stage_and_fuel(origin, destination, distance_km, _opts \\ []) do
+  def suggest_stage_and_fuel(origin, destination, distance_km, opts \\ []) do
     prompt = """
     A Kenyan commuter carpool runs from #{origin} to #{destination}, about
     #{Float.round(distance_km * 1.0, 1)} km. Suggest 3 well-lit safe pickup
@@ -50,7 +50,7 @@ defmodule VirtualStage.Services.AI do
     run(
       "You are a Nairobi commuter safety and cost expert. Output JSON only.",
       prompt,
-      %{timeout: @interactive_timeout},
+      Enum.into(opts, %{timeout: @interactive_timeout}),
       fn ->
         VirtualStage.Services.AI.Local.suggest_stage_and_fuel(origin, destination, distance_km)
       end
@@ -200,7 +200,17 @@ defmodule VirtualStage.Services.AI do
   defp config, do: Application.get_env(:virtual_stage, :ai, [])
 
   defp run(system, user, opts, fallback) do
-    if enabled?() and configured?() do
+    enabled = Map.get(opts, :enabled, nil)
+
+    if is_nil(enabled) do
+      run(system, user, Map.put(opts, :enabled, enabled?()), fallback)
+    else
+      do_run(system, user, opts, enabled, fallback)
+    end
+  end
+
+  defp do_run(system, user, opts, enabled, fallback) do
+    if enabled and configured?() do
       messages = [
         %{role: "system", content: system},
         %{role: "user", content: user}

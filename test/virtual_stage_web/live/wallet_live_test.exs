@@ -1,0 +1,48 @@
+defmodule VirtualStageWeb.WalletLiveTest do
+  use VirtualStageWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias VirtualStage.{Billing, Fixtures, Repo}
+
+  setup do
+    Fixtures.settings!()
+    user = Fixtures.user!(%{wallet_balance_kes: Decimal.new("100.00"), free_traveler_credits: 2})
+    %{user: user}
+  end
+
+  defp sign_in(conn, user) do
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+  end
+
+  test "wallet shows balance, credits and fee configuration", %{conn: conn, user: user} do
+    {:ok, view, html} = live(sign_in(conn, user), "/wallet")
+
+    assert html =~ "Your stage balance"
+    assert html =~ "100.00"
+    assert html =~ "Free traveler swipes"
+    assert has_element?(view, "#topup-form")
+  end
+
+  test "M-Pesa top up credits the wallet exactly once", %{conn: conn, user: user} do
+    {:ok, view, _html} = live(sign_in(conn, user), "/wallet")
+
+    html =
+      view
+      |> form("#topup-form", %{amount: "500"})
+      |> render_submit()
+
+    assert html =~ "Simulate M-Pesa confirmation"
+
+    html = render_click(view, "simulate_mpesa")
+    assert html =~ "Payment received"
+    assert html =~ "600.00"
+
+    assert Decimal.equal?(
+             Repo.get!(VirtualStage.Accounts.User, user.id).wallet_balance_kes,
+             Decimal.new("600.00")
+           )
+
+    assert [_] = Billing.list_transactions(user)
+  end
+end

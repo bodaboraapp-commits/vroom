@@ -26,6 +26,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     ready? = Accounts.driver_ready?(user)
     origin = "Ruiru Stage"
     destination = "Afya Centre CBD"
+    ai_enabled = VirtualStage.Services.AI.enabled?()
 
     default_departure =
       DateTime.add(DateTime.utc_now(), 18 * 3600, :second)
@@ -36,6 +37,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
      socket
      |> assign(:page_title, "Offer a stage")
      |> assign(:user, user)
+     |> assign(:ai_enabled, ai_enabled)
      |> assign(:vehicle, vehicle)
      |> assign(:ready?, ready?)
      |> assign(:seat_options, @seat_options)
@@ -49,7 +51,12 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
      |> assign(:share_copy, nil)
      |> assign(:error, nil)
      |> assign(:stages, RouteCatalog.stages())
-     |> assign_async(:advice, fn -> advise({origin, destination}) end)}
+     |> assign_async(:advice, fn ->
+       case advise({origin, destination}, ai_enabled) do
+         {:ok, result} -> {:ok, %{advice: result}}
+         {:error, reason} -> {:error, reason}
+       end
+     end)}
   end
 
   def handle_info(:maybe_advise, socket) do
@@ -68,7 +75,12 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         |> assign(:origin, origin)
         |> assign(:destination, destination)
         |> assign(:error, nil)
-        |> assign_async(:advice, fn -> advise({origin, destination}) end)
+        |> assign_async(:advice, fn ->
+          case advise({origin, destination}, socket.assigns.ai_enabled) do
+            {:ok, result} -> {:ok, %{advice: result}}
+            {:error, reason} -> {:error, reason}
+          end
+        end)
 
       {:noreply, socket}
     end
@@ -165,10 +177,13 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
   defp nav_path(_, _), do: "/explore"
 
-  defp advise({origin, destination}) do
+  defp advise({origin, destination}, ai_enabled) do
+    IO.puts("ADVISE DEBUG called \#{origin} -> \#{destination} enabled=\#{inspect(ai_enabled)}")
     distance = RouteCatalog.distance_km(stage_point(origin), stage_point(destination))
 
-    VirtualStage.Services.AI.suggest_stage_and_fuel(origin, destination, distance)
+    VirtualStage.Services.AI.suggest_stage_and_fuel(origin, destination, distance,
+      enabled: ai_enabled
+    )
   end
 
   defp stage_point(name) do

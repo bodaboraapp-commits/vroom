@@ -412,6 +412,55 @@ defmodule VirtualStage.TransitTest do
     end
   end
 
+  describe "route alerts (Notify Me)" do
+    test "a new stage fulfils matching alerts and pushes the waiting traveler", context do
+      tomorrow = Date.add(Date.utc_today(), 1)
+
+      {:ok, alert} =
+        Transit.create_route_alert(context.traveler, %{
+          origin_name: "Juja Stage",
+          origin_point: Fixtures.stage_point("Juja Stage"),
+          destination_name: "Afya Centre CBD",
+          destination_point: Fixtures.stage_point("Afya Centre CBD"),
+          desired_time: DateTime.new!(tomorrow, ~T[04:00:00], "Etc/UTC")
+        })
+
+      _trip =
+        Fixtures.named_stage_trip!(
+          context.driver,
+          context.vehicle,
+          "Juja Stage",
+          "Afya Centre CBD"
+        )
+
+      assert Repo.get!(VirtualStage.Transit.RouteAlert, alert.id).fulfilled
+      assert_enqueued(worker: VirtualStage.Workers.PushNotifyWorker)
+    end
+
+    test "alerts for other corridors stay unfulfilled", context do
+      tomorrow = Date.add(Date.utc_today(), 1)
+
+      {:ok, alert} =
+        Transit.create_route_alert(context.traveler, %{
+          origin_name: "Karen Stage",
+          origin_point: Fixtures.stage_point("Karen Stage"),
+          destination_name: "Railways Stage CBD",
+          destination_point: Fixtures.stage_point("Railways Stage CBD"),
+          desired_time: DateTime.new!(tomorrow, ~T[04:00:00], "Etc/UTC")
+        })
+
+      _trip =
+        Fixtures.named_stage_trip!(
+          context.driver,
+          context.vehicle,
+          "Ruiru Stage",
+          "Afya Centre CBD"
+        )
+
+      refute Repo.get!(VirtualStage.Transit.RouteAlert, alert.id).fulfilled
+    end
+  end
+
   describe "completion, ratings and tracking" do
     test "a completed ride can be rated and updates the reviewee average", context do
       trip = Fixtures.trip!(context.driver, context.vehicle)
