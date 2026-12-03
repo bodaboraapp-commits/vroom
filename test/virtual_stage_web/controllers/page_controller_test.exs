@@ -27,6 +27,24 @@ defmodule VirtualStageWeb.PageControllerTest do
     assert html =~ "support@virtualstage.co.ke"
   end
 
+  test "GET / renders the CMS-managed landing copy", %{conn: conn} do
+    alias VirtualStage.Cms
+
+    assert {:ok, _} =
+             Cms.update_contents(%{
+               "tagline" => "Ride together",
+               "hero_headline_1" => "Move together.",
+               "announcement" => "New corridors added this week."
+             })
+
+    conn = get(conn, ~p"/")
+    html = html_response(conn, 200)
+
+    assert html =~ "Ride together"
+    assert html =~ "Move together."
+    assert html =~ "New corridors added this week."
+  end
+
   test "GET / renders the landing page for signed-in commuters instead of redirecting", %{
     conn: conn
   } do

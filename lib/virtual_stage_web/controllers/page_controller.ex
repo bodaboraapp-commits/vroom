@@ -1,7 +1,7 @@
 defmodule VirtualStageWeb.PageController do
   use VirtualStageWeb, :controller
 
-  alias VirtualStage.{Accounts, Billing, RouteCatalog}
+  alias VirtualStage.{Accounts, Billing, Cms, RouteCatalog}
   alias VirtualStage.Billing.PlatformSetting
   alias VirtualStageWeb.RoleRouting
 
@@ -37,6 +37,7 @@ defmodule VirtualStageWeb.PageController do
       |> assign(:first_name, user && first_name(user.full_name))
 
     render(conn, :home,
+      content: Cms.content_map(),
       pricing: pricing(safe_settings()),
       stats: stats(),
       corridors: corridors(),

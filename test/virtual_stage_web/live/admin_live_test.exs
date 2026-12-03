@@ -41,6 +41,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "a[href='/admin/riding']")
     assert has_element?(view, "a[href='/admin/pricing']")
     assert has_element?(view, "a[href='/admin/settings']")
+    assert has_element?(view, "a[href='/admin/cms']")
     assert has_element?(view, "a[href='/admin/integrations']")
     assert has_element?(view, "a[href='/admin/insights']")
     assert html =~ "CO₂ Reduction"
@@ -153,6 +154,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
           "/admin/riding",
           "/admin/pricing",
           "/admin/settings",
+          "/admin/cms",
           "/admin/integrations",
           "/admin/insights"
         ] do
@@ -339,4 +341,25 @@ defmodule VirtualStageWeb.AdminLiveTest do
              "#pricing-form input[name='settings[co2_factor_kg_per_km]']"
            )
   end
+
+  test "the CMS page edits landing copy without a deploy", %{conn: conn, admin: admin} do
+    alias VirtualStage.Cms
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/cms")
+
+    assert html =~ "CMS"
+    assert html =~ "Public site copy"
+    assert has_element?(view, "#cms-form")
+    assert html =~ "Commuter together"
+
+    html =
+      render_submit(view, "save", %{
+        "contents" => %{"tagline" => "Ride together", "hero_headline_1" => "Move together."}
+      })
+
+    assert html =~ "Saved"
+    assert Cms.content_map()["tagline"] == "Ride together"
+    assert Cms.content_map()["hero_headline_1"] == "Move together."
+  end
+
 end

@@ -55,7 +55,7 @@ defmodule VirtualStageWeb.DesktopLayoutTest do
     html = conn |> get(~p"/") |> html_response(200)
 
     assert html =~ "Share the road"
-    assert html =~ "Nairobi commuter carpooling"
+    assert html =~ "Commuter together"
     assert html =~ "lg:grid-cols-[1.05fr_0.95fr]"
 
     # The landing page is a proper long-form marketing page, not just the app shell.

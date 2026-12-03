@@ -18,6 +18,7 @@ defmodule VirtualStageWeb.AdminComponents do
     {:riding, "/admin/riding", "hero-user-group", "Riding"},
     {:pricing, "/admin/pricing", "hero-banknotes", "Pricing"},
     {:settings, "/admin/settings", "hero-cog-6-tooth", "Setting"},
+    {:cms, "/admin/cms", "hero-document-text", "CMS"},
     {:integrations, "/admin/integrations", "hero-link", "Integration"}
   ]
 
