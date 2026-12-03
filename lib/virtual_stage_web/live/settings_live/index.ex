@@ -129,7 +129,6 @@ defmodule VirtualStageWeb.SettingsLive.Index do
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:my-6 lg:min-h-[calc(100dvh-4rem)] lg:max-w-[880px] lg:overflow-hidden lg:rounded-[28px] lg:shadow-lg">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm">
-        <PC.status_bar />
         <div class="mt-4 flex items-center gap-4">
           <PC.avatar
             initials={VirtualStageWeb.ViewModels.initials(@user.full_name)}
@@ -209,7 +208,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
           </.form>
         </section>
 
-        <section class="mt-6">
+        <section :if={@role == "driver"} class="mt-6">
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold text-brand-slate">Vehicle</h2>
             <span class="rounded-full bg-app-mist px-2.5 py-1 text-xs text-muted">
@@ -300,8 +299,8 @@ defmodule VirtualStageWeb.SettingsLive.Index do
         </section>
 
         <section class="mt-6">
-          <a
-            href="/verify"
+          <.link
+            navigate="/verify"
             class="flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
           >
             <span class="flex items-center gap-2">
@@ -309,17 +308,17 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               Selfie verification
             </span>
             <span class="text-xs text-muted">{@user.kyc_status}</span>
-          </a>
-          <a
+          </.link>
+          <.link
             :if={@user.role == :admin}
-            href="/admin"
+            navigate="/admin"
             class="mt-2 flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
           >
             <span class="flex items-center gap-2">
               <.icon name="hero-cog-6-tooth" class="size-4 text-brand-cyan-deep" /> Admin center
             </span>
             <.icon name="hero-chevron-right" class="size-4 text-slate-400" />
-          </a>
+          </.link>
         </section>
 
         <a
