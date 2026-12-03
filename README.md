@@ -47,18 +47,28 @@ $env:PATH = "$PWD\.runtime\pgsql\bin;$env:PATH"
 
 # 2. install, migrate, seed, run
 mix deps.get
-mix ecto.setup
+mix ecto.setup              # database: vroom @ 127.0.0.1:5432
 mix assets.setup
 mix phx.server        # http://127.0.0.1:4000
 ```
 
 Set `PORT=9111` before `mix phx.server` to run on another port.
 
+For a **tester/demo instance** with no external credentials, start with demo mode:
+
+```powershell
+$env:VROOM_DEMO_MODE="1"
+$env:PORT="9111"
+mix phx.server   # OTP shown on the login screen, simulated M-Pesa/KYC/routing
+```
+
+See [docs/TESTER_GUIDE.md](docs/TESTER_GUIDE.md) for the full traveller test script.
+
 ### Routes
 
 | URL | What it is |
 | :--- | :--- |
-| `/` | Production landing page (signed-in users go to `/explore`) |
+| `/` | Public landing page (signed-in users see a Dashboard button instead of Sign in) |
 | `/login` | Phone-OTP sign in |
 | `/explore` | Traveler swipe deck + AI search + seat map |
 | `/driver` / `/driver/create` | Driver dashboard and virtual-stage creator |
@@ -69,7 +79,7 @@ Set `PORT=9111` before `mix phx.server` to run on another port.
 | `/preview` | Self-contained design preview (in-memory fixtures, no DB) |
 | `/health` | Unauthenticated JSON health check |
 
-Demo accounts (OTP is printed in the server log in development):
+Demo accounts (in demo mode the OTP is also shown on the login screen; otherwise it is printed in the server log):
 
 | Role | Phone |
 | :--- | :--- |

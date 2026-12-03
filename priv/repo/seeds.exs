@@ -378,6 +378,44 @@ _fatuma_later_trip =
     women_only: false
   })
 
+# One shared Ruiru -> Afya Centre CBD stage per driver so the default traveler
+# search (tomorrow, Ruiru -> Afya Centre CBD) shows all four drivers in one deck.
+_achieng_shared_trip =
+  Seeds.upsert_trip!(achieng, achieng_vehicle, %{
+    origin_name: "Ruiru Stage",
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage("Ruiru Stage")),
+    destination_name: "Afya Centre CBD",
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage("Afya Centre CBD")),
+    departure_time: Seeds.at_utc(tomorrow, 4, 5),
+    fuel_share_price_kes: "140.00",
+    open_seat_positions: ["front_left", "rear_right", "rear_middle"],
+    women_only: false
+  })
+
+_kevin_shared_trip =
+  Seeds.upsert_trip!(kevin, kevin_vehicle, %{
+    origin_name: "Ruiru Stage",
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage("Ruiru Stage")),
+    destination_name: "Afya Centre CBD",
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage("Afya Centre CBD")),
+    departure_time: Seeds.at_utc(tomorrow, 4, 20),
+    fuel_share_price_kes: "150.00",
+    open_seat_positions: ["front_left", "rear_right", "rear_left"],
+    women_only: false
+  })
+
+_fatuma_shared_trip =
+  Seeds.upsert_trip!(fatuma, fatuma_vehicle, %{
+    origin_name: "Ruiru Stage",
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage("Ruiru Stage")),
+    destination_name: "Afya Centre CBD",
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage("Afya Centre CBD")),
+    departure_time: Seeds.at_utc(tomorrow, 4, 40),
+    fuel_share_price_kes: "160.00",
+    open_seat_positions: ["front_left", "rear_right", "rear_middle", "rear_left"],
+    women_only: false
+  })
+
 IO.puts("""
 Vroom seed complete.
 

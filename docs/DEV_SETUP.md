@@ -18,7 +18,7 @@ Verify:
 
 ```powershell
 $env:PATH = "$PWD\.runtime\pgsql\bin;$env:PATH"
-psql -h 127.0.0.1 -U postgres -d virtual_stage_dev -c "select postgis_version();"
+psql -h 127.0.0.1 -U postgres -d vroom -c "select postgis_version();"
 ```
 
 Portable install details (already provisioned, for reproducibility):
@@ -28,7 +28,7 @@ Portable install details (already provisioned, for reproducibility):
 | Binaries | `.runtime/pgsql` (PostgreSQL 16.9 + PostGIS 3.7 bundle merged in) |
 | Data directory | `.runtime/pgdata` (`initdb ... -U postgres -A trust -E UTF8 --locale=C`) |
 | Host / port | `127.0.0.1:5432`, user `postgres`, trust auth |
-| Databases | `virtual_stage_dev`, `virtual_stage_test` (both have `CREATE EXTENSION postgis`) |
+| Databases | `vroom` (development), `virtual_stage_test` (tests) — both have `CREATE EXTENSION postgis` |
 
 The PostGIS bundle needs `libgeos_c`, `libproj`, `libprotobuf-c`, `libxml2`,
 `libstdc++`, `libgcc`, `libwinpthread` and a curl build without nghttp2/brotli in
@@ -46,7 +46,7 @@ clean `.runtime/` unless you intend to repeat the merge.
 ```powershell
 mix deps.get                 # first time only (needs network: Hex + GitHub)
 mix assets.setup             # first time only (downloads tailwind/esbuild binaries)
-mix ecto.migrate             # dev database
+mix ecto.migrate             # dev database: vroom
 mix test                     # all tests (uses virtual_stage_test)
 ```
 

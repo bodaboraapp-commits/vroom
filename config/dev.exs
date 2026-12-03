@@ -8,7 +8,7 @@ config :virtual_stage, VirtualStage.Repo,
   password: "postgres",
   hostname: "127.0.0.1",
   port: 5432,
-  database: "virtual_stage_dev",
+  database: "vroom",
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
