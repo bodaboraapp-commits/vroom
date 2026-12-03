@@ -11,8 +11,8 @@ defmodule VirtualStageWeb.DesktopLayoutTest do
     %{user: user}
   end
 
-  defp sign_in(conn, user) do
-    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+  defp sign_in(conn, user, role \\ "traveler") do
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => role})
   end
 
   test "signed-in screens render the desktop app shell alongside the mobile chrome", %{
@@ -21,17 +21,26 @@ defmodule VirtualStageWeb.DesktopLayoutTest do
   } do
     {:ok, _view, html} = live(sign_in(conn, user), "/wallet")
 
-    # Desktop chrome: persistent navigation + top bar.
+    # Desktop chrome: persistent navigation + top bar, scoped to the rider view.
     assert html =~ "desktop-app"
-    assert html =~ "Driver dashboard"
-    assert html =~ "Offer a seat"
     assert html =~ "Find a stage"
+    refute html =~ "Driver dashboard"
+    refute html =~ "Offer a seat"
     assert html =~ "Sign out"
     assert html =~ "Wanjiku Kamau"
 
     # The original mobile navigation is still in the markup; CSS hides it on lg.
     assert html =~ "app-mobile-nav"
     assert html =~ "Your stage balance"
+  end
+
+  test "a driver sees the driver modules and no rider navigation", %{conn: conn} do
+    %{driver: driver} = Fixtures.driver!()
+    {:ok, _view, html} = live(sign_in(conn, driver, "driver"), "/driver")
+
+    assert html =~ "Driver dashboard"
+    assert html =~ "Offer a seat"
+    refute html =~ "Find a stage"
   end
 
   test "the login screen is a split layout on desktop", %{conn: conn} do

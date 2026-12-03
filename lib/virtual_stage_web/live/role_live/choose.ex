@@ -11,6 +11,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
 
   alias VirtualStage.{Accounts, Billing, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
+  alias VirtualStageWeb.RoleRouting
 
   def mount(_params, _session, socket) do
     user = socket.assigns.current_user
@@ -25,39 +26,15 @@ defmodule VirtualStageWeb.RoleLive.Choose do
      |> assign(:active_ride, Transit.active_ride_for(user))
      |> assign(:driver_ready?, Accounts.driver_ready?(user))
      |> assign(:driver_steps, driver_steps(user, vehicle))
-     |> assign(:profile_complete?, not incomplete_profile?(user))}
+     |> assign(:profile_complete?, not RoleRouting.incomplete_profile?(user))}
   end
 
   def handle_event("choose_traveler", _params, socket) do
-    {:noreply, push_navigate(socket, to: traveler_path(socket.assigns))}
+    {:noreply, redirect(socket, to: "/auth/role?role=traveler")}
   end
 
   def handle_event("choose_driver", _params, socket) do
-    {:noreply, push_navigate(socket, to: driver_path(socket.assigns))}
-  end
-
-  defp traveler_path(assigns) do
-    cond do
-      not assigns.profile_complete? -> "/onboarding?role=traveler"
-      assigns.active_ride -> "/rides/#{assigns.active_ride.id}"
-      true -> "/explore"
-    end
-  end
-
-  defp driver_path(assigns) do
-    cond do
-      not assigns.profile_complete? ->
-        "/onboarding?role=driver"
-
-      assigns.user.kyc_status != :verified ->
-        "/verify?next=driver"
-
-      is_nil(assigns.vehicle) or is_nil(assigns.user.pochi_phone_number) ->
-        "/onboarding?role=driver"
-
-      true ->
-        "/driver"
-    end
+    {:noreply, redirect(socket, to: "/auth/role?role=driver")}
   end
 
   defp driver_steps(user, vehicle) do
@@ -66,10 +43,6 @@ defmodule VirtualStageWeb.RoleLive.Choose do
       %{label: "Vehicle details", ok: not is_nil(vehicle)},
       %{label: "Lipa na Pochi number", ok: not is_nil(user.pochi_phone_number)}
     ]
-  end
-
-  defp incomplete_profile?(%{full_name: full_name, vibe_tags: vibes}) do
-    full_name in [nil, "", "New commuter"] or vibes in [nil, []]
   end
 
   defp first_name(nil), do: "commuter"

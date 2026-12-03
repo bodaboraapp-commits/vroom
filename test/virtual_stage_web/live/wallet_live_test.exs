@@ -12,7 +12,7 @@ defmodule VirtualStageWeb.WalletLiveTest do
   end
 
   defp sign_in(conn, user) do
-    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "traveler"})
   end
 
   test "wallet shows balance, credits and fee configuration", %{conn: conn, user: user} do

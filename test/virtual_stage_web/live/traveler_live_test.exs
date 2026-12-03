@@ -23,7 +23,7 @@ defmodule VirtualStageWeb.TravelerLiveTest do
   end
 
   defp sign_in(conn, user) do
-    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "traveler"})
   end
 
   test "explore renders the swipe deck for a matching corridor", %{

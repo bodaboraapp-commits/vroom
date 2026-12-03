@@ -37,18 +37,30 @@ defmodule VirtualStageWeb.Router do
       live "/choose-role", RoleLive.Choose, :index
     end
 
-    # --- signed-in commuter screens ----------------------------------------
+    # --- shared signed-in screens (both views) ----------------------------
     live_session :authenticated,
       on_mount: [{UserAuth, :ensure_authenticated}],
       layout: {VirtualStageWeb.Layouts, :desktop} do
       live "/verify", KycLive.Verify, :index
       live "/onboarding", OnboardingLive.Setup, :index
-      live "/explore", TravelerLive.Explore, :index
-      live "/driver/create", DriverLive.CreateTrip, :new
-      live "/driver", DriverLive.Dashboard, :index
-      live "/rides/:id", RideLive.Active, :show
       live "/wallet", WalletLive.Index, :index
       live "/settings", SettingsLive.Index, :index
+    end
+
+    # --- rider-only modules -----------------------------------------------
+    live_session :traveler,
+      on_mount: [{UserAuth, :ensure_authenticated}, {UserAuth, {:ensure_role, :traveler}}],
+      layout: {VirtualStageWeb.Layouts, :desktop} do
+      live "/explore", TravelerLive.Explore, :index
+      live "/rides/:id", RideLive.Active, :show
+    end
+
+    # --- driver-only modules ----------------------------------------------
+    live_session :driver,
+      on_mount: [{UserAuth, :ensure_authenticated}, {UserAuth, {:ensure_role, :driver}}],
+      layout: {VirtualStageWeb.Layouts, :desktop} do
+      live "/driver/create", DriverLive.CreateTrip, :new
+      live "/driver", DriverLive.Dashboard, :index
     end
 
     # --- admin --------------------------------------------------------------
@@ -61,6 +73,7 @@ defmodule VirtualStageWeb.Router do
 
     # --- controllers --------------------------------------------------------
     get "/auth/confirm", SessionController, :confirm
+    get "/auth/role", SessionController, :choose_role
     delete "/logout", SessionController, :delete
     get "/logout", SessionController, :delete
     post "/webhooks/kyc", WebhookController, :smile_id

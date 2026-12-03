@@ -149,9 +149,9 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm">
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
@@ -186,7 +186,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         </div>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <div
           :if={!@ready?}
           class="mb-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200"
@@ -372,7 +372,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         </div>
       </div>
 
-      <PC.bottom_nav active={:drive} />
+      <PC.bottom_nav active={:drive} role={@role} />
     </div>
     """
   end

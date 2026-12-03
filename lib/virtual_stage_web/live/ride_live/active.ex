@@ -413,9 +413,9 @@ defmodule VirtualStageWeb.RideLive.Active do
       assign(assigns, :chat_open?, assigns.booking.status in [:accepted, :in_transit, :completed])
 
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm">
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <PC.status_bar />
 
         <div class="mt-3 flex items-start justify-between">
@@ -446,7 +446,7 @@ defmodule VirtualStageWeb.RideLive.Active do
         </div>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <div
           :if={@booking.status == :pending_payment}
           class="rounded-3xl bg-amber-50 p-4 ring-1 ring-amber-200"
@@ -688,7 +688,7 @@ defmodule VirtualStageWeb.RideLive.Active do
       >
       </div>
 
-      <PC.bottom_nav active={:ride} />
+      <PC.bottom_nav active={:ride} role={@role} />
     </div>
     """
   end

@@ -29,4 +29,64 @@ defmodule VirtualStageWeb.SessionControllerTest do
     assert redirected_to(conn) == "/login"
     refute get_session(conn, "user_id")
   end
+
+  test "choosing the rider view persists it and opens explore", %{conn: conn} do
+    user = Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => user.id})
+      |> get("/auth/role?role=traveler")
+
+    assert get_session(conn, "role") == "traveler"
+    assert redirected_to(conn) == "/explore"
+  end
+
+  test "choosing the driver view sends an incomplete driver to setup", %{conn: conn} do
+    user =
+      Fixtures.user!(%{
+        full_name: "Brian Mwangi",
+        vibe_tags: ["Quiet Ride"],
+        kyc_status: :verified
+      })
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => user.id})
+      |> get("/auth/role?role=driver")
+
+    assert get_session(conn, "role") == "driver"
+    assert redirected_to(conn) == "/onboarding?role=driver"
+  end
+
+  test "a fully setup driver opens the driver console", %{conn: conn} do
+    %{driver: driver} = Fixtures.driver!()
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => driver.id})
+      |> get("/auth/role?role=driver")
+
+    assert get_session(conn, "role") == "driver"
+    assert redirected_to(conn) == "/driver"
+  end
+
+  test "an invalid role returns to the chooser", %{conn: conn} do
+    user = Fixtures.user!()
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => user.id})
+      |> get("/auth/role?role=admin")
+
+    assert redirected_to(conn) == "/choose-role"
+    refute get_session(conn, "role")
+  end
+
+  test "anonymous visitors cannot choose a view", %{conn: conn} do
+    conn = get(conn, "/auth/role?role=traveler")
+
+    assert redirected_to(conn) == "/login"
+    refute get_session(conn, "role")
+  end
 end

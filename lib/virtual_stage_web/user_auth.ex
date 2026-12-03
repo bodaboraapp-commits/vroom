@@ -12,6 +12,7 @@ defmodule VirtualStageWeb.UserAuth do
 
   alias VirtualStage.Accounts
   alias VirtualStage.Accounts.User
+  alias VirtualStageWeb.RoleRouting
 
   @session_key "user_id"
   @token_salt "virtual stage user login"
@@ -78,6 +79,49 @@ defmodule VirtualStageWeb.UserAuth do
     end
   end
 
+  @doc """
+  Guards a role-scoped live session (`:traveler` or `:driver`).
+
+  A commuter with no chosen view is sent to the role chooser; a commuter in the
+  other view is sent back to their own home instead of seeing this module.
+  Administrators bypass the split so they can operate both sides.
+  """
+  def on_mount({:ensure_role, required}, _params, session, socket) do
+    socket = mount_user(socket, session)
+    user = socket.assigns[:current_user]
+    role = socket.assigns[:role] || session["role"]
+    required = Atom.to_string(required)
+
+    cond do
+      is_nil(user) ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Virtual Stage.")
+         |> redirect(to: "/login")}
+
+      user.role == :admin ->
+        {:cont, assign_new(socket, :role, fn -> role end)}
+
+      is_nil(role) ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(:info, "Pick rider or driver to continue.")
+         |> redirect(to: "/choose-role")}
+
+      role == required ->
+        {:cont, socket}
+
+      true ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(
+           :info,
+           "Your app is in #{RoleRouting.label(role)} view. Switch views in Settings."
+         )
+         |> redirect(to: RoleRouting.home_path(user, role))}
+    end
+  end
+
   def on_mount(:ensure_admin, _params, session, socket) do
     socket = mount_user(socket, session)
 
@@ -85,11 +129,11 @@ defmodule VirtualStageWeb.UserAuth do
       %User{role: :admin} ->
         {:cont, socket}
 
-      %User{} ->
+      %User{} = user ->
         {:halt,
          socket
          |> Phoenix.LiveView.put_flash(:error, "That area is for Virtual Stage administrators.")
-         |> redirect(to: "/explore")}
+         |> redirect(to: RoleRouting.home_path(user, session["role"]))}
 
       nil ->
         {:halt,
@@ -109,5 +153,6 @@ defmodule VirtualStageWeb.UserAuth do
     socket
     |> assign_new(:current_user, fn -> user end)
     |> assign_new(:current_scope, fn -> %{user: user} end)
+    |> assign_new(:role, fn -> session["role"] end)
   end
 end

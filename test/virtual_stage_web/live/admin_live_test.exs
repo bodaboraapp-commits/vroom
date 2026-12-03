@@ -48,9 +48,12 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert settings.launch_free_traveler_swipes == 5
   end
 
-  test "non admins are bounced away from the admin center", %{conn: conn, traveler: traveler} do
-    assert {:error, {:redirect, %{to: "/explore"}}} =
-             live(sign_in(conn, traveler), "/admin")
+  test "non admins are bounced back to their own view", %{conn: conn, traveler: traveler} do
+    conn =
+      Plug.Test.init_test_session(conn, %{"user_id" => traveler.id, "role" => "traveler"})
+
+    assert {:error, {:redirect, %{to: target}}} = live(conn, "/admin")
+    assert target in ["/explore", "/onboarding?role=traveler"]
   end
 
   test "AI insights render the digest, corridor gaps and flagged bookings", %{

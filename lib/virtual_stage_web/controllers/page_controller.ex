@@ -3,6 +3,7 @@ defmodule VirtualStageWeb.PageController do
 
   alias VirtualStage.{Accounts, Billing, RouteCatalog}
   alias VirtualStage.Billing.PlatformSetting
+  alias VirtualStageWeb.RoleRouting
 
   @doc """
   Public marketing site entry point.
@@ -19,7 +20,7 @@ defmodule VirtualStageWeb.PageController do
       user_id ->
         case Accounts.get_user(user_id) do
           nil -> render_landing(conn)
-          user -> redirect(conn, to: signed_in_path(user))
+          user -> redirect(conn, to: RoleRouting.home_path(user, get_session(conn, "role")))
         end
     end
   end
@@ -146,11 +147,4 @@ defmodule VirtualStageWeb.PageController do
     ]
   end
 
-  defp signed_in_path(user) do
-    cond do
-      user.full_name in [nil, "", "New commuter"] -> "/onboarding"
-      user.vibe_tags in [nil, []] -> "/onboarding"
-      true -> "/explore"
-    end
-  end
 end

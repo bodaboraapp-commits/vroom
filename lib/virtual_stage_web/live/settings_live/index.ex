@@ -126,7 +126,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:my-6 lg:min-h-[calc(100dvh-4rem)] lg:max-w-[880px] lg:overflow-hidden lg:rounded-[28px] lg:shadow-lg">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm">
         <PC.status_bar />
@@ -249,6 +249,28 @@ defmodule VirtualStageWeb.SettingsLive.Index do
         </section>
 
         <section class="mt-6">
+          <h2 class="font-display text-base font-bold text-brand-slate">App mode</h2>
+          <div class="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
+            <div>
+              <p class="text-sm font-semibold text-brand-slate">
+                {if @role == "driver", do: "Driver view", else: "Rider view"}
+              </p>
+              <p class="text-xs text-muted">
+                {if @role == "driver",
+                  do: "You only see driver modules in the app.",
+                  else: "You only see rider modules in the app."}
+              </p>
+            </div>
+            <a
+              href={"/auth/role?role=" <> (if @role == "driver", do: "traveler", else: "driver")}
+              class="min-h-11 shrink-0 rounded-full bg-brand-slate px-4 py-3 text-xs font-semibold text-white"
+            >
+              {if @role == "driver", do: "Switch to rider", else: "Switch to driver"}
+            </a>
+          </div>
+        </section>
+
+        <section class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Notifications</h2>
           <div class="mt-2 flex items-center justify-between rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <div>
@@ -304,7 +326,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
         </a>
       </div>
 
-      <PC.bottom_nav active={:home} />
+      <PC.bottom_nav active={:home} role={@role} />
     </div>
     """
   end

@@ -668,7 +668,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         </div>
       </div>
 
-      <PC.bottom_nav active={:explore} />
+      <PC.bottom_nav active={:explore} role={@role} />
     </div>
     """
   end

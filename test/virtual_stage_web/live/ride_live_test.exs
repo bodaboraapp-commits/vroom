@@ -29,7 +29,7 @@ defmodule VirtualStageWeb.RideLiveTest do
   end
 
   defp sign_in(conn, user) do
-    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "traveler"})
   end
 
   test "the traveler sees the handshake PIN but not the Pochi number before verification",

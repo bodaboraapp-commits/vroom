@@ -28,7 +28,7 @@ defmodule VirtualStageWeb.DriverLiveTest do
   end
 
   defp sign_in(conn, user) do
-    conn |> Plug.Test.init_test_session(%{"user_id" => user.id})
+    conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "driver"})
   end
 
   test "the driver dashboard lists incoming match requests", %{

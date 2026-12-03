@@ -423,7 +423,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         </form>
       </div>
 
-      <PC.bottom_nav active={:drive} />
+      <PC.bottom_nav active={:drive} role={@role} />
     </div>
     """
   end

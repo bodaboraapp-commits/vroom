@@ -126,7 +126,7 @@ defmodule VirtualStageWeb.PreviewComponents do
   def status_bar(assigns) do
     ~H"""
     <div class={[
-      "flex items-center justify-between px-6 pt-3 text-xs font-semibold text-white",
+      "app-status-bar flex items-center justify-between px-6 pt-3 text-xs font-semibold text-white",
       @class
     ]}>
       <span class="tabular-nums tracking-wide">7:02</span>
@@ -1086,22 +1086,44 @@ defmodule VirtualStageWeb.PreviewComponents do
     """
   end
 
-  @doc "Bottom thumb-zone navigation."
+  @doc "Bottom thumb-zone navigation, scoped to the chosen rider/driver view."
   attr :active, :atom, default: :home
+  attr :role, :string, default: nil
 
   def bottom_nav(assigns) do
-    assigns =
-      assign(assigns, :tabs, [
-        {:home, "hero-home", "Home"},
-        {:explore, "hero-map", "Explore"},
-        {:ride, "hero-key", "Ride"},
-        {:drive, "hero-car", "Drive"},
-        {:wallet, "hero-wallet", "Wallet"}
-      ])
+    tabs =
+      case assigns[:role] do
+        "traveler" ->
+          [
+            {:home, "hero-home", "Home"},
+            {:explore, "hero-map", "Explore"},
+            {:ride, "hero-key", "Ride"},
+            {:wallet, "hero-wallet", "Wallet"}
+          ]
+
+        "driver" ->
+          [
+            {:home, "hero-home", "Home"},
+            {:drive, "hero-truck", "Drive"},
+            {:create, "hero-plus", "Offer"},
+            {:wallet, "hero-wallet", "Wallet"}
+          ]
+
+        _ ->
+          [
+            {:home, "hero-home", "Home"},
+            {:explore, "hero-map", "Explore"},
+            {:ride, "hero-key", "Ride"},
+            {:drive, "hero-car", "Drive"},
+            {:wallet, "hero-wallet", "Wallet"}
+          ]
+      end
+
+    assigns = assign(assigns, :tabs, tabs)
 
     ~H"""
-    <nav class="border-t border-slate-200/70 bg-white/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur">
-      <div class="grid grid-cols-5">
+    <nav class="app-mobile-nav border-t border-slate-200/70 bg-white/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur">
+      <div class={["grid", length(@tabs) == 4 && "grid-cols-4" || "grid-cols-5"]}>
         <button
           :for={{screen, icon, label} <- @tabs}
           type="button"

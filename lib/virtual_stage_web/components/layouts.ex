@@ -9,8 +9,268 @@ defmodule VirtualStageWeb.Layouts do
   use VirtualStageWeb, :html
 
   alias Phoenix.LiveView.JS
+  alias VirtualStageWeb.PreviewComponents
 
   embed_templates "layouts/*"
+
+  @doc """
+  Desktop application shell.
+
+  Wraps every signed-in LiveView with a persistent navigation sidebar and a
+  compact top bar on large screens. On phones the shell is transparent: the
+  existing mobile screen renders edge-to-edge exactly as before.
+  """
+  attr :current_user, :map, default: nil
+  attr :page_title, :string, default: "Virtual Stage"
+  attr :inner_content, :any, default: nil
+  attr :role, :string, default: nil
+
+  def desktop(assigns) do
+    admin? = match?(%{role: :admin}, assigns[:current_user])
+    role = assigns[:role]
+    other_role = if role == "driver", do: "traveler", else: "driver"
+
+    assigns =
+      assigns
+      |> assign(:section, section_for(assigns[:page_title]))
+      |> assign(:initials, initials(assigns[:current_user]))
+      |> assign(:admin?, admin?)
+      |> assign(:role, role)
+      |> assign(:traveler_view?, admin? or role in [nil, "traveler"])
+      |> assign(:driver_view?, admin? or role in [nil, "driver"])
+      |> assign(:role_label, role_label(admin?, role))
+      |> assign(:switch_role, other_role)
+      |> assign(:switch_label, if(other_role == "driver", do: "Switch to driver view", else: "Switch to rider view"))
+
+    ~H"""
+    <div class="desktop-app min-h-[100dvh] bg-[#EEF2F7] lg:flex">
+      <aside class="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[268px] lg:flex-col lg:bg-[#0F172A] lg:text-white">
+        <div class="flex items-center gap-2.5 px-5 pt-6 pb-5">
+          <PreviewComponents.brand_mark class="size-10" />
+          <div>
+            <p class="font-display text-base font-bold leading-none">Virtual Stage</p>
+            <p class="mt-1 text-xs text-white/45">Commute together</p>
+          </div>
+        </div>
+
+        <nav class="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+          <div :if={@traveler_view?}>
+            <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
+              Travel
+            </p>
+            <.desktop_nav_link
+              href="/explore"
+              icon="hero-map"
+              label="Find a stage"
+              active={@section == :explore}
+            />
+          </div>
+
+          <div :if={@driver_view?}>
+            <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
+              Drive
+            </p>
+            <.desktop_nav_link
+              href="/driver"
+              icon="hero-truck"
+              label="Driver dashboard"
+              active={@section == :drive}
+            />
+            <.desktop_nav_link
+              href="/driver/create"
+              icon="hero-plus"
+              label="Offer a stage"
+              active={@section == :create}
+            />
+          </div>
+
+          <div>
+            <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
+              Account
+            </p>
+            <.desktop_nav_link
+              href="/wallet"
+              icon="hero-wallet"
+              label="Wallet"
+              active={@section == :wallet}
+            />
+            <.desktop_nav_link
+              href="/settings"
+              icon="hero-user-circle"
+              label="Settings"
+              active={@section == :settings}
+            />
+            <.desktop_nav_link
+              href="/verify"
+              icon="hero-shield-check"
+              label="Verify identity"
+              active={@section == :verify}
+            />
+          </div>
+
+          <div :if={@admin?}>
+            <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
+              Admin
+            </p>
+            <.desktop_nav_link
+              href="/admin"
+              icon="hero-cog-6-tooth"
+              label="Pricing & settings"
+              active={@section == :admin}
+            />
+            <.desktop_nav_link
+              href="/admin/insights"
+              icon="hero-sparkles"
+              label="AI insights"
+              active={@section == :insights}
+            />
+          </div>
+        </nav>
+
+        <div class="mx-3 mb-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+          <div class="flex items-center gap-2.5">
+            <span class="grid size-9 place-items-center rounded-full bg-brand-cyan font-display text-xs font-bold text-callout-navy">
+              {@initials}
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-white">
+                {(@current_user && @current_user.full_name) || "Commuter"}
+              </p>
+              <p class="truncate text-xs text-white/45">
+                {@role_label}
+              </p>
+            </div>
+          </div>
+          <a
+            href={"/auth/role?role=" <> @switch_role}
+            class="mt-3 flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-cyan/15 text-xs font-semibold text-brand-cyan ring-1 ring-brand-cyan/25 transition hover:bg-brand-cyan/25"
+          >
+            <.icon name="hero-arrow-path" class="size-3.5" /> {@switch_label}
+          </a>
+          <div class="mt-1.5 grid grid-cols-2 gap-1.5">
+            <a
+              href="/preview"
+              class="flex min-h-9 items-center justify-center gap-1 rounded-xl bg-white/5 text-xs font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10"
+            >
+              <.icon name="hero-eye" class="size-3.5" /> Preview
+            </a>
+            <a
+              href="/logout"
+              class="flex min-h-9 items-center justify-center gap-1 rounded-xl bg-white/5 text-xs font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10"
+            >
+              <.icon name="hero-arrow-left" class="size-3.5" /> Sign out
+            </a>
+          </div>
+        </div>
+
+        <p class="px-5 pb-5 text-xs text-white/25">Phoenix LiveView · PWA ready</p>
+      </aside>
+
+      <div class="flex min-h-[100dvh] flex-1 flex-col lg:min-w-0 lg:pl-[268px]">
+        <header class="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-8 backdrop-blur lg:flex">
+          <div class="min-w-0">
+            <p class="text-xs font-medium tracking-wide text-muted">
+              Virtual Stage{(@current_user && @current_user.role == :admin && " · Admin") ||
+                " · Commuter app"}
+            </p>
+            <h1 class="truncate font-display text-lg font-bold text-brand-slate">
+              {@page_title || "Virtual Stage"}
+            </h1>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <a
+              :if={@traveler_view?}
+              href="/explore"
+              class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-cyan-soft px-4 text-xs font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/25 transition hover:bg-brand-cyan/20"
+            >
+              <.icon name="hero-map" class="size-4" /> Find a stage
+            </a>
+            <a
+              :if={@driver_view?}
+              href="/driver/create"
+              class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-slate px-4 text-xs font-semibold text-white transition hover:bg-[#344253]"
+            >
+              <.icon name="hero-plus" class="size-4" /> Offer a seat
+            </a>
+          </div>
+        </header>
+
+        <div class="flex-1">{@inner_content}</div>
+      </div>
+
+      <div
+        id="vs-pwa-install-desktop"
+        phx-hook="PwaInstall"
+        hidden
+        class="fixed right-5 bottom-5 z-40 translate-y-4 opacity-0 transition-all duration-300"
+      >
+        <button
+          data-install
+          type="button"
+          class="flex min-h-12 items-center gap-2 rounded-full bg-callout-navy px-4 text-sm font-semibold text-white shadow-float ring-1 ring-white/10 transition active:scale-95"
+        >
+          <.icon name="hero-arrow-up-tray" class="size-4 text-brand-cyan" /> Install app
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  attr :href, :string, required: true
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+  attr :active, :boolean, default: false
+
+  defp desktop_nav_link(assigns) do
+    ~H"""
+    <a
+      href={@href}
+      class={[
+        "flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition",
+        @active && "bg-brand-cyan text-callout-navy shadow-sm",
+        !@active && "text-white/65 hover:bg-white/5 hover:text-white"
+      ]}
+    >
+      <.icon name={@icon} class="size-4 shrink-0" />
+      <span class="truncate">{@label}</span>
+    </a>
+    """
+  end
+
+  defp role_label(true, _role), do: "Administrator"
+  defp role_label(false, "driver"), do: "Driver account"
+  defp role_label(false, "traveler"), do: "Rider account"
+  defp role_label(false, _role), do: "Verified commuter"
+
+  defp section_for(title) do
+    cond do
+      is_nil(title) -> :explore
+      String.contains?(title, "Find your stage") -> :explore
+      String.contains?(title, "Your ride") -> :explore
+      String.contains?(title, "Driver dashboard") -> :drive
+      String.contains?(title, "Offer a stage") -> :create
+      String.contains?(title, "Wallet") -> :wallet
+      String.contains?(title, "Settings") -> :settings
+      String.contains?(title, "Verify") -> :verify
+      String.contains?(title, "profile") -> :settings
+      String.contains?(title, "Admin") -> :admin
+      String.contains?(title, "AI insights") -> :insights
+      true -> :explore
+    end
+  end
+
+  defp initials(nil), do: "VS"
+
+  defp initials(%{full_name: nil}), do: "VS"
+
+  defp initials(%{full_name: name}) do
+    name
+    |> String.split(" ", trim: true)
+    |> Enum.take(2)
+    |> Enum.map_join(&String.first/1)
+    |> String.upcase()
+  end
 
   @doc """
   Renders the app canvas around a screen.
