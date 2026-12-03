@@ -233,7 +233,7 @@ defmodule VirtualStage.Insights do
           "Unmatched demand",
           current.unmatched_demand_ratio,
           prev(previous, :unmatched_demand_ratio),
-          :percent
+          :multiple
         ),
         kpi_metric(
           :refund_rate,
@@ -461,7 +461,9 @@ defmodule VirtualStage.Insights do
   defp percent_change(value, previous), do: round((value - previous) / previous * 100)
 
   defp percentage_points(_value, nil, _format), do: nil
-  defp percentage_points(_value, _previous, format) when format not in [:percent, :rate], do: nil
+
+  defp percentage_points(_value, _previous, format)
+       when format not in [:percent, :rate, :multiple], do: nil
 
   defp percentage_points(value, previous, _format) do
     Float.round((value - previous) / 1, 1)
@@ -707,8 +709,13 @@ defmodule VirtualStage.Insights do
   defp with_trends(metrics, trends) do
     Enum.map(metrics, fn metric ->
       case Map.get(trends, metric.key) do
-        nil -> metric
-        series -> Map.put(metric, :trend, series)
+        nil ->
+          metric
+
+        %{values: values, labels: labels} ->
+          metric
+          |> Map.put(:trend, values)
+          |> Map.put(:trend_labels, labels)
       end
     end)
   end
@@ -730,12 +737,30 @@ defmodule VirtualStage.Insights do
         if offered > 0, do: round(booked / offered * 100), else: 0
       end)
 
+    labels = Enum.map(buckets, &bucket_label(&1, unit))
+
     %{
-      completed_rides: completed_rides,
-      stage_fee_revenue: revenue,
-      seat_fill_rate: seat_fill,
-      co2_saved_kg: Enum.map(co2, &Float.round(&1 / 1, 2))
+      completed_rides: %{values: completed_rides, labels: labels},
+      stage_fee_revenue: %{values: revenue, labels: labels},
+      seat_fill_rate: %{values: seat_fill, labels: labels},
+      co2_saved_kg: %{values: Enum.map(co2, &Float.round(&1 / 1, 2)), labels: labels}
     }
+  end
+
+  defp bucket_label(%Date{} = date, :day) do
+    "#{month_abbr(date.month)} #{date.day}"
+  end
+
+  defp bucket_label(%Date{} = date, :week) do
+    "Wk of #{month_abbr(date.month)} #{date.day}"
+  end
+
+  defp bucket_label({year, month}, :month) do
+    "#{month_abbr(month)} #{year}"
+  end
+
+  defp month_abbr(month) do
+    Enum.at(~w(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec), month - 1)
   end
 
   defp kpi_trend_start(:all, _window_start, now) do

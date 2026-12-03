@@ -1,9 +1,11 @@
 defmodule VirtualStageWeb.AdminLive.Analytics do
   @moduledoc """
-  Platform analytics (`/admin/analytics`): a clean, windowed marketplace-health
-  dashboard with six hero KPIs and six operational KPIs. Each metric compares
-  against the previous equal window; admins can switch period without leaving
-  the admin section.
+  Platform analytics (`/admin/analytics`): a windowed marketplace-health
+  dashboard. Headline KPIs carry mini trend lines; full trend panels below give
+  the CEO view with y-axis, zero baseline and date labels.
+
+  Hero metrics compare against the previous equal window; admins switch periods
+  without leaving the admin section.
   """
 
   use VirtualStageWeb, :live_view
@@ -13,6 +15,9 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
   alias VirtualStage.Insights
   alias VirtualStageWeb.AdminComponents
   alias VirtualStageWeb.PreviewComponents, as: PC
+
+  @ranges [{"7d", "7d"}, {"30d", "30d"}, {"90d", "90d"}, {"all", "All"}]
+  @lower_is_better [:refund_rate, :incident_rate, :unmatched_demand_ratio, :median_time_to_match]
 
   def mount(_params, _session, socket) do
     {:ok,
@@ -31,9 +36,15 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
     end
   end
 
+  defp ranges, do: @ranges
+
   defp format_metric(%{format: :money, value: value}), do: money(value)
 
   defp format_metric(%{format: :percent, value: value}), do: "#{value}%"
+
+  defp format_metric(%{format: :multiple, value: value}) when is_number(value) do
+    "#{:erlang.float_to_binary(value / 100, decimals: 1)}×"
+  end
 
   defp format_metric(%{format: :kg, value: %Decimal{} = value}) do
     "#{Decimal.round(value, 1)} kg"
@@ -55,7 +66,19 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
 
   defp format_metric(%{format: :number, value: value}), do: to_string(value)
 
-  defp delta_text(%{previous: nil}), do: "—"
+  defp axis_prefix(%{format: :money}), do: "KES "
+  defp axis_prefix(_metric), do: ""
+
+  defp axis_suffix(%{format: :kg}), do: " kg"
+  defp axis_suffix(%{format: :percent}), do: "%"
+  defp axis_suffix(%{format: :multiple}), do: "×"
+  defp axis_suffix(_metric), do: ""
+
+  defp delta_text(%{previous: nil}), do: "No comparison"
+
+  defp delta_text(%{format: :multiple, delta_pp: delta_pp}) when is_number(delta_pp) do
+    "#{signed(delta_pp)}× vs previous"
+  end
 
   defp delta_text(%{format: format, delta_pp: delta_pp})
        when format in [:percent, :rate] and is_number(delta_pp) do
@@ -68,13 +91,23 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
 
   defp delta_text(_metric), do: "—"
 
-  defp delta_class(%{delta_pp: delta_pp}) when is_number(delta_pp), do: delta_colour(delta_pp)
-  defp delta_class(%{delta_pct: delta_pct}) when is_number(delta_pct), do: delta_colour(delta_pct)
-  defp delta_class(_metric), do: "text-muted"
+  defp delta_class(%{key: key} = metric) do
+    cond do
+      is_number(Map.get(metric, :delta_pp)) -> delta_colour(Map.get(metric, :delta_pp), key)
+      is_number(Map.get(metric, :delta_pct)) -> delta_colour(Map.get(metric, :delta_pct), key)
+      true -> "text-slate-400"
+    end
+  end
 
-  defp delta_colour(value) when value > 0, do: "text-emerald-600"
-  defp delta_colour(value) when value < 0, do: "text-rose-500"
-  defp delta_colour(_value), do: "text-muted"
+  defp delta_colour(value, key) when value > 0 do
+    if key in @lower_is_better, do: "text-rose-500", else: "text-emerald-600"
+  end
+
+  defp delta_colour(value, key) when value < 0 do
+    if key in @lower_is_better, do: "text-emerald-600", else: "text-rose-500"
+  end
+
+  defp delta_colour(_value, _key), do: "text-slate-400"
 
   defp signed(value) when value > 0, do: "+#{value}"
   defp signed(value), do: "#{value}"
@@ -109,90 +142,127 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
         </div>
       </div>
 
-      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-0 lg:mt-0 lg:w-full lg:max-w-none lg:flex-1 lg:rounded-[28px] lg:px-6 lg:py-7 lg:shadow-lg xl:px-8">
-        <section id="kpi-dashboard" class="rounded-3xl bg-white p-4 ring-1 ring-slate-100 sm:p-5">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 class="font-display text-base font-bold text-brand-slate">Marketplace health</h2>
-              <p class="mt-0.5 text-[11px] text-muted">
-                {@kpis.range_label} · {@kpis.comparison_label}
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
+      <div class="-mt-4 flex flex-1 flex-col gap-4 rounded-t-[32px] bg-app-mist px-4 pt-6 pb-8 lg:mx-0 lg:mt-0 lg:w-full lg:max-w-none lg:flex-1 lg:rounded-[28px] lg:bg-transparent lg:px-6 lg:py-5 xl:px-8">
+        <header class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-semibold tracking-[0.16em] text-brand-cyan-deep uppercase">
+              Marketplace analytics
+            </p>
+            <h1 class="mt-1 font-display text-xl font-extrabold tracking-tight text-brand-slate sm:text-2xl">
+              Platform analytics
+            </h1>
+            <p class="mt-1 text-xs text-slate-500 sm:text-sm">
+              {@kpis.range_label} · {@kpis.comparison_label}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="hidden items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-slate-200 sm:inline-flex">
+              <span class="size-1.5 rounded-full bg-emerald-500"></span> Live
+            </span>
+            <div class="inline-flex rounded-xl bg-white p-1 ring-1 ring-slate-200">
               <button
-                :for={{range, label} <- [{"7d", "7d"}, {"30d", "30d"}, {"90d", "90d"}, {"all", "All"}]}
+                :for={{range, label} <- ranges()}
                 type="button"
                 phx-click="set_range"
                 phx-value-range={range}
                 class={[
-                  "min-h-8 rounded-full px-3 text-[11px] font-semibold transition",
-                  Atom.to_string(@kpis.range) == range && "bg-brand-slate text-white",
+                  "min-h-8 rounded-lg px-3 text-[11px] font-semibold transition",
+                  Atom.to_string(@kpis.range) == range && "bg-brand-slate text-white shadow-sm",
                   Atom.to_string(@kpis.range) != range &&
-                    "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
+                    "text-slate-500 hover:bg-slate-50 hover:text-brand-slate"
                 ]}
               >
                 {label}
               </button>
             </div>
           </div>
+        </header>
 
-          <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <section
+          id="kpi-dashboard"
+          class="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5"
+        >
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="font-display text-base font-bold text-brand-slate">Marketplace health</h2>
+              <p class="mt-0.5 text-xs text-slate-500">
+                Six headline measures with mini trends. Deltas compare with the previous equal window.
+              </p>
+            </div>
+            <span class="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+              Windowed
+            </span>
+          </div>
+
+          <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             <div
               :for={metric <- @kpis.hero}
-              class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100"
+              class="flex min-h-[134px] flex-col rounded-xl border border-slate-200/70 bg-white p-3.5"
             >
-              <p class="text-[11px] font-semibold text-muted">{metric.label}</p>
-              <p class="mt-0.5 font-display text-xl font-extrabold tabular-nums text-brand-slate">
+              <p class="text-[11px] font-semibold text-slate-500">{metric.label}</p>
+              <p class="mt-1 font-display text-2xl leading-none font-extrabold tabular-nums text-brand-slate">
                 {format_metric(metric)}
               </p>
-              <p class={["mt-0.5 text-[11px] font-semibold", delta_class(metric)]}>
+              <p class={["mt-1 text-[11px] font-semibold", delta_class(metric)]}>
                 {delta_text(metric)}
               </p>
               <VirtualStageWeb.UiComponents.sparkline
                 :if={Map.get(metric, :trend)}
                 values={Map.get(metric, :trend)}
-                class="text-brand-cyan-deep"
+                class="mt-auto h-9 text-brand-cyan-deep"
               />
             </div>
           </div>
 
-          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            <div
-              :for={metric <- @kpis.secondary}
-              class="rounded-xl bg-app-mist/70 p-2.5 ring-1 ring-slate-100"
-            >
-              <p class="text-[10px] font-semibold text-muted">{metric.label}</p>
-              <p class="font-display text-base font-bold tabular-nums text-brand-slate">
-                {format_metric(metric)}
-              </p>
-              <p class={["text-[10px] font-semibold", delta_class(metric)]}>
-                {delta_text(metric)}
-              </p>
+          <div class="mt-4 border-t border-slate-100 pt-3.5">
+            <p class="text-[11px] font-semibold tracking-[0.14em] text-slate-400 uppercase">
+              Operations
+            </p>
+            <div class="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              <div
+                :for={metric <- @kpis.secondary}
+                class="rounded-xl bg-slate-50/80 p-3 ring-1 ring-slate-100"
+              >
+                <p class="text-[11px] font-semibold text-slate-500">{metric.label}</p>
+                <p class="mt-0.5 font-display text-lg font-bold tabular-nums text-brand-slate">
+                  {format_metric(metric)}
+                </p>
+                <p class={["mt-0.5 text-[10px] font-semibold", delta_class(metric)]}>
+                  {delta_text(metric)}
+                </p>
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="trend-review" class="rounded-3xl bg-white p-4 ring-1 ring-slate-100 sm:p-5">
+        <section
+          id="trend-review"
+          class="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5"
+        >
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 class="font-display text-base font-bold text-brand-slate">Trend review</h2>
-              <p class="mt-0.5 text-[11px] text-muted">
-                {@kpis.range_label} · the four metrics that matter most
+              <p class="mt-0.5 text-xs text-slate-500">
+                Daily, weekly or monthly buckets across the selected period — four metrics that matter most.
               </p>
             </div>
-            <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
+            <span class="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
               CEO view
             </span>
           </div>
 
-          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+          <div class="mt-4 grid gap-3 lg:grid-cols-2">
             <div :for={metric <- @kpis.hero} :if={Map.get(metric, :trend)}>
               <VirtualStageWeb.UiComponents.trend_chart
                 values={metric.trend}
+                labels={Map.get(metric, :trend_labels, [])}
                 label={metric.label}
                 value={format_metric(metric)}
                 delta={delta_text(metric)}
                 delta_class={delta_class(metric)}
+                axis_prefix={axis_prefix(metric)}
+                axis_suffix={axis_suffix(metric)}
               />
             </div>
           </div>

@@ -46,6 +46,12 @@ defmodule VirtualStageWeb.UiComponents do
     assigns =
       assigns
       |> assign(:points, point_string)
+      |> assign(
+        :area,
+        "0," <>
+          Integer.to_string(assigns.height - 2) <>
+          " " <> point_string <> " 100," <> Integer.to_string(assigns.height - 2)
+      )
       |> assign(:last_point, last_point)
       |> assign(:show?, length(values) >= 2)
 
@@ -54,7 +60,7 @@ defmodule VirtualStageWeb.UiComponents do
       :if={@show?}
       viewBox={"0 0 100 " <> Integer.to_string(@height)}
       preserveAspectRatio="none"
-      class={["mt-2 h-8 w-full overflow-visible", @class]}
+      class={["w-full overflow-visible", @class]}
       role="img"
       aria-label="KPI trend"
     >
@@ -67,6 +73,7 @@ defmodule VirtualStageWeb.UiComponents do
         stroke-opacity="0.12"
         stroke-width="1"
       />
+      <polygon points={@area} fill="currentColor" fill-opacity="0.12" />
       <polyline
         fill="none"
         stroke="currentColor"
@@ -135,19 +142,24 @@ defmodule VirtualStageWeb.UiComponents do
   end
 
   @doc """
-  Larger area trend chart for the analytics "Trend review" section. Shows the
-  selected period as an area + line with the latest point highlighted.
+  Full trend chart for the analytics dashboard: area + line with a y-axis scale,
+  a zero baseline and date labels for the start, middle and latest bucket.
   """
   attr :values, :list, required: true
+  attr :labels, :list, default: []
   attr :label, :string, required: true
   attr :value, :string, required: true
   attr :delta, :string, default: nil
   attr :delta_class, :string, default: "text-muted"
+  attr :axis_prefix, :string, default: ""
+  attr :axis_suffix, :string, default: ""
   attr :class, :any, default: nil
 
   def trend_chart(assigns) do
     values = Enum.map(assigns.values || [], &to_float/1)
-    {line, area, last_point} = chart_geometry(values)
+    labels = assigns.labels || []
+    max = nice_max(Enum.max(values ++ [0.0]))
+    {line, area, last_point} = chart_geometry(values, max)
 
     assigns =
       assigns
@@ -155,72 +167,130 @@ defmodule VirtualStageWeb.UiComponents do
       |> assign(:area, area)
       |> assign(:last_point, last_point)
       |> assign(:show?, length(values) >= 2)
+      |> assign(:y_max, axis_label(max, assigns.axis_prefix, assigns.axis_suffix))
+      |> assign(:y_mid, axis_label(max / 2, assigns.axis_prefix, assigns.axis_suffix))
+      |> assign(:x_first, List.first(labels) || "start")
+      |> assign(:x_mid, Enum.at(labels, div(length(labels), 2)) || "")
+      |> assign(:x_last, List.last(labels) || "latest")
 
     ~H"""
-    <div class={["rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100", @class]}>
-      <div class="flex items-start justify-between gap-2">
-        <p class="text-[11px] font-semibold text-muted">{@label}</p>
-        <p class="font-display text-lg font-extrabold tabular-nums text-brand-slate">{@value}</p>
+    <div class={["rounded-2xl border border-slate-200/70 bg-slate-50/50 p-4", @class]}>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-slate-500">{@label}</p>
+          <p class="mt-1 font-display text-2xl font-extrabold tabular-nums text-brand-slate">
+            {@value}
+          </p>
+        </div>
+        <p
+          :if={@delta}
+          class={[
+            "shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-slate-200",
+            @delta_class
+          ]}
+        >
+          {@delta}
+        </p>
       </div>
 
-      <p :if={@delta} class={["text-[11px] font-semibold", @delta_class]}>{@delta}</p>
-
-      <svg
-        :if={@show?}
-        viewBox="0 0 200 64"
-        preserveAspectRatio="none"
-        class="mt-3 h-20 w-full text-brand-cyan-deep"
-        role="img"
-        aria-label={"Trend chart for " <> @label}
-      >
-        <polygon points={@area} fill="currentColor" fill-opacity="0.12" />
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          points={@line}
-        />
-        <circle :if={@last_point} cx={@last_point.x} cy={@last_point.y} r="2.5" fill="currentColor" />
-      </svg>
-
-      <div class="mt-1 flex items-center justify-between text-[10px] text-muted">
-        <span>start</span>
-        <span>latest</span>
+      <div :if={@show?} class="mt-4 grid grid-cols-[40px_1fr] gap-2">
+        <div class="flex h-32 flex-col justify-between text-right text-[10px] tabular-nums text-slate-400">
+          <span>{@y_max}</span>
+          <span>{@y_mid}</span>
+          <span>0</span>
+        </div>
+        <div class="min-w-0">
+          <div class="h-32">
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              class="h-full w-full overflow-visible text-brand-cyan-deep"
+              role="img"
+              aria-label={"Trend chart for " <> @label}
+            >
+              <line
+                :for={y <- [4, 28, 52, 76, 100]}
+                x1="0"
+                y1={y}
+                x2="100"
+                y2={y}
+                stroke="#E2E8F0"
+                stroke-width="0.6"
+              />
+              <polygon points={@area} fill="currentColor" fill-opacity="0.12" />
+              <polyline
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                points={@line}
+              />
+              <circle
+                :if={@last_point}
+                cx={@last_point.x}
+                cy={@last_point.y}
+                r="2.2"
+                fill="currentColor"
+              />
+            </svg>
+          </div>
+          <div class="mt-1.5 flex justify-between gap-2 text-[10px] text-slate-400">
+            <span>{@x_first}</span>
+            <span class="truncate">{@x_mid}</span>
+            <span>{@x_last}</span>
+          </div>
+        </div>
       </div>
     </div>
     """
   end
 
-  defp chart_geometry([]), do: {"", "", nil}
+  defp chart_geometry([], _max), do: {"", "", nil}
 
-  defp chart_geometry(values) do
+  defp chart_geometry(values, max) do
     count = length(values)
-    min = Enum.min(values)
-    max = Enum.max(values)
-    range = max - min
 
     points =
       values
       |> Enum.with_index()
       |> Enum.map(fn {value, index} ->
-        x = if count == 1, do: 0, else: index / (count - 1) * 200
-
-        y =
-          if range == 0 do
-            62
-          else
-            62 - (value - min) / range * 56
-          end
-
+        x = if count == 1, do: 0, else: index / (count - 1) * 100
+        y = 100 - value / max * 96
         %{x: Float.round(x / 1, 1), y: Float.round(y / 1, 1)}
       end)
 
     line = Enum.map_join(points, " ", fn point -> "#{point.x},#{point.y}" end)
-    area = "0,64 " <> line <> " 200,64"
+    area = "0,100 " <> line <> " 100,100"
 
     {line, area, List.last(points)}
   end
 
+  defp nice_max(max) when max <= 0, do: 1.0
+
+  defp nice_max(max) do
+    magnitude = :math.pow(10, :math.floor(:math.log10(max)))
+    normalized = max / magnitude
+
+    step =
+      cond do
+        normalized <= 1 -> 1
+        normalized <= 2 -> 2
+        normalized <= 5 -> 5
+        true -> 10
+      end
+
+    step * magnitude
+  end
+
+  defp axis_label(value, prefix, suffix) do
+    number =
+      if value == Float.round(value, 0) do
+        Integer.to_string(trunc(value))
+      else
+        :erlang.float_to_binary(value / 1, decimals: 1)
+      end
+
+    prefix <> number <> suffix
+  end
 end

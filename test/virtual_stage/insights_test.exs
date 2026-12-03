@@ -106,6 +106,12 @@ defmodule VirtualStage.InsightsTest do
            ]
 
     assert Enum.all?(trended, fn metric -> length(metric.trend) >= 7 end)
+
+    assert Enum.all?(trended, fn metric ->
+             length(metric.trend_labels) == length(metric.trend) and
+               Enum.all?(metric.trend_labels, &is_binary/1)
+           end)
+
     refute Map.has_key?(Enum.find(kpis.hero, &(&1.key == :match_completion_rate)), :trend)
 
     all_time = Insights.kpi_dashboard(:all)
