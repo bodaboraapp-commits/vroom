@@ -19,21 +19,21 @@ defmodule VirtualStageWeb.BrandComponents do
       <svg
         aria-hidden="true"
         viewBox="0 0 100 68"
-        class="mx-[0.06em] h-[1.05em] w-auto self-center"
+        class="mx-[0.06em] h-[1.1em] w-auto self-center"
         fill="none"
       >
         <path
           d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34C62 6 95 8 95 34C95 60 62 62 50 34Z"
           stroke="currentColor"
-          stroke-width="10"
+          stroke-width="16"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
         <path
           d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34C62 6 95 8 95 34C95 60 62 62 50 34Z"
           stroke="#6EC6E2"
-          stroke-width="4.5"
-          stroke-dasharray="5 8"
+          stroke-width="5.5"
+          stroke-dasharray="6 9"
           stroke-linecap="round"
         />
       </svg>
