@@ -31,14 +31,14 @@ defmodule VirtualStageWeb.BrandComponents do
         />
         <path
           d="M50 34C38 6 5 8 5 34C5 60 38 62 50 34"
-          stroke="#0284C7"
+          stroke="var(--color-brand-cyan)"
           stroke-width="5.2"
           stroke-dasharray="5.5 9"
           stroke-linecap="round"
         />
         <path
           d="M50 34C62 6 95 8 95 34C95 60 62 62 50 34"
-          stroke="#0284C7"
+          stroke="var(--color-brand-cyan)"
           stroke-width="5.2"
           stroke-dasharray="5.5 9"
           stroke-linecap="round"

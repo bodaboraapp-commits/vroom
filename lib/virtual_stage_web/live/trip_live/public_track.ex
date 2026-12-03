@@ -164,7 +164,7 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
               stroke-linecap="round"
             />
 
-            <circle cx={elem(@point, 0)} cy={elem(@point, 1)} r="14" fill="#6EC6E2" opacity="0.3" />
+            <circle cx={elem(@point, 0)} cy={elem(@point, 1)} r="14" fill="#6EC6E2" opacity="0.35" />
             <circle
               cx={elem(@point, 0)}
               cy={elem(@point, 1)}

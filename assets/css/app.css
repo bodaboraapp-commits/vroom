@@ -1,9 +1,10 @@
-/* Virtual Stage — early iteration design system.
+/* Virtual Stage — product design system.
  *
  * Palette + type are locked to the PROJECT_SPEC-v2 UI guardrails:
  *   brand-cyan #6EC6E2 · brand-slate #3E4C5E · callout-navy #1E293B
  *   surface-white #FFFFFF over #F8FAFC · muted #94A3B8
- * Headings/buttons: Plus Jakarta Sans. Body/tabular numbers: Inter.
+ * Headings, body and all UI text: Lufga (self-hosted). Lufga Bold 700 is the
+ * default heading weight; Inter is kept only as a graceful fallback.
  */
 
 @import "tailwindcss" source(none);
@@ -15,12 +16,14 @@
 @source "../../_build/dev/phoenix-colocated/virtual_stage/*/";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Lufga", "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Lufga", "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Even monospace/preformatted text uses Lufga per the product type direction. */
+  --font-mono: "Lufga", "Plus Jakarta Sans", "Inter", ui-monospace, monospace;
 
   --color-brand-cyan: #6ec6e2;
   --color-brand-cyan-soft: #eaf7fc;
-  --color-brand-cyan-deep: #4ba6c4;
+  --color-brand-cyan-deep: #4BA6C4;
   --color-brand-slate: #3e4c5e;
   --color-callout-navy: #1e293b;
   --color-surface: #ffffff;
@@ -31,7 +34,7 @@
 
   --shadow-card: 0 18px 40px -28px rgb(30 41 59 / 0.45);
   --shadow-float: 0 24px 60px -32px rgb(30 41 59 / 0.5);
-  --shadow-cyan: 0 18px 38px -20px rgb(78 166 196 / 0.55);
+  --shadow-cyan: 0 18px 38px -20px rgb(78 166 196 / 0.45);
 
   --animate-fade-up: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-card-in: card-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -46,6 +49,55 @@
   font-family: "Inter";
   src: url("/fonts/inter-var.woff2") format("woff2");
   font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Lufga — display / heading typeface (self-hosted, see LUFGA-ATTRIBUTION.txt) */
+@font-face {
+  font-family: "Lufga";
+  src: url("/fonts/lufga-regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lufga";
+  src: url("/fonts/lufga-medium.woff") format("woff");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lufga";
+  src: url("/fonts/lufga-semibold.woff") format("woff");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lufga";
+  src: url("/fonts/lufga-bold.woff") format("woff");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lufga";
+  src: url("/fonts/lufga-extrabold.woff") format("woff");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lufga";
+  src: url("/fonts/lufga-black.woff") format("woff");
+  font-weight: 900;
   font-style: normal;
   font-display: swap;
 }
@@ -162,6 +214,7 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    font-weight: 700;
     color: var(--color-brand-slate);
     letter-spacing: -0.02em;
   }
@@ -192,8 +245,8 @@
 /* Soft mesh backdrop for the desktop preview canvas */
 .app-backdrop {
   background:
-    radial-gradient(900px 520px at 12% 8%, rgb(110 198 226 / 0.16), transparent 62%),
-    radial-gradient(720px 480px at 88% 18%, rgb(78 166 196 / 0.14), transparent 60%),
+    radial-gradient(900px 520px at 12% 8%, rgb(110 198 226 / 0.18), transparent 62%),
+    radial-gradient(720px 480px at 88% 18%, rgb(78 166 196 / 0.18), transparent 60%),
     radial-gradient(900px 600px at 50% 108%, rgb(62 76 94 / 0.5), transparent 62%),
     linear-gradient(160deg, #0b1220 0%, #101b2b 48%, #0b1220 100%);
 }
@@ -244,6 +297,110 @@
 .swipe-card {
   touch-action: pan-y;
   will-change: transform;
+}
+
+/* ---------------------------------------------------------------------------
+ * Desktop application shell
+ *
+ * Signed-in LiveViews render inside `Layouts.desktop/1` on large screens: a
+ * persistent nav rail + top bar. The phone-only chrome (status bar, bottom tab
+ * bar) is hidden there, while the same markup stays untouched on mobile.
+ * ------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .desktop-app .app-status-bar,
+  .desktop-app .app-mobile-nav {
+    display: none !important;
+  }
+
+  .desktop-app .app-toast-stack {
+    top: 5rem;
+    max-width: 640px;
+  }
+
+  .desktop-app .app-mobile-frame {
+    min-height: 0;
+  }
+}
+
+/* Route strip marquee: the corridor chips scroll right-to-left forever.
+   The track holds the chips twice; translating it -50% loops seamlessly.
+   Pauses on hover/focus and falls back to a normal scroll on reduced motion. */
+.route-marquee {
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+
+.route-marquee-track {
+  animation: route-marquee 26s linear infinite;
+  will-change: transform;
+}
+
+.route-marquee:hover .route-marquee-track,
+.route-marquee:focus-within .route-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes route-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-marquee {
+    mask-image: none;
+    -webkit-mask-image: none;
+    overflow-x: auto;
+  }
+
+  .route-marquee-track {
+    animation: none;
+  }
+}
+
+/* Floating thumb-zone tab bar (mobile) ---------------------------------------
+ * A translucent, elevated capsule with the active tab lifted out of the bar as
+ * a circular action button. The bar rises in once, and the active bubble pops
+ * between tabs for a fluid, tactile transition.
+ * ------------------------------------------------------------------------- */
+.app-mobile-nav {
+  animation: nav-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.app-mobile-nav button[aria-current="page"] > span:first-child {
+  animation: nav-bubble-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes nav-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nav-bubble-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(10px) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-mobile-nav,
+  .app-mobile-nav button[aria-current="page"] > span:first-child {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
