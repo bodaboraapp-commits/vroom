@@ -148,6 +148,40 @@ defmodule VirtualStageWeb.AdminLiveTest do
     end
   end
 
+  test "an admin previewing a role is locked out of the console", %{
+    conn: conn,
+    admin: admin
+  } do
+    conn = Plug.Test.init_test_session(conn, %{"user_id" => admin.id, "role" => "driver"})
+
+    assert {:error, {:redirect, %{to: target}}} = live(conn, "/admin")
+    assert target in ["/driver", "/onboarding?role=driver", "/verify?next=driver"]
+  end
+
+  test "an admin previewing a role emulates it without admin chrome", %{
+    conn: conn,
+    admin: admin
+  } do
+    %{driver: driver} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+
+    conn =
+      Plug.Test.init_test_session(conn, %{"user_id" => driver.id, "role" => "driver"})
+
+    {:ok, _view, html} = live(conn, "/driver")
+    assert html =~ "Driver dashboard"
+    assert html =~ "Offer a seat"
+    refute html =~ "Platform analytics"
+    refute html =~ "Administrator"
+
+    admin_conn =
+      Plug.Test.init_test_session(conn, %{"user_id" => admin.id, "role" => "traveler"})
+
+    {:ok, view, html} = live(admin_conn, "/explore")
+    refute html =~ "Platform analytics"
+    refute html =~ "Administrator"
+    assert has_element?(view, "a[href='/choose-role']")
+  end
+
   test "non admins are bounced back to their own view", %{conn: conn, traveler: traveler} do
     conn =
       Plug.Test.init_test_session(conn, %{"user_id" => traveler.id, "role" => "traveler"})

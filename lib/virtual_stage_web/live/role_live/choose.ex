@@ -91,7 +91,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
             <p class="text-xs text-white/60">Pick a view to open the commuter app.</p>
           </div>
           <a
-            href={~p"/admin"}
+            href="/auth/role?role=admin"
             class="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-white/15"
           >
             Admin center

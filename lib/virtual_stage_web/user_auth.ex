@@ -126,8 +126,20 @@ defmodule VirtualStageWeb.UserAuth do
     socket = mount_user(socket, session)
 
     case socket.assigns[:current_user] do
-      %User{role: :admin} ->
-        {:cont, socket}
+      %User{role: :admin} = user ->
+        case session["role"] do
+          active_role when active_role in ["traveler", "driver"] ->
+            {:halt,
+             socket
+             |> Phoenix.LiveView.put_flash(
+               :info,
+               "You are previewing the #{RoleRouting.label(active_role)} view. Switch view to return to admin."
+             )
+             |> redirect(to: RoleRouting.home_path(user, active_role))}
+
+          _ ->
+            {:cont, socket}
+        end
 
       %User{} = user ->
         {:halt,

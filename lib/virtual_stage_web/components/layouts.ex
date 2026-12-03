@@ -48,8 +48,14 @@ defmodule VirtualStageWeb.Layouts do
       |> assign(:admin?, admin?)
       |> assign(:admin_mode?, admin_mode?)
       |> assign(:role, role)
-      |> assign(:traveler_view?, not admin_mode? and (admin? or role in [nil, "traveler"]))
-      |> assign(:driver_view?, not admin_mode? and (admin? or role in [nil, "driver"]))
+      |> assign(
+        :traveler_view?,
+        not admin_mode? and (role == "traveler" or (is_nil(role) and not admin?))
+      )
+      |> assign(
+        :driver_view?,
+        not admin_mode? and (role == "driver" or (is_nil(role) and not admin?))
+      )
       |> assign(:role_label, role_label(admin?, role))
       |> assign(:switch_href, switch_href)
       |> assign(:switch_label, switch_label)
@@ -120,7 +126,7 @@ defmodule VirtualStageWeb.Layouts do
             />
           </div>
 
-          <div :if={@admin?}>
+          <div :if={@admin? and is_nil(@role)}>
             <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
               Admin
             </p>
@@ -280,8 +286,8 @@ defmodule VirtualStageWeb.Layouts do
     """
   end
 
-  defp role_label(true, "traveler"), do: "Administrator · Rider view"
-  defp role_label(true, "driver"), do: "Administrator · Driver view"
+  defp role_label(true, "traveler"), do: "Rider account"
+  defp role_label(true, "driver"), do: "Driver account"
   defp role_label(true, _role), do: "Administrator"
   defp role_label(false, "driver"), do: "Driver account"
   defp role_label(false, "traveler"), do: "Rider account"

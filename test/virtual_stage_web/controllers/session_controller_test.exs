@@ -83,6 +83,18 @@ defmodule VirtualStageWeb.SessionControllerTest do
     refute get_session(conn, "role")
   end
 
+  test "choosing the admin role exits a preview and restores the console", %{conn: conn} do
+    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => admin.id, "role" => "driver"})
+      |> get("/auth/role?role=admin")
+
+    refute get_session(conn, "role")
+    assert redirected_to(conn) == "/admin"
+  end
+
   test "anonymous visitors cannot choose a view", %{conn: conn} do
     conn = get(conn, "/auth/role?role=traveler")
 

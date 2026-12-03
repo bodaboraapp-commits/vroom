@@ -42,7 +42,7 @@ defmodule VirtualStageWeb.RoleLiveTest do
     {:ok, view, html} = live(sign_in(conn, admin), "/choose-role")
 
     assert html =~ "Admin mode"
-    assert has_element?(view, "a[href='/admin']")
+    assert has_element?(view, "a[href='/auth/role?role=admin']")
     assert has_element?(view, "#choose-traveler")
     assert has_element?(view, "#choose-driver")
   end

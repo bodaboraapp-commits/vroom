@@ -45,6 +45,21 @@ defmodule VirtualStageWeb.SessionController do
   The role chooser buttons are plain redirects here because LiveViews cannot
   write the session cookie themselves.
   """
+  # Leaving a preview clears the rider/driver session role so the admin console
+  # becomes visible again.
+  def choose_role(conn, %{"role" => "admin"}) do
+    case current_user(conn) do
+      %User{role: :admin} ->
+        conn
+        |> delete_session("role")
+        |> put_flash(:info, "Exited preview. Admin console unlocked.")
+        |> redirect(to: "/admin")
+
+      _ ->
+        redirect(conn, to: "/choose-role")
+    end
+  end
+
   def choose_role(conn, %{"role" => role}) when role in ["traveler", "driver"] do
     case current_user(conn) do
       %User{} = user ->
