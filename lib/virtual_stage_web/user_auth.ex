@@ -74,7 +74,7 @@ defmodule VirtualStageWeb.UserAuth do
       nil ->
         {:halt,
          socket
-         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Virtual Stage.")
+         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Vroom.")
          |> redirect(to: "/login")}
     end
   end
@@ -96,7 +96,7 @@ defmodule VirtualStageWeb.UserAuth do
       is_nil(user) ->
         {:halt,
          socket
-         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Virtual Stage.")
+         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Vroom.")
          |> redirect(to: "/login")}
 
       user.role == :admin ->
@@ -144,13 +144,13 @@ defmodule VirtualStageWeb.UserAuth do
       %User{} = user ->
         {:halt,
          socket
-         |> Phoenix.LiveView.put_flash(:error, "That area is for Virtual Stage administrators.")
+         |> Phoenix.LiveView.put_flash(:error, "That area is for Vroom administrators.")
          |> redirect(to: RoleRouting.home_path(user, session["role"]))}
 
       nil ->
         {:halt,
          socket
-         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Virtual Stage.")
+         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Vroom.")
          |> redirect(to: "/login")}
     end
   end

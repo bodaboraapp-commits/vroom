@@ -39,9 +39,9 @@ defmodule VirtualStage.Workers.PushNotifyWorker do
   end
 
   defp sms_fallback(user, payload) do
-    body = payload["body"] || payload[:body] || "You have a new Virtual Stage update."
+    body = payload["body"] || payload[:body] || "You have a new Vroom update."
 
-    VirtualStage.Services.Sms.send_sms(user.phone_number, "Virtual Stage: #{body}")
+    VirtualStage.Services.Sms.send_sms(user.phone_number, "Vroom: #{body}")
     :ok
   end
 

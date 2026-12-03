@@ -106,7 +106,7 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:my-8 lg:min-h-[calc(100dvh-4rem)] lg:max-w-[960px] lg:overflow-hidden lg:rounded-[32px] lg:shadow-2xl">
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-9 text-white shadow-sm">
         <div class="flex items-center justify-between">
           <PC.brand_mark class="size-11 text-brand-cyan-deep" />
@@ -204,7 +204,7 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
         </div>
 
         <p class="mt-4 text-center text-[11px] text-muted">
-          Virtual Stage · live GPS through the driver's browser
+          Vroom · live GPS through the driver's browser
         </p>
       </div>
     </div>

@@ -68,7 +68,7 @@ defmodule VirtualStageWeb.KycLive.Verify do
     if user.kyc_status == :verified do
       {:noreply,
        socket
-       |> put_flash(:info, "Identity verified. Karibu Virtual Stage!")
+       |> put_flash(:info, "Identity verified. Karibu Vroom!")
        |> push_navigate(to: next_path(socket))}
     else
       {:noreply, socket}

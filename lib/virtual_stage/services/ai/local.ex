@@ -43,7 +43,7 @@ defmodule VirtualStage.Services.AI.Local do
 
     message =
       """
-      🚗 *Virtual Stage* — #{trip[:origin_name]} ➜ #{trip[:destination_name]}
+      🚗 *Vroom* — #{trip[:origin_name]} ➜ #{trip[:destination_name]}
       🕢 #{departure} · #{trip[:seats]} seat(s) open · KES #{trip[:fuel_share_price_kes]}/seat fuel split
       👤 #{trip[:driver_name]} · #{trip[:car]}#{vibe_suffix(trip[:vibe_tags])}
       Book your seat and pick your spot: #{link}
@@ -199,7 +199,7 @@ defmodule VirtualStage.Services.AI.Local do
 
     summary =
       cond do
-        count == 0 -> "New on Virtual Stage - help others by leaving the first review."
+        count == 0 -> "New on Vroom - help others by leaving the first review."
         count < 3 -> "Early riders describe #{tag_phrase}. Verified driver on Kenyan routes."
         true -> "Known for #{tag_phrase}; regularly praised for punctuality and a calm commute."
       end

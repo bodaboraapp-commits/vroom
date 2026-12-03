@@ -65,5 +65,4 @@ defmodule VirtualStageWeb.WalletLiveTest do
     assert html =~ "2"
     assert html =~ "Next Karura tree"
   end
-
 end

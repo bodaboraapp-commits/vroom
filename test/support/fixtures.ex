@@ -1,6 +1,6 @@
 defmodule VirtualStage.Fixtures do
   @moduledoc """
-  Test fixtures for the Virtual Stage domain. Everything is inserted through the
+  Test fixtures for the Vroom domain. Everything is inserted through the
   real schemas/context functions so tests exercise validations and defaults.
   """
 

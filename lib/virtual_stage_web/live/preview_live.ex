@@ -1,6 +1,6 @@
 defmodule VirtualStageWeb.PreviewLive do
   @moduledoc """
-  Early-iteration product preview for Virtual Stage (PROJECT_SPEC-v2).
+  Early-iteration product preview for Vroom (PROJECT_SPEC-v2).
 
   A single LiveView that walks through the whole promise of the product with
   in-memory fixtures: AI commute parsing, the swipe deck, the right-hand-drive
@@ -37,7 +37,7 @@ defmodule VirtualStageWeb.PreviewLive do
   ]
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     traveler = PreviewData.traveler()
     trips = PreviewData.trips()
     create = PreviewData.create_defaults()
@@ -46,7 +46,8 @@ defmodule VirtualStageWeb.PreviewLive do
       socket
       |> assign(:page_title, "Early iteration preview")
       |> assign(:screens, @screens_list)
-      |> assign(:screen, :home)
+      |> assign(:screen, initial_screen(params["screen"]))
+      |> assign(:embed, params["embed"] == "1")
       |> assign(:traveler, traveler)
       |> assign(:search, PreviewData.search())
       |> assign(:trips, trips)
@@ -838,6 +839,13 @@ defmodule VirtualStageWeb.PreviewLive do
   defp parse_screen(screen) do
     Enum.find(@screens, :home, &(Atom.to_string(&1) == screen))
   end
+
+  # Deep-link for the embedded landing-page iframe, e.g.
+  # `/preview?embed=1&screen=explore`. Unknown values fall back to the home
+  # screen. The query string never reaches user-controlled atoms.
+  defp initial_screen(nil), do: :home
+  defp initial_screen(screen) when is_binary(screen), do: parse_screen(screen)
+  defp initial_screen(_), do: :home
 
   # ---------------------------------------------------------------------------
   # Booking helpers

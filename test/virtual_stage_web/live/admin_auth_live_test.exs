@@ -21,7 +21,7 @@ defmodule VirtualStageWeb.AdminAuthLiveTest do
   end
 
   test "an admin number hands off to the signed confirm route", %{conn: conn} do
-    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
     phone = local_phone(admin.phone_number)
 
     {:ok, view, _html} = live(conn, "/admin/login")
@@ -62,7 +62,7 @@ defmodule VirtualStageWeb.AdminAuthLiveTest do
   end
 
   test "a signed-in admin is sent to the console", %{conn: conn} do
-    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
 
     assert {:error, {:live_redirect, %{to: "/admin"}}} =
              conn

@@ -62,7 +62,7 @@ defmodule VirtualStage.Chat do
   @doc """
   Adds a platform message (e.g. the AI meetup landmark tip). Stored with the
   driver as the sender so the message thread schema stays referentially intact,
-  and clearly labelled as a Virtual Stage tip in the UI.
+  and clearly labelled as a Vroom tip in the UI.
   """
   def post_meetup_tip(%VirtualStage.Transit.Booking{} = booking, trip) do
     booking = Repo.preload(booking, [:traveler], force: true)

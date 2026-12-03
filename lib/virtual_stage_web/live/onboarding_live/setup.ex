@@ -153,7 +153,10 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-9 text-white shadow-sm">
         <div class="flex items-center justify-between">
-          <PC.brand_mark class="size-11 text-brand-cyan-deep" />
+          <div class="flex items-center gap-2.5">
+            <PC.brand_mark class="size-11 text-brand-cyan-deep" />
+            <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white" />
+          </div>
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             {step_label(@step)}
           </span>
@@ -226,7 +229,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
         <div :if={@step == :driver} class="space-y-5">
           <div class="rounded-3xl bg-brand-cyan-soft p-4 text-sm text-brand-slate ring-1 ring-brand-cyan/25">
             <p class="flex items-center gap-2 font-semibold">
-              <.icon name="hero-car" class="size-4 text-brand-cyan-deep" /> Drive with Virtual Stage
+              <.icon name="hero-car" class="size-4 text-brand-cyan-deep" /> Drive with Vroom
             </p>
             <p class="mt-1 text-xs leading-relaxed text-brand-slate/80">
               Listing a trip is free. You only pay the driver stage fee when you
@@ -344,5 +347,5 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     do: "Verified drivers publish virtual bus stops and pick their open seats."
 
   defp step_subtitle(:pochi),
-    do: "Virtual Stage never holds fuel money. Travelers pay your Pochi directly."
+    do: "Vroom never holds fuel money. Travelers pay your Pochi directly."
 end

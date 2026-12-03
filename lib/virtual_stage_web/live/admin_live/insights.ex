@@ -30,7 +30,6 @@ defmodule VirtualStageWeb.AdminLive.Insights do
     {:noreply, assign(socket, :generating, true)}
   end
 
-
   def handle_info(:generate_digest, socket) do
     case Insights.generate_daily_digest(Date.utc_today()) do
       {:ok, _insight} ->

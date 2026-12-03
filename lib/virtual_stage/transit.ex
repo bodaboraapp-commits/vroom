@@ -1,6 +1,6 @@
 defmodule VirtualStage.Transit do
   @moduledoc """
-  Virtual Stage lifecycle: trips, PostGIS matching, seat-locked bookings, stage
+  Vroom lifecycle: trips, PostGIS matching, seat-locked bookings, stage
   fee charging, the 4 digit handshake PIN and live tracking.
 
   Concurrency rules:

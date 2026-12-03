@@ -218,7 +218,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
         </div>
 
         <p class="mt-auto pt-6 text-center text-[11px] leading-relaxed text-muted">
-          Verified drivers only · 4-digit meetup PIN · Virtual Stage never holds
+          Verified drivers only · 4-digit meetup PIN · Vroom never holds
           your fuel money.
         </p>
       </div>

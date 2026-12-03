@@ -2,11 +2,14 @@
   <div class="relative min-h-[100dvh] w-full">
     <div class="mx-auto flex w-full max-w-[1480px] items-start justify-center gap-8 px-0 py-0 lg:gap-12 lg:px-8 lg:py-10 xl:gap-16">
       <%!-- Desktop-only context rail --------------------------------------------------%>
-      <aside class="sticky top-10 hidden w-[296px] shrink-0 self-start lg:block">
+      <aside class={[
+        "sticky top-10 hidden w-[296px] shrink-0 self-start lg:block",
+        @embed && "!hidden"
+      ]}>
         <div class="flex items-center gap-3">
           <PreviewComponents.brand_mark class="size-11" />
           <div>
-            <p class="font-display text-lg font-bold text-white">Virtual Stage</p>
+            <p class="font-display text-lg font-bold text-white">Vroom</p>
             <p class="text-xs text-white/45">Commute together</p>
           </div>
         </div>
@@ -99,7 +102,7 @@
                         <PreviewComponents.brand_mark class="size-10" />
                         <div>
                           <p class="font-display text-base font-bold leading-none">
-                            Virtual Stage
+                            Vroom
                           </p>
                           <p class="mt-1 text-xs text-white/70">Commute together</p>
                         </div>
@@ -1061,7 +1064,7 @@
                           </p>
                           <p class="mt-2 text-xs leading-relaxed text-emerald-800/80">
                             The traveler's Lipa na Pochi card unlocked. Collect the fuel share directly;
-                            Virtual Stage never holds it.
+                            Vroom never holds it.
                           </p>
                         </div>
                       <% _closed -> %>
@@ -1527,7 +1530,7 @@
                         Zero-escrow by design
                       </p>
                       <p class="mt-1 text-xs leading-relaxed text-muted">
-                        Virtual Stage only ever charges the flat stage fee. Fuel money goes from traveler
+                        Vroom only ever charges the flat stage fee. Fuel money goes from traveler
                         to driver via Lipa na Pochi — we never hold it.
                       </p>
                     </div>
@@ -1579,7 +1582,10 @@
       </div>
 
       <%!-- Desktop-only design notes ------------------------------------------------%>
-      <aside class="sticky top-10 hidden w-[276px] shrink-0 self-start xl:block">
+      <aside class={[
+        "sticky top-10 hidden w-[276px] shrink-0 self-start xl:block",
+        @embed && "!hidden"
+      ]}>
         <div class="chrome-card rounded-3xl p-5">
           <p class="text-xs font-semibold tracking-[0.2em] text-white/35 uppercase">
             Design guardrails
@@ -1604,11 +1610,11 @@
           </div>
 
           <div class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
-            <p class="font-display text-lg text-white">Plus Jakarta</p>
-            <p class="text-xs text-white/40">display</p>
+            <p class="font-display text-lg font-bold text-white">Lufga</p>
+            <p class="text-xs text-white/40">all text</p>
           </div>
           <div class="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
-            <p class="text-sm text-white/80">Inter · 0123456789</p>
+            <p class="text-sm text-white/80">Lufga · 0123456789</p>
             <p class="text-xs text-white/40">body</p>
           </div>
 

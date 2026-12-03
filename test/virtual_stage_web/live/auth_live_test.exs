@@ -14,6 +14,8 @@ defmodule VirtualStageWeb.AuthLiveTest do
     {:ok, view, html} = live(conn, "/login")
 
     assert html =~ "Enter your phone number"
+    assert html =~ "Vroom"
+    assert html =~ "M12 23C12 11 25 7 35 16"
     assert has_element?(view, "#phone-form")
   end
 

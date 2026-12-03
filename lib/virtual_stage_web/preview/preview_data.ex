@@ -305,7 +305,7 @@ defmodule VirtualStageWeb.PreviewData do
 
   def whatsapp_copy do
     """
-    🚗 *Virtual Stage* — Ruiru ➡️ Nairobi CBD
+    🚗 *Vroom* — Ruiru ➡️ Nairobi CBD
     ⏰ Departing 7:15 AM · via Thika Road
     🪑 3 seats · Quiet Ride · AC On
     💧 Fuel share KES 240 · Stage fee KES 30

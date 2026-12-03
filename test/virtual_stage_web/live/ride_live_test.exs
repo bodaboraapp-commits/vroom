@@ -131,5 +131,4 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert has_element?(view, "#green-receipt")
     assert has_element?(view, "#eco-share[phx-hook='EcoShare']")
   end
-
 end

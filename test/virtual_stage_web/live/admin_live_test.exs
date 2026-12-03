@@ -10,7 +10,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     admin =
       Fixtures.user!(%{
-        full_name: "Virtual Stage Admin",
+        full_name: "Vroom Admin",
         phone_number: "+254700000001",
         role: :admin
       })

@@ -24,7 +24,7 @@ defmodule VirtualStageWeb.PreviewComponents do
     "xl" => "size-16 text-lg"
   }
 
-  @doc "Virtual Stage brand mark."
+  @doc "Vroom brand mark."
   attr :class, :any, default: "size-10"
 
   def brand_mark(assigns) do
@@ -1055,7 +1055,7 @@ defmodule VirtualStageWeb.PreviewComponents do
       </div>
 
       <p class="relative mt-3 text-xs leading-snug text-white/50">
-        Virtual Stage never holds fuel money — this goes straight to the driver.
+        Vroom never holds fuel money — this goes straight to the driver.
       </p>
     </div>
     """
@@ -1126,26 +1126,34 @@ defmodule VirtualStageWeb.PreviewComponents do
     assigns = assign(assigns, :tabs, tabs)
 
     ~H"""
-    <nav class="app-mobile-nav border-t border-slate-200/70 bg-white/95 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur">
-      <div class={["grid", (length(@tabs) == 4 && "grid-cols-4") || "grid-cols-5"]}>
+    <nav class="app-mobile-nav relative z-30 mx-3 mt-2 mb-[max(env(safe-area-inset-bottom),10px)] rounded-[30px] border border-white/70 bg-white/85 px-2 py-2 shadow-[0_18px_40px_-18px_rgba(30,41,59,0.45)] backdrop-blur-xl">
+      <div class={["grid items-end", (length(@tabs) == 4 && "grid-cols-4") || "grid-cols-5"]}>
         <button
           :for={{screen, icon, label} <- @tabs}
           type="button"
           phx-click="goto"
           phx-value-screen={screen}
-          class="group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl transition active:scale-95"
+          aria-current={@active == screen && "page"}
+          class="group relative flex h-14 touch-manipulation flex-col items-center justify-end transition active:scale-95"
         >
+          <%!-- Active tab: elevated bubble that floats above the capsule, like a
+               hardware action button. Inactive tabs stay flat in the pill. --%>
           <span class={[
-            "grid size-8 place-items-center rounded-full transition",
-            @active == screen && "bg-brand-cyan-soft text-brand-cyan-deep",
-            @active != screen && "text-slate-400 group-hover:text-brand-slate"
+            "grid place-items-center rounded-full transition-all duration-300 ease-out",
+            @active == screen &&
+              "absolute -top-[26px] size-12 bg-brand-cyan-deep text-white shadow-[0_14px_28px_-10px_rgba(75,166,196,0.85)] ring-4 ring-white",
+            @active != screen &&
+              "size-8 bg-transparent text-slate-400 group-hover:-translate-y-0.5 group-hover:text-brand-slate"
           ]}>
-            <.icon name={icon} class="size-[18px]" />
+            <.icon
+              name={icon}
+              class={if @active == screen, do: "size-5", else: "size-[18px]"}
+            />
           </span>
           <span class={[
-            "text-[11px] font-semibold leading-none",
-            @active == screen && "text-brand-slate",
-            @active != screen && "text-slate-400"
+            "pb-0.5 text-[10px] leading-none font-semibold transition-colors duration-300",
+            @active == screen && "text-brand-cyan-deep",
+            @active != screen && "text-slate-400 group-hover:text-brand-slate"
           ]}>
             {label}
           </span>

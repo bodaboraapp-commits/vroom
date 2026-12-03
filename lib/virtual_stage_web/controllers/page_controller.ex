@@ -8,25 +8,33 @@ defmodule VirtualStageWeb.PageController do
   @doc """
   Public marketing site entry point.
 
-  Signed-in commuters continue straight into the app; everyone else sees the
-  production landing page with a phone-OTP sign-in CTA. The self-contained
-  design preview stays available at `/preview` in development.
+  The landing page is always renderable — signed-in commuters can return to it
+  (e.g. by clicking the logo) without being bounced into the app. When a user is
+  signed in the header swaps the sign-in CTAs for their avatar and a Dashboard
+  button that routes to their role-aware home. The self-contained design preview
+  stays available at `/preview`.
   """
   def home(conn, _params) do
-    case get_session(conn, "user_id") do
-      nil ->
-        render_landing(conn)
+    user = signed_in_user(conn)
+    render_landing(conn, user)
+  end
 
-      user_id ->
-        case Accounts.get_user(user_id) do
-          nil -> render_landing(conn)
-          user -> redirect(conn, to: RoleRouting.home_path(user, get_session(conn, "role")))
-        end
+  defp signed_in_user(conn) do
+    with user_id when is_binary(user_id) <- get_session(conn, "user_id"),
+         %Accounts.User{} = user <- Accounts.get_user(user_id) do
+      user
+    else
+      _ -> nil
     end
   end
 
-  defp render_landing(conn) do
-    assign(conn, :page_title, "Virtual Stage — Share the road. Split the fare.")
+  defp render_landing(conn, user) do
+    conn =
+      conn
+      |> assign(:page_title, "Vroom — Share the road. Split the fare.")
+      |> assign(:current_user, user)
+      |> assign(:dashboard_path, user && dashboard_path(user, get_session(conn, "role")))
+      |> assign(:first_name, user && first_name(user.full_name))
 
     render(conn, :home,
       pricing: pricing(safe_settings()),
@@ -36,6 +44,15 @@ defmodule VirtualStageWeb.PageController do
       year: Date.utc_today().year,
       dev?: Application.get_env(:virtual_stage, :dev_routes, false)
     )
+  end
+
+  defp dashboard_path(%{role: :admin}, _role), do: "/admin"
+  defp dashboard_path(user, role), do: RoleRouting.home_path(user, role)
+
+  defp first_name(nil), do: "Commuter"
+
+  defp first_name(full_name) when is_binary(full_name) do
+    full_name |> String.split(" ", trim: true) |> List.first() || "Commuter"
   end
 
   defp pricing(settings) do
@@ -115,9 +132,9 @@ defmodule VirtualStageWeb.PageController do
   defp faqs do
     [
       %{
-        q: "Does Virtual Stage hold my fuel money?",
+        q: "Does Vroom hold my fuel money?",
         a:
-          "No. The platform only collects the fixed Virtual Stage fee. Fuel share goes straight to the driver's Lipa na Pochi number after you meet and verify the 4-digit handshake PIN — we never hold or process fuel money."
+          "No. The platform only collects the fixed Vroom fee. Fuel share goes straight to the driver's Lipa na Pochi number after you meet and verify the 4-digit handshake PIN — we never hold or process fuel money."
       },
       %{
         q: "What happens if the driver declines or does not respond?",
@@ -142,9 +159,8 @@ defmodule VirtualStageWeb.PageController do
       %{
         q: "What does it cost?",
         a:
-          "The traveler pays the flat Virtual Stage fee per seat and the driver pays a flat fee only when accepting a match. New accounts get launch offer credits, and the fuel split is agreed per seat in the app before you book."
+          "The traveler pays the flat Vroom fee per seat and the driver pays a flat fee only when accepting a match. New accounts get launch offer credits, and the fuel split is agreed per seat in the app before you book."
       }
     ]
   end
-
 end

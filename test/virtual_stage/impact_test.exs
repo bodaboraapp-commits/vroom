@@ -184,5 +184,4 @@ defmodule VirtualStage.ImpactTest do
     assert %DateTime{} = completed.completed_at
     assert DateTime.compare(completed.completed_at, completed.accepted_at) != :lt
   end
-
 end

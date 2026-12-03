@@ -136,7 +136,6 @@ defmodule VirtualStage.Insights do
     }
   end
 
-
   @kpi_ranges [:"7d", :"30d", :"90d", :all]
 
   @doc "Allowed windows for the marketplace KPI dashboard."
@@ -161,53 +160,60 @@ defmodule VirtualStage.Insights do
       range: range,
       range_label: kpi_range_label(range),
       comparison_label: kpi_comparison_label(range),
-      hero: [
+      hero:
+        [
+          kpi_metric(
+            :completed_rides,
+            "Completed rides",
+            current.completed_rides,
+            prev(previous, :completed_rides),
+            :number
+          ),
+          kpi_metric(
+            :stage_fee_revenue,
+            "Stage-fee revenue",
+            current.revenue,
+            prev(previous, :revenue),
+            :money
+          ),
+          kpi_metric(
+            :match_completion_rate,
+            "Match → completion",
+            current.match_completion_rate,
+            prev(previous, :match_completion_rate),
+            :percent
+          ),
+          kpi_metric(
+            :seat_fill_rate,
+            "Seat fill rate",
+            current.seat_fill_rate,
+            prev(previous, :seat_fill_rate),
+            :percent
+          ),
+          kpi_metric(
+            :repeat_rider_rate,
+            "Repeat rider rate",
+            current.repeat_rider_rate,
+            prev(previous, :repeat_rider_rate),
+            :percent
+          ),
+          kpi_metric(
+            :co2_saved_kg,
+            "CO₂ avoided",
+            current.co2_saved_kg,
+            prev(previous, :co2_saved_kg),
+            :kg
+          )
+        ]
+        |> with_trends(trends),
+      secondary: [
         kpi_metric(
-          :completed_rides,
-          "Completed rides",
-          current.completed_rides,
-          prev(previous, :completed_rides),
+          :new_users,
+          "New users",
+          current.new_users,
+          prev(previous, :new_users),
           :number
         ),
-        kpi_metric(
-          :stage_fee_revenue,
-          "Stage-fee revenue",
-          current.revenue,
-          prev(previous, :revenue),
-          :money
-        ),
-        kpi_metric(
-          :match_completion_rate,
-          "Match → completion",
-          current.match_completion_rate,
-          prev(previous, :match_completion_rate),
-          :percent
-        ),
-        kpi_metric(
-          :seat_fill_rate,
-          "Seat fill rate",
-          current.seat_fill_rate,
-          prev(previous, :seat_fill_rate),
-          :percent
-        ),
-        kpi_metric(
-          :repeat_rider_rate,
-          "Repeat rider rate",
-          current.repeat_rider_rate,
-          prev(previous, :repeat_rider_rate),
-          :percent
-        ),
-        kpi_metric(
-          :co2_saved_kg,
-          "CO₂ avoided",
-          current.co2_saved_kg,
-          prev(previous, :co2_saved_kg),
-          :kg
-        )
-      ]
-      |> with_trends(trends),
-      secondary: [
-        kpi_metric(:new_users, "New users", current.new_users, prev(previous, :new_users), :number),
         kpi_metric(
           :driver_activation_rate,
           "Driver activation",
@@ -444,8 +450,13 @@ defmodule VirtualStage.Insights do
   end
 
   defp percent_change(_value, nil), do: nil
-  defp percent_change(value, %Decimal{} = previous), do: percent_change(value, Decimal.to_float(previous))
-  defp percent_change(%Decimal{} = value, previous), do: percent_change(Decimal.to_float(value), previous)
+
+  defp percent_change(value, %Decimal{} = previous),
+    do: percent_change(value, Decimal.to_float(previous))
+
+  defp percent_change(%Decimal{} = value, previous),
+    do: percent_change(Decimal.to_float(value), previous)
+
   defp percent_change(_value, previous) when not is_number(previous) or previous == 0, do: nil
   defp percent_change(value, previous), do: round((value - previous) / previous * 100)
 
@@ -760,7 +771,9 @@ defmodule VirtualStage.Insights do
   end
 
   defp bucket_key(%DateTime{} = value, :day), do: DateTime.to_date(value)
-  defp bucket_key(%DateTime{} = value, :week), do: Date.beginning_of_week(DateTime.to_date(value), :monday)
+
+  defp bucket_key(%DateTime{} = value, :week),
+    do: Date.beginning_of_week(DateTime.to_date(value), :monday)
 
   defp bucket_key(%DateTime{} = value, :month) do
     date = DateTime.to_date(value)
@@ -801,5 +814,4 @@ defmodule VirtualStage.Insights do
         select: %{at: t.inserted_at, seats: t.total_seats}
     )
   end
-
 end

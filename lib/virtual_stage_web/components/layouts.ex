@@ -1,6 +1,6 @@
 defmodule VirtualStageWeb.Layouts do
   @moduledoc """
-  Layouts for Virtual Stage.
+  Layouts for Vroom.
 
   The app is rendered as a mobile-first device frame. `app/1` only owns the
   full-screen canvas + toast rail so each LiveView can compose its own screen
@@ -21,7 +21,7 @@ defmodule VirtualStageWeb.Layouts do
   existing mobile screen renders edge-to-edge exactly as before.
   """
   attr :current_user, :map, default: nil
-  attr :page_title, :string, default: "Virtual Stage"
+  attr :page_title, :string, default: "Vroom"
   attr :inner_content, :any, default: nil
   attr :role, :string, default: nil
 
@@ -63,13 +63,17 @@ defmodule VirtualStageWeb.Layouts do
     ~H"""
     <div class="desktop-app min-h-[100dvh] bg-[#EEF2F7] lg:flex">
       <aside class="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[268px] lg:flex-col lg:bg-[#0F172A] lg:text-white">
-        <div class="flex items-center gap-2.5 px-5 pt-6 pb-5">
+        <a
+          href="/"
+          title="Back to the Vroom landing page"
+          class="flex items-center gap-2.5 px-5 pt-6 pb-5 transition hover:bg-white/5"
+        >
           <PreviewComponents.brand_mark class="size-10" />
           <div>
-            <p class="font-display text-base font-bold leading-none">Virtual Stage</p>
-            <p class="mt-1 text-xs text-white/45">Commute together</p>
+            <VirtualStageWeb.BrandComponents.wordmark class="text-base text-white" />
+            <p class="mt-1 text-xs text-white/45">Back to home</p>
           </div>
-        </div>
+        </a>
 
         <nav class="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
           <div :if={@traveler_view?}>
@@ -143,6 +147,18 @@ defmodule VirtualStageWeb.Layouts do
               active={@section == :analytics}
             />
             <.desktop_nav_link
+              href="/admin/co2-reduction"
+              icon="hero-leaf"
+              label="CO₂ Reduction"
+              active={@section == :reduction}
+            />
+            <.desktop_nav_link
+              href="/admin/routes"
+              icon="hero-map-pin"
+              label="Routes"
+              active={@section == :routes}
+            />
+            <.desktop_nav_link
               href="/admin/driving"
               icon="hero-truck"
               label="Driving"
@@ -172,6 +188,12 @@ defmodule VirtualStageWeb.Layouts do
               label="Integration"
               active={@section == :integrations}
             />
+            <.desktop_nav_link
+              href="/admin/insights"
+              icon="hero-sparkles"
+              label="AI operations"
+              active={@section == :insights}
+            />
           </div>
         </nav>
 
@@ -194,6 +216,12 @@ defmodule VirtualStageWeb.Layouts do
             class="mt-3 flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-cyan/15 text-xs font-semibold text-brand-cyan ring-1 ring-brand-cyan/25 transition hover:bg-brand-cyan/25"
           >
             <.icon name="hero-arrow-path" class="size-3.5" /> {@switch_label}
+          </a>
+          <a
+            href="/"
+            class="mt-1.5 flex min-h-9 items-center justify-center gap-1 rounded-xl bg-white/5 text-xs font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10"
+          >
+            <.icon name="hero-home" class="size-3.5" /> Landing page
           </a>
           <div class="mt-1.5 grid grid-cols-2 gap-1.5">
             <a
@@ -218,11 +246,11 @@ defmodule VirtualStageWeb.Layouts do
         <header class="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-8 backdrop-blur lg:flex">
           <div class="min-w-0">
             <p class="text-xs font-medium tracking-wide text-muted">
-              Virtual Stage{(@current_user && @current_user.role == :admin && " · Admin") ||
+              Vroom{(@current_user && @current_user.role == :admin && " · Admin") ||
                 " · Commuter app"}
             </p>
             <h1 class="truncate font-display text-lg font-bold text-brand-slate">
-              {@page_title || "Virtual Stage"}
+              {@page_title || "Vroom"}
             </h1>
           </div>
 
@@ -299,11 +327,15 @@ defmodule VirtualStageWeb.Layouts do
       is_nil(title) -> :explore
       String.contains?(title, "Admin dashboard") -> :dashboard
       String.contains?(title, "Platform analytics") -> :analytics
+      String.contains?(title, "CO₂ Reduction") -> :reduction
+      String.contains?(title, "Routes") -> :routes
       String.contains?(title, "Driving") -> :driving
       String.contains?(title, "Riding") -> :riding
       String.contains?(title, "Pricing") -> :pricing
       String.contains?(title, "Integration") -> :integrations
+      String.contains?(title, "AI insights") -> :insights
       String.contains?(title, "Admin settings") -> :settings
+      String.contains?(title, "Setting") -> :settings
       String.contains?(title, "analytics") -> :analytics
       String.contains?(title, "Find your stage") -> :explore
       String.contains?(title, "Your ride") -> :explore

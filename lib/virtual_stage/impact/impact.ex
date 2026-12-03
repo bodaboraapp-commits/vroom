@@ -104,7 +104,7 @@ defmodule VirtualStage.Impact do
       |> Decimal.to_integer()
 
     """
-    🌱 I shared a ride from #{origin} to #{destination} on Virtual Stage and saved #{co2_label(co2_kg)} of CO₂ today — about #{trees} Karura tree(s) worth of clean air. 🚗➡️🤝
+    🌱 I shared a ride from #{origin} to #{destination} on Vroom and saved #{co2_label(co2_kg)} of CO₂ today — about #{trees} Karura tree(s) worth of clean air. 🚗➡️🤝
 
     Commute together. Split the fare. Help Nairobi breathe.
     https://virtualstage.co.ke

@@ -58,18 +58,21 @@ defmodule VirtualStageWeb.TripLive.PublicPreview do
   end
 
   defp share_text(trip) do
-    "Seats open on my Virtual Stage: #{trip.origin_name} → #{trip.destination_name} at " <>
+    "Seats open on my Vroom: #{trip.origin_name} → #{trip.destination_name} at " <>
       "#{VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)}. " <>
       "#{trip.available_seats} seat(s) at KES #{trip.fuel_share_price_kes} fuel share."
   end
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:my-8 lg:min-h-[calc(100dvh-4rem)] lg:max-w-[960px] lg:overflow-hidden lg:rounded-[32px] lg:shadow-2xl">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-9 text-white shadow-sm">
         <div class="flex items-center justify-between">
-          <PC.brand_mark class="size-11 text-brand-cyan-deep" />
+          <div class="flex items-center gap-2.5">
+            <PC.brand_mark class="size-11 text-brand-cyan-deep" />
+            <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white" />
+          </div>
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             Shared private stage
           </span>
@@ -176,7 +179,7 @@ defmodule VirtualStageWeb.TripLive.PublicPreview do
         </div>
 
         <p class="mt-5 text-center text-[11px] leading-relaxed text-muted">
-          Virtual Stage never holds fuel money. Pay the driver directly with Lipa
+          Vroom never holds fuel money. Pay the driver directly with Lipa
           na Pochi after the physical meetup and handshake PIN.
         </p>
       </div>

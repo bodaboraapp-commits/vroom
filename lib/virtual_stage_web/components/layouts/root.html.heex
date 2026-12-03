@@ -6,15 +6,15 @@
     <meta name="csrf-token" content={get_csrf_token()} />
     <meta
       name="description"
-      content="Virtual Stage — swipe to match with verified drivers along Kenyan commuter routes, split the fuel, and pay directly with Lipa na Pochi after a 4-digit handshake."
+      content="Vroom — swipe to match with verified drivers along Kenyan commuter routes, split the fuel, and pay directly with Lipa na Pochi after a 4-digit handshake."
     />
     <meta name="theme-color" content="#6EC6E2" />
-    <meta name="application-name" content="Virtual Stage" />
+    <meta name="application-name" content="Vroom" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Virtual Stage" />
-    <meta property="og:title" content="Virtual Stage — commute together" />
+    <meta name="apple-mobile-web-app-title" content="Vroom" />
+    <meta property="og:title" content="Vroom — commute together" />
     <meta
       property="og:description"
       content="AI-assisted carpooling for Kenyan commuter routes. Verified drivers, handshake PIN, zero-escrow Lipa na Pochi payments."
@@ -26,6 +26,13 @@
     <link rel="icon" type="image/png" sizes="64x64" href={~p"/images/favicon-64.png"} />
     <link rel="icon" type="image/svg+xml" href={~p"/images/app-icon.svg"} />
     <link rel="mask-icon" href={~p"/images/app-icon.svg"} color="#6EC6E2" />
+    <link
+      rel="preload"
+      href={~p"/fonts/lufga-regular.woff"}
+      as="font"
+      type="font/woff"
+      crossorigin
+    />
     <link rel="preload" href={~p"/fonts/lufga-bold.woff"} as="font" type="font/woff" crossorigin />
     <link
       rel="preload"
@@ -34,8 +41,7 @@
       type="font/woff"
       crossorigin
     />
-    <link rel="preload" href={~p"/fonts/inter-var.woff2"} as="font" type="font/woff2" crossorigin />
-    <.live_title default="Virtual Stage" suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
+    <.live_title default="Vroom" suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>

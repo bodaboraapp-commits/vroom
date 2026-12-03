@@ -15,7 +15,7 @@ defmodule VirtualStageWeb.SessionControllerTest do
   end
 
   test "admins go straight to the admin center after sign in", %{conn: conn} do
-    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
     token = UserAuth.login_token(admin)
 
     conn = get(conn, "/auth/confirm?token=" <> URI.encode_www_form(token))
@@ -84,7 +84,7 @@ defmodule VirtualStageWeb.SessionControllerTest do
   end
 
   test "choosing the admin role exits a preview and restores the console", %{conn: conn} do
-    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
 
     conn =
       conn
@@ -103,7 +103,7 @@ defmodule VirtualStageWeb.SessionControllerTest do
   end
 
   test "an admin token on the admin entry signs in and opens the console", %{conn: conn} do
-    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
     token = UserAuth.login_token(admin)
 
     conn = get(conn, "/auth/confirm?token=" <> URI.encode_www_form(token) <> "&next=admin")

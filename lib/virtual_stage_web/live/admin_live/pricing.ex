@@ -113,7 +113,7 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
           </div>
 
           <p class="rounded-2xl bg-app-mist px-3.5 py-2.5 text-[11px] leading-relaxed text-muted ring-1 ring-slate-100">
-            These are the only amounts Virtual Stage charges. Fuel share is paid
+            These are the only amounts Vroom charges. Fuel share is paid
             directly to the driver's Lipa na Pochi at the stage.
           </p>
 

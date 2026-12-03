@@ -634,7 +634,7 @@ defmodule VirtualStageWeb.RideLive.Active do
           <p class="font-display text-sm font-bold text-brand-slate">On the road</p>
           <p class="mt-1 text-xs text-muted">
             Pay {VirtualStageWeb.ViewModels.money(@fuel_total)} KES to {@driver_view.name} with
-            Lipa na Pochi. Virtual Stage never holds the fuel money.
+            Lipa na Pochi. Vroom never holds the fuel money.
           </p>
           <button
             :if={@role == :driver}

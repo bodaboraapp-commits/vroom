@@ -86,6 +86,7 @@ defmodule VirtualStage.InsightsTest do
     assert length(kpis.hero) == 6
     assert length(kpis.secondary) == 6
     assert Enum.all?(kpis.hero, &(&1.previous != nil))
+
     assert Enum.map(kpis.hero, & &1.key) == [
              :completed_rides,
              :stage_fee_revenue,
@@ -96,6 +97,7 @@ defmodule VirtualStage.InsightsTest do
            ]
 
     trended = Enum.filter(kpis.hero, &Map.has_key?(&1, :trend))
+
     assert Enum.map(trended, & &1.key) == [
              :completed_rides,
              :stage_fee_revenue,
@@ -137,5 +139,4 @@ defmodule VirtualStage.InsightsTest do
     assert is_number(time_metric.value)
     assert time_metric.value >= 0
   end
-
 end

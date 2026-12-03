@@ -120,7 +120,8 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
     end
   end
 
-  defp dev_or_test?, do: Application.get_env(:virtual_stage, :dev_routes, false) or Mix.env() == :test
+  defp dev_or_test?,
+    do: Application.get_env(:virtual_stage, :dev_routes, false) or Mix.env() == :test
 
   def render(assigns) do
     ~H"""
@@ -130,13 +131,15 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
       <div class="mx-auto grid min-h-[100dvh] w-full max-w-6xl lg:grid-cols-[1fr_490px]">
         <%!-- Operator panel (desktop) ------------------------------------------%>
         <aside class="relative hidden flex-col justify-between overflow-hidden bg-callout-navy px-10 py-12 lg:flex">
-          <div class="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-brand-cyan/20 blur-3xl"></div>
-          <div class="pointer-events-none absolute -bottom-24 -left-24 size-72 rounded-full bg-brand-cyan/10 blur-3xl"></div>
+          <div class="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-brand-cyan/20 blur-3xl">
+          </div>
+          <div class="pointer-events-none absolute -bottom-24 -left-24 size-72 rounded-full bg-brand-cyan/10 blur-3xl">
+          </div>
 
           <div class="relative flex items-center gap-3">
             <PC.brand_mark class="size-11" />
             <div>
-              <p class="font-display text-lg font-bold leading-none text-white">Virtual Stage</p>
+              <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white" />
               <p class="mt-1 text-xs text-white/45">Platform administration</p>
             </div>
           </div>
@@ -170,7 +173,9 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
                 </span>
                 <div>
                   <p class="font-semibold text-white">AI demand insights</p>
-                  <p class="text-xs text-white/45">Route demand vs supply gaps and flagged bookings.</p>
+                  <p class="text-xs text-white/45">
+                    Route demand vs supply gaps and flagged bookings.
+                  </p>
                 </div>
               </li>
               <li class="flex items-start gap-3">
@@ -186,7 +191,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
           </div>
 
           <p class="relative text-xs text-white/30">
-            Authorised Virtual Stage personnel only. Sessions are renewed on sign in.
+            Authorised Vroom personnel only. Sessions are renewed on sign in.
           </p>
         </aside>
 
@@ -196,7 +201,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
             <div class="mb-6 flex items-center gap-3 lg:hidden">
               <PC.brand_mark class="size-10" />
               <div>
-                <p class="font-display text-base font-bold leading-none text-brand-slate">Virtual Stage</p>
+                <VirtualStageWeb.BrandComponents.wordmark class="text-base text-brand-slate" />
                 <p class="mt-1 text-xs text-muted">Platform administration</p>
               </div>
             </div>
@@ -215,7 +220,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
                 Admin sign in
               </h2>
               <p class="mt-1.5 text-sm leading-relaxed text-muted">
-                This entry point is for Virtual Stage operators. Commuters should
+                This entry point is for Vroom operators. Commuters should
                 use the normal phone sign in.
               </p>
 
@@ -264,8 +269,9 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
                   :if={@dev?}
                   class="rounded-2xl bg-brand-cyan-soft px-3.5 py-3 text-xs leading-relaxed text-brand-slate ring-1 ring-brand-cyan/25"
                 >
-                  <span class="font-semibold">Dev mode:</span> the demo operator is
-                  <span class="font-bold tabular-nums">+254 700 000 001</span> — the
+                  <span class="font-semibold">Dev mode:</span>
+                  the demo operator is <span class="font-bold tabular-nums">+254 700 000 001</span>
+                  — the
                   6-digit code appears on the next step.
                 </div>
               </div>
@@ -318,10 +324,18 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
                 </form>
 
                 <div class="flex items-center justify-between text-sm">
-                  <button type="button" phx-click="change_phone" class="min-h-11 font-semibold text-brand-slate">
+                  <button
+                    type="button"
+                    phx-click="change_phone"
+                    class="min-h-11 font-semibold text-brand-slate"
+                  >
                     Use another number
                   </button>
-                  <button type="button" phx-click="resend" class="min-h-11 font-semibold text-brand-cyan-deep">
+                  <button
+                    type="button"
+                    phx-click="resend"
+                    class="min-h-11 font-semibold text-brand-cyan-deep"
+                  >
                     Resend code
                   </button>
                 </div>

@@ -17,13 +17,19 @@ defmodule VirtualStageWeb.PageControllerTest do
     assert html =~ "Eight AI features"
     assert html =~ "Flat stage fees"
     assert html =~ "Install the app"
+    assert html =~ "data-install-bar"
+    assert html =~ "Install Vroom"
+    assert html =~ "M12 23C12 11 25 7 35 16"
+    assert html =~ "data-dismiss"
     assert html =~ "Questions commuters actually ask"
     assert html =~ "Your stage is waiting"
     assert html =~ "Continue with phone"
     assert html =~ "support@virtualstage.co.ke"
   end
 
-  test "GET / resumes the chosen view for signed-in commuters", %{conn: conn} do
+  test "GET / renders the landing page for signed-in commuters instead of redirecting", %{
+    conn: conn
+  } do
     user =
       Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
 
@@ -32,10 +38,17 @@ defmodule VirtualStageWeb.PageControllerTest do
       |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "traveler"})
       |> get(~p"/")
 
-    assert redirected_to(conn) == "/explore"
+    html = html_response(conn, 200)
+    assert html =~ "Share the road."
+    assert html =~ "Dashboard"
+    assert html =~ ~s(href="/explore")
+    assert html =~ "Wanjiku"
+    refute html =~ "Continue with phone"
   end
 
-  test "GET / sends signed-in commuters without a view to the chooser", %{conn: conn} do
+  test "GET / dashboard CTA routes role-less signed-in commuters to the chooser", %{
+    conn: conn
+  } do
     user = Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
 
     conn =
@@ -43,6 +56,8 @@ defmodule VirtualStageWeb.PageControllerTest do
       |> Plug.Test.init_test_session(%{"user_id" => user.id})
       |> get(~p"/")
 
-    assert redirected_to(conn) == "/choose-role"
+    html = html_response(conn, 200)
+    assert html =~ "Dashboard"
+    assert html =~ ~s(href="/choose-role")
   end
 end

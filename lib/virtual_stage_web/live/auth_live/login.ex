@@ -115,7 +115,10 @@ defmodule VirtualStageWeb.AuthLive.Login do
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-8 pb-10 text-white shadow-sm lg:flex lg:flex-col lg:justify-center lg:rounded-none lg:px-14 lg:py-16 lg:shadow-none xl:px-20">
         <div class="flex items-center justify-between">
-          <PC.brand_mark class="size-11 text-brand-cyan-deep lg:size-14" />
+          <div class="flex items-center gap-2.5">
+            <PC.brand_mark class="size-11 text-brand-cyan-deep lg:size-14" />
+            <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white lg:text-xl" />
+          </div>
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             Kenya · commuter carpooling
           </span>
@@ -151,7 +154,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
         </ul>
 
         <p class="mt-8 hidden text-xs text-white/50 lg:block">
-          <a href="/" class="underline decoration-white/30 underline-offset-2">Virtual Stage</a>
+          <a href="/" class="underline decoration-white/30 underline-offset-2">Vroom</a>
           ·
           <a href="/preview" class="underline decoration-white/30 underline-offset-2">Design preview</a>
         </p>

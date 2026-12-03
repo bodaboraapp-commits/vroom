@@ -99,7 +99,8 @@ defmodule VirtualStageWeb.WebhookController do
              "Selfie_Provided",
              "SmartSelfie Comparison"
            ])
-       ), do: "verified"
+       ),
+       do: "verified"
   end
 
   defp approved_from_actions(_), do: nil

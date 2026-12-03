@@ -1,9 +1,9 @@
-# Virtual Stage
+# Vroom
 
 A mobile-first **Progressive Web App for Kenyan commuter carpooling** — "Tinder
 for public transit". Drivers publish scheduled trips along fixed corridors with
 selectable seats; travelers swipe through verified matches, pick their exact seat
-on a right-hand-drive seat map, and pay a fixed **Virtual Stage Fee**. Fuel money
+on a right-hand-drive seat map, and pay a fixed **Vroom Fee**. Fuel money
 never touches the platform: after a physical meetup and a 4-digit handshake PIN,
 the traveler pays the driver directly with **Lipa na Pochi**.
 
@@ -24,6 +24,19 @@ with deterministic local fallbacks).
 * AI anti-bypass chat guard, safe-stage/fuel advisor, NL commute parser, viral
   WhatsApp copy, review summaries, daily demand digest, dispute dossiers.
 * PWA manifest, service worker, Web Push (VAPID + RFC 8291 encryption).
+* Mobile-first LiveView screens that become a full **desktop web app**: persistent
+  navigation rail, top bar, two-column explore/ride/driver/wallet/admin layouts
+  and a split-screen login/marketing surface on large screens.
+
+## Desktop web version
+
+Every signed-in screen is rendered through `Layouts.desktop/1` on screens
+`>= 1024px`: left navigation rail (Explore, Wallet, Driver, Offer a stage,
+Settings, Verify, Admin), sticky top bar with quick actions, user card and sign
+out. Explore, ride, driver dashboard, wallet, create-stage and admin screens
+switch to two-column layouts; settings/onboarding/verify widen into centred
+cards; `/login` and `/` are full split-screen pages. Below `1024px` the original
+mobile experience is untouched (status bar + thumb-zone bottom navigation).
 
 ## Quick start
 
@@ -82,7 +95,7 @@ Demo accounts (OTP is printed in the server log in development):
 ## Tests
 
 ```powershell
-mix test     # 110 tests: contexts, PostGIS, concurrency, AI, webhooks, LiveViews
+mix test     # 113 tests: contexts, PostGIS, concurrency, AI, webhooks, LiveViews
 ```
 
 Coverage includes OTP lifecycle, fee funding order, PostGIS matching, seat race

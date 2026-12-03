@@ -1,5 +1,5 @@
 <Layouts.app flash={@flash}>
-  <div class="min-h-[100dvh] w-full overflow-x-hidden bg-canvas text-brand-slate">
+  <div class="min-h-[100dvh] w-full overflow-x-clip bg-canvas text-brand-slate">
     <a
       href="#main"
       class="sr-only z-[100] rounded-full bg-brand-slate px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -7,85 +7,225 @@
       Skip to content
     </a>
 
-    <%!-- ============================== HEADER ============================== --%>
-    <header class="sticky top-0 z-50 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
-      <div class="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 lg:px-8">
-        <a href="/" class="flex shrink-0 items-center gap-2.5" aria-label="Virtual Stage home">
-          <PreviewComponents.brand_mark class="size-9 lg:size-10" />
-          <span class="leading-none">
-            <span class="block font-display text-base font-bold tracking-tight text-brand-slate lg:text-lg">
-              Virtual Stage
-            </span>
-            <span class="mt-1 block text-[11px] font-medium text-muted">Nairobi commuter carpooling</span>
-          </span>
-        </a>
-
-        <nav class="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
-          <a href="#how" class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate">How it works</a>
-          <a href="#routes" class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate">Routes</a>
-          <a href="#safety" class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate">Safety</a>
-          <a href="#ai" class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate">AI copilot</a>
-          <a href="#pricing" class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate">Fees</a>
-          <a href="#faq" class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate">FAQ</a>
-        </nav>
-
-        <div class="hidden shrink-0 items-center gap-2 lg:flex">
-          <a
-            href={~p"/login"}
-            class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-brand-slate transition hover:bg-mist"
-          >
-            Sign in
-          </a>
-          <a
-            href={~p"/login"}
-            class="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-slate px-5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
-          >
-            Get started <.icon name="hero-arrow-right" class="size-4" />
-          </a>
+    <%!-- ====================== PERSISTENT INSTALL BAR ====================== --%>
+    <%!-- Sticky top strip above the main nav: keeps the PWA install action
+         visible on every scroll position, handled by assets/js/install_bar.js.
+         The bar and nav share one sticky wrapper so dismissing the bar leaves
+         the nav pinned to the top without a gap. --%>
+    <div class="sticky top-0 z-50">
+      <div
+        data-install-bar
+        class="relative z-[60] overflow-hidden bg-gradient-to-r from-callout-navy via-brand-slate to-callout-navy text-white shadow-sm"
+      >
+        <div
+          class="pointer-events-none absolute inset-y-0 -left-24 w-48 bg-brand-cyan/25 blur-3xl"
+          aria-hidden="true"
+        >
         </div>
-
-        <%!-- Mobile navigation (no JS required) --%>
-        <details class="group relative lg:hidden">
-          <summary
-            class="flex size-11 cursor-pointer list-none items-center justify-center rounded-full bg-mist text-brand-slate [&::-webkit-details-marker]:hidden"
-            aria-label="Open menu"
-          >
-            <.icon name="hero-bars-3" class="size-5 group-open:hidden" />
-            <.icon name="hero-x-mark" class="hidden size-5 group-open:block" />
-          </summary>
-          <div class="absolute right-0 mt-2 w-64 rounded-3xl border border-slate-200 bg-white p-3 shadow-xl">
-            <nav class="flex flex-col" aria-label="Mobile navigation">
-              <a href="#how" class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist">How it works</a>
-              <a href="#routes" class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist">Routes</a>
-              <a href="#safety" class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist">Safety</a>
-              <a href="#ai" class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist">AI copilot</a>
-              <a href="#pricing" class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist">Fees</a>
-              <a href="#faq" class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist">FAQ</a>
-              <div class="mt-2 grid gap-2 border-t border-slate-100 pt-2">
-                <a href={~p"/login"} class="flex min-h-11 items-center justify-center rounded-full bg-mist text-sm font-semibold text-brand-slate">
-                  Sign in
-                </a>
-                <a href={~p"/login"} class="flex min-h-11 items-center justify-center rounded-full bg-brand-slate text-sm font-semibold text-white">
-                  Get started
-                </a>
-              </div>
-            </nav>
+        <div class="relative mx-auto flex min-h-11 w-full max-w-7xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6 lg:px-8">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <PreviewComponents.brand_mark class="size-6 shrink-0" />
+            <p class="truncate text-[11px] font-semibold sm:text-xs">
+              <span class="font-bold">Install Vroom</span>
+              <span class="hidden text-white/65 sm:inline">
+                — offline rides, faster matching and push updates
+              </span>
+            </p>
           </div>
-        </details>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-install
+              class="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-brand-cyan px-3 text-[11px] font-bold text-callout-navy shadow-sm transition hover:brightness-105 active:scale-95 sm:text-xs"
+            >
+              <.icon name="hero-arrow-up-tray" class="size-3.5" /> Install app
+            </button>
+            <button
+              type="button"
+              data-dismiss
+              aria-label="Dismiss install banner"
+              class="grid size-8 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white"
+            >
+              <.icon name="hero-x-mark" class="size-4" />
+            </button>
+          </div>
+        </div>
       </div>
-    </header>
+
+      <%!-- ============================== HEADER ============================== --%>
+      <header class="border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
+        <div class="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 lg:px-8">
+          <a href="/" class="flex shrink-0 items-center gap-2.5" aria-label="Vroom home">
+            <PreviewComponents.brand_mark class="size-9 lg:size-10" />
+            <span class="leading-none">
+              <VirtualStageWeb.BrandComponents.wordmark class="text-base text-brand-slate lg:text-lg" />
+              <span class="mt-1 block text-[11px] font-medium text-muted">Nairobi commuter carpooling</span>
+            </span>
+          </a>
+
+          <nav class="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
+            <a
+              href="#how"
+              class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
+            >How it works</a>
+            <a
+              href="#routes"
+              class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
+            >Routes</a>
+            <a
+              href="#safety"
+              class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
+            >Safety</a>
+            <a
+              href="#ai"
+              class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
+            >AI copilot</a>
+            <a
+              href="#pricing"
+              class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
+            >Fees</a>
+            <a
+              href="#faq"
+              class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
+            >FAQ</a>
+          </nav>
+
+          <div class="hidden shrink-0 items-center gap-2 lg:flex">
+            <%= if @current_user do %>
+              <a
+                href={@dashboard_path}
+                class="flex min-h-11 items-center gap-2 rounded-full bg-mist/70 py-1 pr-3 pl-1 ring-1 ring-slate-200/70 transition hover:bg-mist"
+              >
+                <PreviewComponents.avatar
+                  initials={VirtualStageWeb.ViewModels.initials(@current_user.full_name)}
+                  size="sm"
+                  tone={:cyan}
+                />
+                <span class="max-w-[140px] truncate text-sm font-semibold text-brand-slate">
+                  {@first_name}
+                </span>
+              </a>
+              <a
+                href={@dashboard_path}
+                class="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-slate px-5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
+              >
+                Dashboard <.icon name="hero-arrow-right" class="size-4" />
+              </a>
+            <% else %>
+              <a
+                href={~p"/login"}
+                class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-brand-slate transition hover:bg-mist"
+              >
+                Sign in
+              </a>
+              <a
+                href={~p"/login"}
+                class="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-slate px-5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
+              >
+                Get started <.icon name="hero-arrow-right" class="size-4" />
+              </a>
+            <% end %>
+          </div>
+
+          <%!-- Mobile navigation (no JS required) --%>
+          <details class="group relative lg:hidden">
+            <summary
+              class="flex size-11 cursor-pointer list-none items-center justify-center rounded-full bg-mist text-brand-slate [&::-webkit-details-marker]:hidden"
+              aria-label="Open menu"
+            >
+              <.icon name="hero-bars-3" class="size-5 group-open:hidden" />
+              <.icon name="hero-x-mark" class="hidden size-5 group-open:block" />
+            </summary>
+            <div class="absolute right-0 mt-2 w-64 rounded-3xl border border-slate-200 bg-white p-3 shadow-xl">
+              <nav class="flex flex-col" aria-label="Mobile navigation">
+                <a
+                  href="#how"
+                  class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
+                >How it works</a>
+                <a
+                  href="#routes"
+                  class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
+                >Routes</a>
+                <a
+                  href="#safety"
+                  class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
+                >Safety</a>
+                <a
+                  href="#ai"
+                  class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
+                >AI copilot</a>
+                <a
+                  href="#pricing"
+                  class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
+                >Fees</a>
+                <a
+                  href="#faq"
+                  class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
+                >FAQ</a>
+                <div class="mt-2 grid gap-2 border-t border-slate-100 pt-2">
+                  <%= if @current_user do %>
+                    <div class="flex items-center gap-2 px-2 py-1">
+                      <PreviewComponents.avatar
+                        initials={VirtualStageWeb.ViewModels.initials(@current_user.full_name)}
+                        size="sm"
+                        tone={:cyan}
+                      />
+                      <span class="truncate text-sm font-semibold text-brand-slate">
+                        {@first_name}
+                      </span>
+                    </div>
+                    <a
+                      href={@dashboard_path}
+                      class="flex min-h-11 items-center justify-center rounded-full bg-brand-slate text-sm font-semibold text-white"
+                    >
+                      Dashboard
+                    </a>
+                    <a
+                      href="/logout"
+                      class="flex min-h-11 items-center justify-center rounded-full bg-mist text-sm font-semibold text-brand-slate"
+                    >
+                      Sign out
+                    </a>
+                  <% else %>
+                    <a
+                      href={~p"/login"}
+                      class="flex min-h-11 items-center justify-center rounded-full bg-mist text-sm font-semibold text-brand-slate"
+                    >
+                      Sign in
+                    </a>
+                    <a
+                      href={~p"/login"}
+                      class="flex min-h-11 items-center justify-center rounded-full bg-brand-slate text-sm font-semibold text-white"
+                    >
+                      Get started
+                    </a>
+                  <% end %>
+                </div>
+              </nav>
+            </div>
+          </details>
+        </div>
+      </header>
+    </div>
 
     <main id="main">
       <%!-- ============================== HERO ============================== --%>
       <section class="relative overflow-hidden bg-brand-cyan">
-        <div class="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-white/25 blur-3xl lg:size-[28rem]" aria-hidden="true"></div>
-        <div class="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-white/15 blur-3xl lg:size-[28rem]" aria-hidden="true"></div>
+        <div
+          class="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-white/25 blur-3xl lg:size-[28rem]"
+          aria-hidden="true"
+        >
+        </div>
+        <div
+          class="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-white/15 blur-3xl lg:size-[28rem]"
+          aria-hidden="true"
+        >
+        </div>
 
         <div class="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:px-8 lg:pt-20 lg:pb-24">
           <div class="max-w-xl">
             <p class="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-white/30">
-              <.icon name="hero-map-pin" class="size-3.5" />
-              Built for Nairobi commuter routes
+              <.icon name="hero-map-pin" class="size-3.5" /> Built for Nairobi commuter routes
             </p>
 
             <h1 class="mt-5 font-display text-[2.65rem] leading-[1.02] font-extrabold tracking-tight text-brand-slate sm:text-6xl lg:text-7xl">
@@ -94,16 +234,17 @@
 
             <p class="mt-5 max-w-lg text-base leading-relaxed text-brand-slate/80 sm:text-lg">
               Match with verified drivers on your route, pick your exact seat, and
-              pay the driver directly with Lipa na Pochi. Virtual Stage never holds
+              pay the driver directly with Lipa na Pochi. Vroom never holds
               your fuel money — only a flat stage fee keeps the platform running.
             </p>
 
             <div class="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
               <a
-                href={~p"/login"}
+                href={if @current_user, do: @dashboard_path, else: ~p"/login"}
                 class="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-brand-slate px-7 font-display text-base font-semibold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]"
               >
-                Continue with phone <.icon name="hero-arrow-right" class="size-4" />
+                {if @current_user, do: "Go to dashboard", else: "Continue with phone"}
+                <.icon name="hero-arrow-right" class="size-4" />
               </a>
               <a
                 href="#how"
@@ -127,111 +268,62 @@
 
             <dl class="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">Stages</dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">{@stats.stages}</dd>
+                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
+                  Stages
+                </dt>
+                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                  {@stats.stages}
+                </dd>
               </div>
               <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">Routes</dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">{@stats.corridors}</dd>
+                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
+                  Routes
+                </dt>
+                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                  {@stats.corridors}
+                </dd>
               </div>
               <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">Match radius</dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">{@stats.radius}</dd>
+                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
+                  Match radius
+                </dt>
+                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                  {@stats.radius}
+                </dd>
               </div>
               <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">Driver window</dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">{@stats.driver_window}</dd>
+                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
+                  Driver window
+                </dt>
+                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                  {@stats.driver_window}
+                </dd>
               </div>
             </dl>
           </div>
 
-          <%!-- App preview mockup --%>
+          <%!-- Interactive app preview ---------------------------------------------%>
           <div class="relative mx-auto w-full max-w-[370px] lg:max-w-[400px]">
-            <div class="absolute -inset-5 rounded-[3rem] bg-white/20 blur-2xl" aria-hidden="true"></div>
-            <div class="relative overflow-hidden rounded-[2.5rem] border-[10px] border-callout-navy bg-canvas shadow-2xl">
-              <div class="relative bg-brand-cyan px-4 pt-3 pb-10 text-brand-slate">
-                <div class="mx-auto mb-3 h-5 w-24 rounded-full bg-callout-navy/85"></div>
-                <div class="flex items-center justify-between text-[11px] font-semibold text-brand-slate/70">
-                  <span class="tabular-nums">7:12</span>
-                  <span class="flex items-center gap-1.5">
-                    <.icon name="hero-signal" class="size-3.5" />
-                    <span class="rounded-[3px] border border-brand-slate/40 px-1 py-0.5 text-[9px]">5G</span>
-                    <span class="relative h-2.5 w-5 rounded-[3px] border border-brand-slate/40">
-                      <span class="absolute inset-y-0.5 left-0.5 w-3 rounded-[1px] bg-brand-slate/70"></span>
-                    </span>
-                  </span>
-                </div>
-
-                <div class="mt-4 flex items-center justify-between">
-                  <div>
-                    <p class="text-[11px] font-semibold tracking-[0.16em] text-brand-slate/60 uppercase">Karibu</p>
-                    <p class="font-display text-lg font-bold">Wanjiku</p>
-                  </div>
-                  <PreviewComponents.avatar initials="WK" tone={:cyan} size="md" />
-                </div>
-
-                <div class="mt-4">
-                  <PreviewComponents.route_timeline
-                    origin="Ruiru Stage"
-                    destination="Afya Centre CBD"
-                    meta="Tomorrow · 7:15 AM · via Thika Road"
-                    tone={:on_white}
-                    class="text-brand-slate"
-                  />
-                </div>
-              </div>
-
-              <div class="-mt-4 rounded-t-[1.75rem] bg-white px-4 pt-4 pb-5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5">
-                    <PreviewComponents.avatar initials="BM" tone={:violet} size="md" ring />
-                    <div>
-                      <p class="flex items-center gap-1 font-display text-sm font-bold text-brand-slate">
-                        Brian Mwangi
-                        <span class="text-brand-cyan-deep"><.icon name="hero-check-badge" class="size-3.5" /></span>
-                      </p>
-                      <PreviewComponents.rating rating={4.8} rides={128} />
-                    </div>
-                  </div>
-                  <div class="text-right">
-                    <p class="font-display text-base font-bold tabular-nums text-brand-slate">KES 150</p>
-                    <p class="text-[10px] text-muted">per seat</p>
-                  </div>
-                </div>
-
-                <PreviewComponents.ai_pill text="Quiet AC ride · 96% match" class="mt-3" />
-
-                <div class="mt-3 rounded-2xl bg-mist/70 p-3 ring-1 ring-slate-100">
-                  <div class="flex items-center justify-between">
-                    <p class="text-[11px] font-semibold text-brand-slate">Pick your seat</p>
-                    <span class="text-[10px] font-semibold text-brand-cyan-deep">3 open</span>
-                  </div>
-                  <div class="mt-2 grid grid-cols-2 gap-1.5">
-                    <div class="flex h-9 items-center justify-center rounded-lg bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/25">
-                      <.icon name="hero-plus" class="size-3.5" />
-                    </div>
-                    <div class="flex h-9 items-center justify-center rounded-lg bg-white text-[10px] font-semibold text-muted ring-1 ring-slate-200">
-                      Driver
-                    </div>
-                    <div class="flex h-9 items-center justify-center rounded-lg bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/25">
-                      <.icon name="hero-plus" class="size-3.5" />
-                    </div>
-                    <div class="flex h-9 items-center justify-center rounded-lg bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/25">
-                      <.icon name="hero-plus" class="size-3.5" />
-                    </div>
-                  </div>
-                </div>
-
-                <div class="mt-3 flex items-center justify-between rounded-2xl bg-brand-slate px-4 py-3 text-white">
-                  <div class="flex items-center gap-2 text-xs font-semibold">
-                    <PreviewComponents.vibe_chip label="Quiet Ride" tone={:glass} />
-                    <PreviewComponents.vibe_chip label="AC On" tone={:glass} />
-                  </div>
-                  <span class="flex items-center gap-1 text-xs font-bold">
-                    Match <.icon name="hero-arrow-right" class="size-3.5" />
-                  </span>
-                </div>
-              </div>
+            <div class="absolute -inset-5 rounded-[3rem] bg-white/20 blur-2xl" aria-hidden="true">
+            </div>
+            <div class="relative aspect-[9/16] overflow-hidden rounded-[2.5rem] border-[10px] border-callout-navy bg-canvas shadow-2xl">
+              <iframe
+                src={~p"/preview?embed=1&screen=explore"}
+                title="Interactive Vroom app preview"
+                class="absolute inset-0 h-full w-full border-0 bg-canvas"
+                loading="lazy"
+                allow="clipboard-write"
+              ></iframe>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-brand-slate/70">
+              <.icon name="hero-sparkles" class="size-3.5 text-brand-cyan-deep" />
+              Live interactive preview
+              <a
+                href={~p"/preview"}
+                class="text-brand-cyan-deep underline decoration-brand-cyan/40 underline-offset-2 hover:text-brand-slate"
+              >
+                Open full preview
+              </a>
             </div>
           </div>
         </div>
@@ -239,26 +331,50 @@
 
       <%!-- ========================== ROUTE STRIP ========================== --%>
       <section class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex w-full max-w-7xl flex-col items-center gap-4 px-4 py-8 text-center sm:px-6 lg:flex-row lg:justify-between lg:px-8 lg:text-left">
-          <p class="text-sm font-semibold text-slate-500">
-            Built for the routes you already use
-          </p>
-          <ul class="flex flex-wrap items-center justify-center gap-2">
-            <li :for={corridor <- @corridors} class="rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-brand-slate">
-              {corridor.name}
-            </li>
-            <li class="rounded-full bg-brand-cyan-soft px-3 py-1.5 text-xs font-semibold text-brand-cyan-deep">
+        <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:gap-10 lg:px-8">
+          <div class="shrink-0">
+            <p class="text-sm font-semibold text-slate-500">
+              Built for the routes you already use
+            </p>
+            <p class="mt-0.5 text-xs font-medium text-muted">
               {@stats.stages} stages across Nairobi
-            </li>
-          </ul>
+            </p>
+          </div>
+
+          <div
+            class="route-marquee relative min-w-0 flex-1 overflow-hidden"
+            aria-label="Nairobi commuter routes served by Vroom"
+          >
+            <div class="route-marquee-track flex w-max items-center">
+              <%= for copy <- 1..2 do %>
+                <ul class="flex items-center" aria-hidden={copy == 2}>
+                  <li
+                    :for={corridor <- @corridors}
+                    class="mr-2 shrink-0 rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200/70"
+                  >
+                    {corridor.name}
+                  </li>
+                </ul>
+              <% end %>
+            </div>
+          </div>
+
+          <a
+            href="#routes"
+            class="hidden shrink-0 items-center gap-1 text-xs font-semibold text-brand-cyan-deep hover:text-brand-slate lg:inline-flex"
+          >
+            All routes <.icon name="hero-arrow-right" class="size-3.5" />
+          </a>
         </div>
       </section>
 
       <%!-- =========================== HOW IT WORKS =========================== --%>
-      <section id="how" class="scroll-mt-24 bg-canvas py-16 lg:py-24">
+      <section id="how" class="scroll-mt-32 bg-canvas py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="max-w-2xl">
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">How it works</p>
+            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
+              How it works
+            </p>
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               From your stage to your seat in three taps.
             </h2>
@@ -276,7 +392,9 @@
                 </span>
                 <span class="font-display text-xs font-bold tracking-[0.16em] text-muted uppercase">Step 1</span>
               </div>
-              <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">Find your route</h3>
+              <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">
+                Find your route
+              </h3>
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 Search by pickup, drop-off, date and passenger count — or type
                 “women-only ride from Kahawa to Westlands tomorrow at 7:30” and let
@@ -291,7 +409,9 @@
                 </span>
                 <span class="font-display text-xs font-bold tracking-[0.16em] text-muted uppercase">Step 2</span>
               </div>
-              <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">Swipe, pick a seat, pay the fee</h3>
+              <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">
+                Swipe, pick a seat, pay the fee
+              </h3>
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 Verified drivers appear as swipe cards. Match, choose your exact
                 seat on the right-hand-drive map, and pay the flat stage fee from
@@ -306,7 +426,9 @@
                 </span>
                 <span class="font-display text-xs font-bold tracking-[0.16em] text-muted uppercase">Step 3</span>
               </div>
-              <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">Meet, verify, pay Pochi</h3>
+              <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">
+                Meet, verify, pay Pochi
+              </h3>
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 At the stage, read your 4-digit PIN to the driver. The payment card
                 unlocks only after the PIN is verified — then pay the fuel share
@@ -318,11 +440,13 @@
       </section>
 
       <%!-- ============================ ROUTES ============================ --%>
-      <section id="routes" class="scroll-mt-24 border-y border-slate-200 bg-white py-16 lg:py-24">
+      <section id="routes" class="scroll-mt-32 border-y border-slate-200 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div class="max-w-2xl">
-              <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">Routes</p>
+              <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
+                Routes
+              </p>
               <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
                 Nineteen named stages. Six busy routes.
               </h2>
@@ -332,10 +456,11 @@
               </p>
             </div>
             <a
-              href={~p"/login"}
+              href={if @current_user, do: @dashboard_path, else: ~p"/login"}
               class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-mist px-4 text-sm font-semibold text-brand-slate transition hover:bg-brand-cyan-soft"
             >
-              Browse today's stages <.icon name="hero-arrow-right" class="size-4" />
+              {if @current_user, do: "Open dashboard", else: "Browse today's stages"}
+              <.icon name="hero-arrow-right" class="size-4" />
             </a>
           </div>
 
@@ -346,7 +471,9 @@
             >
               <div class="flex items-start justify-between gap-3">
                 <div>
-                  <h3 class="font-display text-base font-bold text-brand-slate">{corridor.name}</h3>
+                  <h3 class="font-display text-base font-bold text-brand-slate">
+                    {corridor.name}
+                  </h3>
                   <p class="mt-0.5 text-xs font-medium text-muted">{corridor.area}</p>
                 </div>
                 <span class="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
@@ -368,10 +495,12 @@
       </section>
 
       <%!-- ============================== SAFETY ============================== --%>
-      <section id="safety" class="scroll-mt-24 bg-canvas py-16 lg:py-24">
+      <section id="safety" class="scroll-mt-32 bg-canvas py-16 lg:py-24">
         <div class="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-16 lg:px-8">
           <div>
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">Trust &amp; safety</p>
+            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
+              Trust &amp; safety
+            </p>
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               High trust by design, not by luck.
             </h2>
@@ -426,7 +555,9 @@
               <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <.icon name="hero-key" class="size-5" />
               </span>
-              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">4-digit handshake</h3>
+              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">
+                4-digit handshake
+              </h3>
               <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
                 The driver never sees your PIN until you read it at the stage. Five
                 wrong attempts trigger an AI dispute dossier for review.
@@ -446,7 +577,9 @@
               <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <.icon name="hero-map-pin" class="size-5" />
               </span>
-              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">Live tracking</h3>
+              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">
+                Live tracking
+              </h3>
               <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
                 Share a private tracking link with a family member; the map updates
                 from the driver's GPS while the ride is in transit.
@@ -457,7 +590,7 @@
       </section>
 
       <%!-- ================================ AI ================================ --%>
-      <section id="ai" class="scroll-mt-24 bg-callout-navy py-16 text-white lg:py-24">
+      <section id="ai" class="scroll-mt-32 bg-callout-navy py-16 text-white lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="max-w-2xl">
             <p class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-brand-cyan uppercase">
@@ -497,16 +630,18 @@
       </section>
 
       <%!-- ============================== PRICING ============================== --%>
-      <section id="pricing" class="scroll-mt-24 bg-white py-16 lg:py-24">
+      <section id="pricing" class="scroll-mt-32 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="max-w-2xl">
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">Fees</p>
+            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
+              Fees
+            </p>
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               Flat stage fees. No hidden cuts.
             </h2>
             <p class="mt-3 text-base leading-relaxed text-slate-600">
               The platform never takes a cut of the fuel share. You only pay the
-              fixed Virtual Stage fee, set by the operator and shown before checkout.
+              fixed Vroom fee, set by the operator and shown before checkout.
             </p>
           </div>
 
@@ -515,11 +650,13 @@
               <span class="absolute -top-3 left-6 rounded-full bg-brand-cyan px-3 py-1 text-[11px] font-bold text-brand-slate">
                 Traveler
               </span>
-              <h3 class="mt-2 font-display text-lg font-bold text-brand-slate">Per seat, per match</h3>
+              <h3 class="mt-2 font-display text-lg font-bold text-brand-slate">
+                Per seat, per match
+              </h3>
               <p class="mt-3 font-display text-4xl font-extrabold tabular-nums text-brand-slate">
                 KES {@pricing.traveler}
               </p>
-              <p class="mt-1 text-sm text-muted">Flat Virtual Stage fee</p>
+              <p class="mt-1 text-sm text-muted">Flat Vroom fee</p>
               <ul class="mt-5 space-y-2.5 text-sm text-slate-600">
                 <li class="flex items-start gap-2">
                   <.icon name="hero-check" class="mt-0.5 size-4 text-brand-cyan-deep" />
@@ -534,14 +671,19 @@
                   Auto-refund if the driver declines or times out
                 </li>
               </ul>
-              <a href={~p"/login"} class="mt-6 flex min-h-12 items-center justify-center rounded-full bg-brand-cyan font-semibold text-brand-slate transition hover:brightness-105">
-                Find a ride
+              <a
+                href={if @current_user, do: @dashboard_path, else: ~p"/login"}
+                class="mt-6 flex min-h-12 items-center justify-center rounded-full bg-brand-cyan font-semibold text-brand-slate transition hover:brightness-105"
+              >
+                {if @current_user, do: "Go to dashboard", else: "Find a ride"}
               </a>
             </article>
 
             <article class="rounded-3xl border border-slate-200 bg-canvas p-6">
               <span class="rounded-full bg-mist px-3 py-1 text-[11px] font-bold text-brand-slate">Driver</span>
-              <h3 class="mt-2 font-display text-lg font-bold text-brand-slate">Only when you match</h3>
+              <h3 class="mt-2 font-display text-lg font-bold text-brand-slate">
+                Only when you match
+              </h3>
               <p class="mt-3 font-display text-4xl font-extrabold tabular-nums text-brand-slate">
                 KES {@pricing.driver}
               </p>
@@ -560,7 +702,10 @@
                   Fuel money lands in your Pochi, not our wallet
                 </li>
               </ul>
-              <a href={~p"/login"} class="mt-6 flex min-h-12 items-center justify-center rounded-full bg-brand-slate font-semibold text-white transition hover:brightness-110">
+              <a
+                href={~p"/login"}
+                class="mt-6 flex min-h-12 items-center justify-center rounded-full bg-brand-slate font-semibold text-white transition hover:brightness-110"
+              >
                 Offer a stage
               </a>
             </article>
@@ -575,13 +720,19 @@
                     {if @pricing.free_traveler > 0,
                       do: "#{@pricing.free_traveler} free traveler matches",
                       else: "Free launch credits"}
-                    {if @pricing.free_driver > 0, do: " + #{@pricing.free_driver} driver matches", else: ""}
+                    {if @pricing.free_driver > 0,
+                      do: " + #{@pricing.free_driver} driver matches",
+                      else: ""}
                   </p>
                   <p class="mt-1.5 text-sm leading-relaxed text-white/60">
                     New commuters get free stage-fee credits. Claim them automatically
                     the first time you sign in.
                   </p>
-                  <a href={~p"/login"} class="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+                  <a
+                    :if={is_nil(@current_user)}
+                    href={~p"/login"}
+                    class="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15"
+                  >
                     Claim credits <.icon name="hero-arrow-right" class="size-3.5" />
                   </a>
                 </div>
@@ -589,10 +740,11 @@
 
               <div class="rounded-3xl border border-slate-200 bg-canvas p-5">
                 <p class="flex items-center gap-2 font-display text-sm font-bold text-brand-slate">
-                  <.icon name="hero-lock-closed" class="size-4 text-brand-cyan-deep" /> Zero-escrow promise
+                  <.icon name="hero-lock-closed" class="size-4 text-brand-cyan-deep" />
+                  Zero-escrow promise
                 </p>
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                  Virtual Stage is regulatory-clean by design: it never holds,
+                  Vroom is regulatory-clean by design: it never holds,
                   processes or routes fuel money. Stage fees are the only money that
                   moves through the platform.
                 </p>
@@ -603,15 +755,20 @@
       </section>
 
       <%!-- ============================== INSTALL ============================== --%>
-      <section id="install" class="scroll-mt-24 border-y border-slate-200 bg-canvas py-16 lg:py-24">
+      <section
+        id="install"
+        class="scroll-mt-32 border-y border-slate-200 bg-canvas py-16 lg:py-24"
+      >
         <div class="mx-auto grid w-full max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-8">
           <div>
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">Install the app</p>
+            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
+              Install the app
+            </p>
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               Home-screen ready. Offline tolerant. Data-light.
             </h2>
             <p class="mt-3 text-base leading-relaxed text-slate-600">
-              Virtual Stage installs straight from the browser — no app store, no
+              Vroom installs straight from the browser — no app store, no
               download size. The shell loads offline and reconnects quietly when you
               come out of a dead zone.
             </p>
@@ -640,17 +797,27 @@
             </div>
 
             <ul class="mt-5 flex flex-wrap gap-2">
-              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">App shell cached offline</li>
-              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">Reconnecting banner</li>
-              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">SMS fallback alerts</li>
-              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">Photo compression</li>
+              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
+                App shell cached offline
+              </li>
+              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
+                Reconnecting banner
+              </li>
+              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
+                SMS fallback alerts
+              </li>
+              <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
+                Photo compression
+              </li>
             </ul>
           </div>
 
           <div class="relative mx-auto w-full max-w-sm">
             <div class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/80">
               <PreviewComponents.brand_mark class="size-12" />
-              <p class="mt-4 font-display text-lg font-bold text-brand-slate">Virtual Stage</p>
+              <div class="mt-4">
+                <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-brand-slate" />
+              </div>
               <p class="text-xs text-muted">Nairobi commuter carpooling · PWA</p>
               <div class="mt-5 space-y-3">
                 <div class="flex items-center justify-between rounded-2xl bg-canvas px-4 py-3 text-sm">
@@ -666,8 +833,12 @@
                   <span class="font-semibold text-brand-slate">Push + SMS fallback</span>
                 </div>
               </div>
-              <a href={~p"/login"} class="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-slate font-semibold text-white">
-                Get started <.icon name="hero-arrow-right" class="size-4" />
+              <a
+                href={if @current_user, do: @dashboard_path, else: ~p"/login"}
+                class="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-slate font-semibold text-white"
+              >
+                {if @current_user, do: "Go to dashboard", else: "Get started"}
+                <.icon name="hero-arrow-right" class="size-4" />
               </a>
             </div>
           </div>
@@ -681,27 +852,36 @@
             <details class="rounded-3xl bg-canvas p-5 ring-1 ring-slate-200">
               <summary class="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                 <span class="flex items-center gap-2 font-display text-sm font-bold text-brand-slate">
-                  <.icon name="hero-eye" class="size-4 text-brand-cyan-deep" /> Developer demo access
+                  <.icon name="hero-eye" class="size-4 text-brand-cyan-deep" />
+                  Developer demo access
                 </span>
                 <span class="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-muted ring-1 ring-slate-200">dev only</span>
               </summary>
               <div class="mt-4 grid gap-4 text-sm sm:grid-cols-3">
                 <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
                   <p class="text-xs font-semibold text-muted uppercase">Traveler</p>
-                  <p class="mt-1 font-mono text-sm font-semibold text-brand-slate">+254 722 000 222</p>
+                  <p class="mt-1 text-sm font-semibold tabular-nums text-brand-slate">
+                    +254 722 000 222
+                  </p>
                 </div>
                 <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
                   <p class="text-xs font-semibold text-muted uppercase">Driver</p>
-                  <p class="mt-1 font-mono text-sm font-semibold text-brand-slate">+254 711 000 111</p>
+                  <p class="mt-1 text-sm font-semibold tabular-nums text-brand-slate">
+                    +254 711 000 111
+                  </p>
                 </div>
                 <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
                   <p class="text-xs font-semibold text-muted uppercase">Admin</p>
-                  <p class="mt-1 font-mono text-sm font-semibold text-brand-slate">+254 700 000 001</p>
+                  <p class="mt-1 text-sm font-semibold tabular-nums text-brand-slate">
+                    +254 700 000 001
+                  </p>
                 </div>
               </div>
               <p class="mt-3 text-xs text-muted">
-                The 6-digit OTP is printed in the dev server log.
-                <a href={~p"/preview"} class="font-semibold text-brand-slate underline decoration-slate-300 underline-offset-2">Open the design preview</a>.
+                The 6-digit OTP is printed in the dev server log. <a
+                  href={~p"/preview"}
+                  class="font-semibold text-brand-slate underline decoration-slate-300 underline-offset-2"
+                >Open the design preview</a>.
               </p>
             </details>
           </div>
@@ -709,20 +889,28 @@
       <% end %>
 
       <%!-- ================================ FAQ ================================ --%>
-      <section id="faq" class="scroll-mt-24 bg-white py-16 lg:py-24">
+      <section id="faq" class="scroll-mt-32 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">
           <div class="text-center">
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">FAQ</p>
+            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
+              FAQ
+            </p>
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               Questions commuters actually ask.
             </h2>
           </div>
 
           <div class="mt-10 space-y-3">
-            <details :for={faq <- @faqs} class="group rounded-2xl border border-slate-200 bg-canvas px-5 py-4 open:border-brand-cyan/50 open:bg-white">
+            <details
+              :for={faq <- @faqs}
+              class="group rounded-2xl border border-slate-200 bg-canvas px-5 py-4 open:border-brand-cyan/50 open:bg-white"
+            >
               <summary class="flex cursor-pointer list-none items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
                 <span class="font-display text-sm font-bold text-brand-slate sm:text-base">{faq.q}</span>
-                <.icon name="hero-chevron-down" class="size-4 shrink-0 text-muted transition group-open:rotate-180" />
+                <.icon
+                  name="hero-chevron-down"
+                  class="size-4 shrink-0 text-muted transition group-open:rotate-180"
+                />
               </summary>
               <p class="mt-3 text-sm leading-relaxed text-slate-600">{faq.a}</p>
             </details>
@@ -741,10 +929,17 @@
             Ruiru, Thika Road, Mombasa Road, Waiyaki Way and the Nairobi CBD.
           </p>
           <div class="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a href={~p"/login"} class="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-brand-slate px-8 font-display text-base font-semibold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]">
-              Continue with phone <.icon name="hero-arrow-right" class="size-4" />
+            <a
+              href={if @current_user, do: @dashboard_path, else: ~p"/login"}
+              class="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-brand-slate px-8 font-display text-base font-semibold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]"
+            >
+              {if @current_user, do: "Go to dashboard", else: "Continue with phone"}
+              <.icon name="hero-arrow-right" class="size-4" />
             </a>
-            <a href="#pricing" class="inline-flex min-h-14 items-center justify-center rounded-full bg-white/70 px-6 font-display text-base font-semibold text-brand-slate ring-1 ring-white/60 transition hover:bg-white">
+            <a
+              href="#pricing"
+              class="inline-flex min-h-14 items-center justify-center rounded-full bg-white/70 px-6 font-display text-base font-semibold text-brand-slate ring-1 ring-white/60 transition hover:bg-white"
+            >
               See the fees
             </a>
           </div>
@@ -760,56 +955,91 @@
       <div class="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div class="grid gap-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
-            <a href="/" class="flex items-center gap-2.5" aria-label="Virtual Stage home">
+            <a href="/" class="flex items-center gap-2.5" aria-label="Vroom home">
               <PreviewComponents.brand_mark class="size-10" />
-              <span class="font-display text-base font-bold text-white">Virtual Stage</span>
+              <VirtualStageWeb.BrandComponents.wordmark class="text-base text-white" />
             </a>
             <p class="mt-3 max-w-xs text-sm leading-relaxed text-white/55">
               High-trust commuter carpooling for Kenyan routes. Verified drivers,
               a 4-digit handshake and zero-escrow Lipa na Pochi payments.
             </p>
-            <a href="mailto:support@virtualstage.co.ke" class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-cyan">
+            <a
+              href="mailto:support@virtualstage.co.ke"
+              class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-cyan"
+            >
               support@virtualstage.co.ke
             </a>
           </div>
 
           <nav aria-label="Product links">
-            <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">Product</p>
+            <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">
+              Product
+            </p>
             <ul class="mt-3 space-y-2 text-sm">
               <li><a href="#how" class="transition hover:text-white">How it works</a></li>
-              <li><a href="#routes" class="transition hover:text-white">Routes &amp; stages</a></li>
-              <li><a href="#safety" class="transition hover:text-white">Trust &amp; safety</a></li>
+              <li>
+                <a href="#routes" class="transition hover:text-white">Routes &amp; stages</a>
+              </li>
+              <li>
+                <a href="#safety" class="transition hover:text-white">Trust &amp; safety</a>
+              </li>
               <li><a href="#ai" class="transition hover:text-white">AI copilot</a></li>
               <li><a href="#pricing" class="transition hover:text-white">Fees</a></li>
             </ul>
           </nav>
 
           <nav aria-label="App links">
-            <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">App</p>
+            <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">
+              App
+            </p>
             <ul class="mt-3 space-y-2 text-sm">
-              <li><a href={~p"/login"} class="transition hover:text-white">Sign in</a></li>
-              <li><a href={~p"/login"} class="transition hover:text-white">Create an account</a></li>
+              <%= if @current_user do %>
+                <li>
+                  <a href={@dashboard_path} class="transition hover:text-white">Dashboard</a>
+                </li>
+                <li><a href="/logout" class="transition hover:text-white">Sign out</a></li>
+              <% else %>
+                <li><a href={~p"/login"} class="transition hover:text-white">Sign in</a></li>
+                <li>
+                  <a href={~p"/login"} class="transition hover:text-white">Create an account</a>
+                </li>
+              <% end %>
               <li><a href="#install" class="transition hover:text-white">Install the PWA</a></li>
               <li><a href="#faq" class="transition hover:text-white">FAQ</a></li>
               <%= if @dev? do %>
-                <li><a href={~p"/preview"} class="transition hover:text-white">Design preview</a></li>
+                <li>
+                  <a href={~p"/preview"} class="transition hover:text-white">Design preview</a>
+                </li>
               <% end %>
             </ul>
           </nav>
 
           <div>
-            <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">Operations</p>
+            <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">
+              Operations
+            </p>
             <ul class="mt-3 space-y-2 text-sm">
-              <li class="flex items-center gap-2"><.icon name="hero-map-pin" class="size-3.5 text-brand-cyan" /> Nairobi, Kenya</li>
-              <li class="flex items-center gap-2"><.icon name="hero-clock" class="size-3.5 text-brand-cyan" /> Mon–Sat · 05:00–22:00 EAT</li>
-              <li class="flex items-center gap-2"><.icon name="hero-shield-check" class="size-3.5 text-brand-cyan" /> KYC verified drivers only</li>
-              <li class="flex items-center gap-2"><.icon name="hero-lock-closed" class="size-3.5 text-brand-cyan" /> Zero-escrow architecture</li>
+              <li class="flex items-center gap-2">
+                <.icon name="hero-map-pin" class="size-3.5 text-brand-cyan" /> Nairobi, Kenya
+              </li>
+              <li class="flex items-center gap-2">
+                <.icon name="hero-clock" class="size-3.5 text-brand-cyan" />
+                Mon–Sat · 05:00–22:00 EAT
+              </li>
+              <li class="flex items-center gap-2">
+                <.icon name="hero-shield-check" class="size-3.5 text-brand-cyan" />
+                KYC verified drivers only
+              </li>
+              <li class="flex items-center gap-2">
+                <.icon name="hero-lock-closed" class="size-3.5 text-brand-cyan" />
+                Zero-escrow architecture
+              </li>
             </ul>
           </div>
         </div>
 
         <div class="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {@year} Virtual Stage. Built for Nairobi commuters.</p>
+          <p>© {@year} Vroom. Built for Nairobi commuters.</p>
           <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>Phoenix LiveView</span>
             <span>Tailwind 4</span>

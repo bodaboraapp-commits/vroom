@@ -84,7 +84,7 @@ defmodule VirtualStage.Accounts do
   end
 
   def otp_message(code) do
-    "Virtual Stage: your login code is #{code}. It expires in 5 minutes. Never share it."
+    "Vroom: your login code is #{code}. It expires in 5 minutes. Never share it."
   end
 
   @doc """

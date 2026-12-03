@@ -15,7 +15,6 @@ defmodule VirtualStageWeb.AdminLive.Riding do
      |> assign(:analytics, Insights.platform_analytics())}
   end
 
-
   def render(assigns) do
     ~H"""
     <AdminComponents.shell

@@ -52,7 +52,7 @@ defmodule VirtualStageWeb.RoleScopeTest do
   end
 
   test "admins can operate both sides of the split", %{conn: conn} do
-    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
 
     assert {:ok, _view, _html} = live(sign_in(conn, admin, nil), "/explore")
     assert {:ok, _view, _html} = live(sign_in(conn, admin, nil), "/driver")

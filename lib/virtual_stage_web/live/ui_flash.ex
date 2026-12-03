@@ -1,6 +1,6 @@
 defmodule VirtualStageWeb.UiFlash do
   @moduledoc """
-  Auto-positioned, dismissible flash toasts used by every Virtual Stage screen
+  Auto-positioned, dismissible flash toasts used by every Vroom screen
   (top of the device frame, above the content).
   """
 
@@ -14,7 +14,7 @@ defmodule VirtualStageWeb.UiFlash do
     ~H"""
     <div
       id="vs-flash"
-      class="pointer-events-none fixed inset-x-0 top-4 z-[70] mx-auto flex w-full max-w-[430px] flex-col gap-2 px-4"
+      class="app-toast-stack pointer-events-none fixed inset-x-0 top-4 z-[70] mx-auto flex w-full max-w-[430px] flex-col gap-2 px-4"
       aria-live="polite"
       phx-click={JS.push("lv:clear-flash") |> JS.hide(to: "#vs-flash")}
     >

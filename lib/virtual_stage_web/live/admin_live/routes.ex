@@ -1,6 +1,6 @@
 defmodule VirtualStageWeb.AdminLive.Routes do
   @moduledoc """
-  Admin routes module: every route listed on the platform (the Virtual Stage
+  Admin routes module: every route listed on the platform (the Vroom
   trips), with status filters and the supply snapshot drivers create in
   `DriverLive.CreateTrip`.
   """
@@ -71,11 +71,15 @@ defmodule VirtualStageWeb.AdminLive.Routes do
       <section class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
           <p class="text-[11px] font-semibold text-muted">Total routes</p>
-          <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">{@stats.total}</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
+            {@stats.total}
+          </p>
         </div>
         <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
           <p class="text-[11px] font-semibold text-muted">Open</p>
-          <p class="font-display text-xl font-extrabold tabular-nums text-emerald-600">{@stats.open}</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-emerald-600">
+            {@stats.open}
+          </p>
         </div>
         <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
           <p class="text-[11px] font-semibold text-muted">Full</p>
@@ -83,11 +87,15 @@ defmodule VirtualStageWeb.AdminLive.Routes do
         </div>
         <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
           <p class="text-[11px] font-semibold text-muted">In progress</p>
-          <p class="font-display text-xl font-extrabold tabular-nums text-brand-cyan-deep">{@stats.in_progress}</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-brand-cyan-deep">
+            {@stats.in_progress}
+          </p>
         </div>
         <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
           <p class="text-[11px] font-semibold text-muted">Cancelled</p>
-          <p class="font-display text-xl font-extrabold tabular-nums text-rose-500">{@stats.cancelled}</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-rose-500">
+            {@stats.cancelled}
+          </p>
         </div>
       </section>
 
@@ -103,7 +111,8 @@ defmodule VirtualStageWeb.AdminLive.Routes do
               class={[
                 "min-h-8 rounded-full px-3 text-[11px] font-semibold transition",
                 @filter == key && "bg-brand-slate text-white",
-                @filter != key && "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
+                @filter != key &&
+                  "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
               ]}
             >
               {label}

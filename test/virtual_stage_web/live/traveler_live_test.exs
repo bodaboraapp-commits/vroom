@@ -101,5 +101,4 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert html =~ "kg CO₂ saved"
     assert html =~ "12.5"
   end
-
 end

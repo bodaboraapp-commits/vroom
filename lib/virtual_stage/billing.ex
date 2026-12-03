@@ -1,6 +1,6 @@
 defmodule VirtualStage.Billing do
   @moduledoc """
-  Virtual Stage fees only. The platform never holds traveler fuel money: it debits
+  Vroom fees only. The platform never holds traveler fuel money: it debits
   its own fixed stage fee from free credits, the in-app wallet or an M-Pesa STK
   push, and refunds declined bookings straight back to the wallet.
   """
@@ -232,7 +232,7 @@ defmodule VirtualStage.Billing do
              user.phone_number,
              amount,
              account_ref,
-             "Virtual Stage wallet top up"
+             "Vroom wallet top up"
            ) do
         {:ok, %{checkout_request_id: checkout_id} = checkout} ->
           %MpesaCheckoutRequest{}
@@ -265,7 +265,7 @@ defmodule VirtualStage.Billing do
            user.phone_number,
            booking.traveler_fee_paid_kes,
            account_ref,
-           "Virtual Stage booking fee"
+           "Vroom booking fee"
          ) do
       {:ok, %{checkout_request_id: checkout_id} = checkout} ->
         %MpesaCheckoutRequest{}

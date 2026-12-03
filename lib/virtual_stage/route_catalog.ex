@@ -3,7 +3,7 @@ defmodule VirtualStage.RouteCatalog do
   The Kenyan commuter corridor graph used when Google Maps is unavailable and as
   the seed data for demo trips.
 
-  Every "Virtual Stage" is a named, well known pickup landmark with a coordinate.
+  Every "Vroom" is a named, well known pickup landmark with a coordinate.
   Corridors give the ordered waypoints a route should follow so PostGIS
   `ST_LineLocatePoint` matching behaves like the real road, not a straight line.
   """

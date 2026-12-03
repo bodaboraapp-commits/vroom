@@ -38,7 +38,7 @@ defmodule VirtualStageWeb.RoleLiveTest do
   end
 
   test "an admin lands on the role chooser with a way back to the console", %{conn: conn} do
-    admin = Fixtures.user!(%{full_name: "Virtual Stage Admin", role: :admin})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
     {:ok, view, html} = live(sign_in(conn, admin), "/choose-role")
 
     assert html =~ "Admin mode"
