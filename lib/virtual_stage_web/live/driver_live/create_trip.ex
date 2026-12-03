@@ -66,6 +66,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
   def handle_event("update_route", params, socket) do
     origin = Map.get(params, "origin", socket.assigns.origin)
     destination = Map.get(params, "destination", socket.assigns.destination)
+    ai_enabled = socket.assigns.ai_enabled
 
     if origin == destination do
       {:noreply, assign(socket, :error, "Origin and destination must be different stages.")}
@@ -76,7 +77,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         |> assign(:destination, destination)
         |> assign(:error, nil)
         |> assign_async(:advice, fn ->
-          case advise({origin, destination}, socket.assigns.ai_enabled) do
+          case advise({origin, destination}, ai_enabled) do
             {:ok, result} -> {:ok, %{advice: result}}
             {:error, reason} -> {:error, reason}
           end
@@ -144,7 +145,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
          socket
          |> assign(:created_trip, trip)
          |> assign(:share_copy, share_copy)
-         |> put_flash(:info, "Virtual stage published. Share it with your corridor.")}
+         |> put_flash(:info, "Virtual stage published. Share it with your route.")}
 
       {:error, :kyc_required} ->
         {:noreply, put_flash(socket, :error, "Verify your identity before listing a stage.")}
@@ -178,7 +179,6 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
   defp nav_path(_, _), do: "/explore"
 
   defp advise({origin, destination}, ai_enabled) do
-    IO.puts("ADVISE DEBUG called \#{origin} -> \#{destination} enabled=\#{inspect(ai_enabled)}")
     distance = RouteCatalog.distance_km(stage_point(origin), stage_point(destination))
 
     VirtualStage.Services.AI.suggest_stage_and_fuel(origin, destination, distance,
@@ -210,9 +210,9 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm">
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
@@ -230,7 +230,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         </p>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <div :if={!@ready?} class="rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200">
           <p class="flex items-center gap-2 font-display text-base font-bold text-amber-800">
             <.icon name="hero-shield-check" class="size-5" /> Driver setup not complete

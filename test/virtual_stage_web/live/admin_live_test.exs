@@ -60,7 +60,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     {:ok, view, html} = live(sign_in(conn, admin), "/admin/insights")
 
     assert html =~ "Demand intelligence"
-    assert html =~ "Corridor demand vs supply"
+    assert html =~ "Route demand vs supply"
     assert html =~ "Flagged bookings"
 
     html = render_click(view, "generate")

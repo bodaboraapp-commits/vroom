@@ -41,7 +41,7 @@ defmodule VirtualStage.Services.AI do
     prompt = """
     A Kenyan commuter carpool runs from #{origin} to #{destination}, about
     #{Float.round(distance_km * 1.0, 1)} km. Suggest 3 well-lit safe pickup
-    landmarks along this corridor and a fair fuel split per seat in KES
+    landmarks along this route and a fair fuel split per seat in KES
     (total fuel divided between 3-4 seats, Nairobi petrol prices).
     Respond ONLY with JSON: {"recommended_fuel_min_kes": number,
     "recommended_fuel_max_kes": number, "safe_landmarks": [string]}
@@ -148,10 +148,10 @@ defmodule VirtualStage.Services.AI do
   def route_demand_digest(stats, opts \\ []) do
     prompt = """
     You are the operations analyst for a Kenyan commuter carpooling platform.
-    Data for #{stats[:date]}: unmatched searches and supply per corridor:
+    Data for #{stats[:date]}: unmatched searches and supply per route:
     #{inspect(stats[:corridors])}
     Write a short markdown digest actionable for the ops team: highlight the top
-    underserved corridors, and recommend 2 promo actions.
+    underserved routes, and recommend 2 promo actions.
     Respond ONLY with JSON: {"summary_markdown": string, "top_corridors": [map]}
     """
 

@@ -1,7 +1,7 @@
 defmodule VirtualStageWeb.AdminLive.Insights do
   @moduledoc """
   Admin AI operations center: route demand & supply-gap digest, flagged booking
-  dispute dossiers and live corridor demand stats.
+  dispute dossiers and live route demand stats.
   """
 
   use VirtualStageWeb, :live_view
@@ -54,8 +54,8 @@ defmodule VirtualStageWeb.AdminLive.Insights do
 
   def render(assigns) do
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
-      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
+      <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
@@ -74,7 +74,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
         </p>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <section>
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold text-brand-slate">Daily digest</h2>
@@ -105,7 +105,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
         </section>
 
         <section class="mt-5">
-          <h2 class="font-display text-base font-bold text-brand-slate">Corridor demand vs supply</h2>
+          <h2 class="font-display text-base font-bold text-brand-slate">Route demand vs supply</h2>
 
           <div
             :if={@corridors == []}

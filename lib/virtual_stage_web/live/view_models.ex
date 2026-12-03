@@ -108,7 +108,7 @@ defmodule VirtualStageWeb.ViewModels do
       match: match_percent(trip, opts),
       women_only: trip.women_only,
       vibes: driver_vibes(trip),
-      ai_summary: driver.ai_summary || "Verified driver on this corridor.",
+      ai_summary: driver.ai_summary || "Verified driver on this route.",
       ai_tip: ai_tip(trip),
       landmarks: RouteCatalog.safe_landmarks(trip.origin_name, trip.destination_name),
       stops: stops(trip),

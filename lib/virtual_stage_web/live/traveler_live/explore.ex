@@ -425,7 +425,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
     if next >= length(socket.assigns.cards) do
       socket
       |> assign(:deck_index, next)
-      |> put_flash(:info, "That is the whole deck. Try another date or corridor.")
+      |> put_flash(:info, "That is the whole deck. Try another date or route.")
     else
       assign(socket, :deck_index, next)
     end
@@ -436,9 +436,9 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
     assigns = assign(assigns, :next_card, Enum.at(assigns.cards, assigns.deck_index + 1))
 
     ~H"""
-    <div class="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl">
+    <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm">
+      <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <PC.status_bar />
 
         <div class="mt-4 flex items-start justify-between gap-3">
@@ -538,10 +538,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         </p>
       </div>
 
-      <div class="-mt-3 flex-1 px-4 pt-6">
+      <div class="-mt-3 flex-1 px-4 pt-6 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[760px] lg:px-0 lg:pt-0">
         <div class="mb-3 flex items-center justify-between px-1">
           <p class="text-xs font-semibold text-brand-slate">
-            {length(@cards)} verified stage{if length(@cards) == 1, do: "", else: "s"} on this corridor
+            {length(@cards)} verified stage{if length(@cards) == 1, do: "", else: "s"} on this route
           </p>
           <span class="text-xs text-muted">{length(@vibe_filter)} vibe filters</span>
         </div>
@@ -549,7 +549,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         <div :if={@current_card == nil} class="mt-6">
           <PC.empty_state
             title="No stages open right now"
-            copy="Drivers have not listed this corridor yet. Save the route and we will alert you the moment a seat opens."
+            copy="Drivers have not listed this route yet. Save the route and we will alert you the moment a seat opens."
           >
             <:actions>
               <button
@@ -611,7 +611,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         </div>
       </div>
 
-      <div :if={@selected_trip} class="relative z-40">
+      <div :if={@selected_trip} class="relative z-40 lg:col-span-2">
         <SeatSelectorComponent.seat_selector
           trip={@selected_trip}
           selected={@selected_seats}

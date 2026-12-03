@@ -125,7 +125,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
           Split the fuel.<br />Keep the good company.
         </h1>
         <p class="mt-2 max-w-[300px] text-sm leading-snug text-white/85 lg:mt-5 lg:max-w-[440px] lg:text-base lg:leading-relaxed">
-          Swipe through verified drivers on your corridor, pick your exact seat
+          Swipe through verified drivers on your route, pick your exact seat
           and pay the driver directly at the stage.
         </p>
 
@@ -140,7 +140,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
             <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/20">
               <.icon name="hero-map" class="size-3.5" />
             </span>
-            PostGIS corridor matching across 19 Nairobi stages.
+            PostGIS route matching across 19 Nairobi stages.
           </li>
           <li class="flex items-start gap-3">
             <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/20">

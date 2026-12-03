@@ -200,7 +200,7 @@ defmodule VirtualStage.Services.AI.Local do
     summary =
       cond do
         count == 0 -> "New on Virtual Stage - help others by leaving the first review."
-        count < 3 -> "Early riders describe #{tag_phrase}. Verified driver on Kenyan corridors."
+        count < 3 -> "Early riders describe #{tag_phrase}. Verified driver on Kenyan routes."
         true -> "Known for #{tag_phrase}; regularly praised for punctuality and a calm commute."
       end
 
@@ -254,7 +254,7 @@ defmodule VirtualStage.Services.AI.Local do
     summary =
       case top do
         [] ->
-          "## Route demand & supply gap\n\nNo unmatched route alerts were recorded today. Supply is keeping up with demand across all corridors."
+          "## Route demand & supply gap\n\nNo unmatched route alerts were recorded today. Supply is keeping up with demand across all routes."
 
         top ->
           lines =
@@ -268,7 +268,7 @@ defmodule VirtualStage.Services.AI.Local do
           #{lines}
 
           **Recommended promo actions**
-          1. Push a driver incentive on the largest gap corridor for tomorrow's morning peak.
+          1. Push a driver incentive on the largest gap route for tomorrow's morning peak.
           2. Notify waiting travelers when a driver lists a matching stage today.
           """
       end

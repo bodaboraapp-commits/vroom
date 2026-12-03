@@ -11,6 +11,8 @@ defmodule VirtualStageWeb.PageControllerTest do
     assert html =~ "Split the fare."
     assert html =~ "How it works"
     assert html =~ "Nineteen named stages"
+    assert html =~ "Routes"
+    refute html =~ ">Corridors<"
     assert html =~ "Trust &amp; safety"
     assert html =~ "Eight AI features"
     assert html =~ "Flat stage fees"
