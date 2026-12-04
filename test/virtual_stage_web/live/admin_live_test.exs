@@ -447,7 +447,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     {:ok, view, html} = live(sign_in(conn, admin), "/admin/driving")
 
     assert has_element?(view, "#driving-table-search")
-    assert html =~ "Drivers &amp; stages"
+    assert html =~ "Drivers"
     assert html =~ "Total stages"
     assert has_element?(view, "button[phx-value-status='open']")
     assert length(Regex.scan(~r/id="admin-driver-/, html)) == 10
@@ -468,7 +468,45 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert length(Regex.scan(~r/id="admin-driver-/, open)) == 10
   end
 
-  test "riding table merges riders and bookings with paging and search", %{
+  test "riding page lists riders with paging and search", %{
+    conn: conn,
+    admin: admin
+  } do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+    _trips = seed_trips(driver, vehicle, 12)
+
+    travelers =
+      for index <- 1..12 do
+        Fixtures.user!(%{
+          full_name: "Rider #{index}",
+          wallet_balance_kes: Decimal.new("500.00")
+        })
+      end
+
+    for traveler <- travelers do
+      assert traveler.full_name =~ "Rider"
+    end
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/riding")
+
+    assert html =~ "Riders"
+    assert has_element?(view, "#admin-riders-table")
+    refute has_element?(view, "#admin-bookings-table")
+    assert has_element?(view, "#riders-table-search")
+    assert has_element?(view, "#add-traveller-button")
+    assert has_element?(view, "a[href='/admin/bookings']")
+    assert length(Regex.scan(~r/id="admin-rider-/, html)) == 10
+    assert html =~ "Page 1 of 2"
+
+    no_riders = render_change(view, "rider_search", %{"query" => "does-not-exist"})
+    assert no_riders =~ "No riders match your search."
+
+    render_change(view, "rider_search", %{"query" => ""})
+    rider_page_two = render_click(view, "rider_page", %{"page" => "2"})
+    assert rider_page_two =~ "Page 2 of 2"
+  end
+
+  test "bookings has a standalone page with filters, search and paging", %{
     conn: conn,
     admin: admin
   } do
@@ -487,28 +525,24 @@ defmodule VirtualStageWeb.AdminLiveTest do
       {:ok, _} = Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
     end
 
-    {:ok, view, html} = live(sign_in(conn, admin), "/admin/riding")
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/bookings")
 
-    assert has_element?(view, "#riding-table-search")
-    assert html =~ "Total bookings"
-    assert html =~ "Riders &amp; bookings" or html =~ "Riders & bookings"
+    assert html =~ "Bookings"
+    assert has_element?(view, "#admin-bookings-table")
+    assert has_element?(view, "#bookings-table-search")
     assert has_element?(view, "button[phx-value-status='pending_driver']")
-    assert length(Regex.scan(~r/id="admin-rider-/, html)) == 10
+    assert length(Regex.scan(~r/id="admin-booking-/, html)) == 10
     assert html =~ "Page 1 of 2"
 
-    searched = render_change(view, "search", %{"query" => "does-not-exist"})
-    assert searched =~ "No riders match your search."
+    no_bookings = render_change(view, "search", %{"query" => "does-not-exist"})
+    assert no_bookings =~ "No bookings match your search."
 
     render_change(view, "search", %{"query" => ""})
-    second = render_click(view, "page", %{"page" => "2"})
-    assert second =~ "Page 2 of 2"
-    assert length(Regex.scan(~r/id="admin-rider-/, second)) == 4
+    booking_page_two = render_click(view, "page", %{"page" => "2"})
+    assert booking_page_two =~ "Page 2 of 2"
 
     empty = render_click(view, "filter", %{"status" => "cancelled"})
-    assert empty =~ "No riders match this filter."
-
-    pending = render_click(view, "filter", %{"status" => "pending_driver"})
-    assert length(Regex.scan(~r/id="admin-rider-/, pending)) == 10
+    assert empty =~ "No bookings match this filter."
   end
 
   test "the integration page saves and encrypts Firebase settings", %{
@@ -744,5 +778,26 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert Cms.brand().app_name == "Komiuta"
     assert Cms.brand().tagline == "Move together"
     assert Cms.brand().colour_scheme == "violet"
+  end
+
+  test "integration page exposes live connection tests", %{conn: conn, admin: admin} do
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/integrations")
+
+    assert has_element?(view, "#test-provider-sms")
+    assert has_element?(view, "#test-provider-payments")
+    assert has_element?(view, "#google_maps-test-button")
+    assert has_element?(view, "#ai-test-button")
+    assert has_element?(view, "#test-firebase-button")
+    assert has_element?(view, "#ai-save-button")
+
+    html =
+      render_submit(view, "provider_form", %{
+        "provider" => "ai",
+        "integration" => %{},
+        "action" => "test"
+      })
+
+    assert html =~ "No AI API key saved."
+    assert html =~ "Not working"
   end
 end

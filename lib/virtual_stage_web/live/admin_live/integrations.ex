@@ -4,7 +4,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
   use VirtualStageWeb, :live_view
 
   alias VirtualStage.{Admin, Firebase, Integrations}
-  alias VirtualStage.Integrations.IntegrationSetting
+  alias VirtualStage.Integrations.{Health, IntegrationSetting}
   alias VirtualStageWeb.AdminComponents
 
   def mount(_params, _session, socket) do
@@ -16,8 +16,61 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
      |> assign(:integrations, integrations)
      |> assign(:live_count, Enum.count(integrations, &(&1.mode == :live)))
      |> assign(:sandbox_count, Enum.count(integrations, &(&1.mode == :sandbox)))
+     |> assign(:test_results, %{})
+     |> assign(:firebase_test_result, nil)
      |> assign_provider_settings()
      |> assign_firebase()}
+  end
+
+  def handle_event(
+        "provider_form",
+        %{"provider" => provider} = payload,
+        socket
+      )
+      when provider in ["google_maps", "ai"] do
+    params = Map.get(payload, "integration", %{})
+    provider_atom = String.to_existing_atom(provider)
+
+    if payload["action"] == "test" do
+      result = Health.test(provider_atom, params)
+
+      {:noreply,
+       socket
+       |> assign(:test_results, Map.put(socket.assigns.test_results, provider_atom, result))
+       |> put_flash(
+         if(result.status == :working, do: :info, else: :error),
+         "#{provider_label(provider)}: #{result.message}"
+       )}
+    else
+      save_provider(socket, provider_atom, params)
+    end
+  end
+
+  def handle_event("test_integration", %{"provider" => provider}, socket)
+      when provider in ["sms", "payments", "kyc", "push", "routing", "ai"] do
+    key = String.to_existing_atom(provider)
+    provider_atom = health_provider(key)
+    result = Health.test(provider_atom)
+
+    {:noreply,
+     socket
+     |> assign(:test_results, Map.put(socket.assigns.test_results, key, result))
+     |> put_flash(
+       if(result.status == :working, do: :info, else: :error),
+       "#{provider_label(provider)}: #{result.message}"
+     )}
+  end
+
+  def handle_event("test_firebase", _params, socket) do
+    result = Health.test(:firebase)
+
+    {:noreply,
+     socket
+     |> assign(:firebase_test_result, result)
+     |> put_flash(
+       if(result.status == :working, do: :info, else: :error),
+       "Firebase: #{result.message}"
+     )}
   end
 
   def handle_event("save_google_maps", %{"integration" => params}, socket) do
@@ -130,7 +183,15 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
 
   defp provider_label("google_maps"), do: "Google Maps"
   defp provider_label("ai"), do: "AI provider"
+  defp provider_label("sms"), do: "Africa's Talking SMS"
+  defp provider_label("payments"), do: "Safaricom Daraja"
+  defp provider_label("kyc"), do: "Smile ID KYC"
+  defp provider_label("push"), do: "Web Push"
+  defp provider_label("routing"), do: "Google Maps"
   defp provider_label(_), do: "Provider"
+
+  defp health_provider(:routing), do: :google_maps
+  defp health_provider(provider), do: provider
 
   attr :provider, :string, required: true
   attr :title, :string, required: true
@@ -140,6 +201,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
   attr :ai?, :boolean, default: false
   attr :vendors, :list, default: []
   attr :single_env?, :boolean, default: false
+  attr :test_result, :map, default: nil
 
   def provider_config_card(assigns) do
     ~H"""
@@ -212,9 +274,10 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
         <.form
           for={@form}
           id={"#{@provider}-form"}
-          phx-submit={"save_#{@provider}"}
+          phx-submit="provider_form"
           class="mt-3 space-y-3"
         >
+          <input type="hidden" name="provider" value={@provider} />
           <div class={["grid gap-3", !@single_env? && "sm:grid-cols-2"]}>
             <div :if={!@single_env?} class="rounded-xl bg-white p-3 ring-1 ring-slate-200">
               <div class="flex items-center justify-between gap-2">
@@ -341,13 +404,30 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
             <% end %>
           </p>
 
-          <button
-            type="submit"
-            phx-disable-with="Saving…"
-            class="min-h-10 w-full rounded-xl bg-brand-slate px-3 text-xs font-semibold text-white"
-          >
-            Save {@title} credentials
-          </button>
+          <AdminComponents.integration_test_status result={@test_result} />
+
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="submit"
+              name="action"
+              value="test"
+              id={"#{@provider}-test-button"}
+              phx-disable-with="Testing…"
+              class="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
+            >
+              <.icon name="hero-bolt" class="size-3.5 text-brand-cyan-deep" /> Test connection
+            </button>
+            <button
+              type="submit"
+              name="action"
+              value="save"
+              id={"#{@provider}-save-button"}
+              phx-disable-with="Saving…"
+              class="min-h-10 flex-1 rounded-xl bg-brand-slate px-3 text-xs font-semibold text-white"
+            >
+              Save {@title} credentials
+            </button>
+          </div>
         </.form>
       </div>
     </details>
@@ -384,7 +464,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-display text-base font-bold text-brand-slate">Provider connections</h2>
           <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-muted ring-1 ring-slate-200">
-            Secrets are encrypted and environment-aware
+            Save stores credentials · Test checks the live connection
           </span>
         </div>
 
@@ -430,6 +510,21 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                   {env}
                 </span>
               </div>
+
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  id={"test-provider-#{integration.key}"}
+                  phx-click="test_integration"
+                  phx-value-provider={integration.key}
+                  class="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
+                >
+                  <.icon name="hero-bolt" class="size-3.5 text-brand-cyan-deep" /> Test connection
+                </button>
+                <span class="text-[10px] text-muted">Uses the deploy environment credentials</span>
+              </div>
+
+              <AdminComponents.integration_test_status result={@test_results[integration.key]} />
             </div>
           </details>
         </div>
@@ -441,6 +536,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
             purpose="Places search and corridor polylines. Sandbox and production keys are kept separately."
             form={@google_form}
             key_status={@google_key_status}
+            test_result={@test_results[:google_maps]}
           />
           <.provider_config_card
             provider="ai"
@@ -451,6 +547,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
             vendors={@ai_vendors}
             single_env?={true}
             ai?
+            test_result={@test_results[:ai]}
           />
         </div>
 
@@ -580,13 +677,26 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                 </div>
               </details>
 
-              <button
-                type="submit"
-                phx-disable-with="Saving…"
-                class="mt-4 min-h-11 w-full rounded-xl bg-brand-slate py-2.5 text-sm font-semibold text-white"
-              >
-                Save Firebase settings
-              </button>
+              <AdminComponents.integration_test_status result={@firebase_test_result} />
+
+              <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  id="test-firebase-button"
+                  phx-click="test_firebase"
+                  phx-disable-with="Testing…"
+                  class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
+                >
+                  <.icon name="hero-bolt" class="size-4 text-brand-cyan-deep" /> Test saved connection
+                </button>
+                <button
+                  type="submit"
+                  phx-disable-with="Saving…"
+                  class="min-h-11 flex-1 rounded-xl bg-brand-slate py-2.5 text-sm font-semibold text-white"
+                >
+                  Save Firebase settings
+                </button>
+              </div>
             </.form>
 
             <p class="mt-3 rounded-2xl bg-brand-cyan-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-brand-cyan-deep ring-1 ring-brand-cyan/25">

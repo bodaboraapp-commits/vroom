@@ -15,6 +15,7 @@ defmodule VirtualStageWeb.AdminComponents do
     {:stages, "/admin/stages", "hero-calendar-days", "Stages"},
     {:driving, "/admin/driving", "hero-truck", "Driving"},
     {:riding, "/admin/riding", "hero-user-group", "Riding"},
+    {:bookings, "/admin/bookings", "hero-clipboard-document-list", "Booking"},
     {:pricing, "/admin/pricing", "hero-banknotes", "Pricing"},
     {:settings, "/admin/settings", "hero-cog-6-tooth", "Setting"},
     {:integrations, "/admin/integrations", "hero-link", "Integration"}
@@ -485,6 +486,41 @@ defmodule VirtualStageWeb.AdminComponents do
         options={[{"Male", "male"}, {"Female", "female"}, {"Other", "other"}]}
         class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
       />
+    </div>
+    """
+  end
+
+  @doc "Compact working / not-working badge for an integration connection test."
+  attr :result, :map, default: nil
+
+  def integration_test_status(assigns) do
+    ~H"""
+    <div
+      :if={@result}
+      class={[
+        "mt-2 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-[11px] font-medium ring-1",
+        @result.status == :working && "bg-emerald-50 text-emerald-700 ring-emerald-200",
+        @result.status == :not_working && "bg-rose-50 text-rose-700 ring-rose-200",
+        @result.status == :unverified && "bg-amber-50 text-amber-700 ring-amber-200"
+      ]}
+    >
+      <.icon
+        name={
+          if @result.status == :working,
+            do: "hero-check-circle",
+            else: "hero-exclamation-triangle"
+        }
+        class="size-3.5 shrink-0"
+      />
+      <span class="font-bold">
+        {if @result.status == :working,
+          do: "Working",
+          else: if(@result.status == :unverified, do: "Needs manual check", else: "Not working")}
+      </span>
+      <span class="min-w-0 flex-1">{@result.message}</span>
+      <span :if={@result[:latency_ms]} class="shrink-0 tabular-nums opacity-70">
+        {@result.latency_ms}ms
+      </span>
     </div>
     """
   end
