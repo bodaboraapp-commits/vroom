@@ -86,7 +86,8 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
         %{"provider" => provider, "environment" => environment},
         socket
       )
-      when provider in ["google_maps", "ai"] and environment in ["sandbox", "production"] do
+      when provider in ["google_maps", "ai", "payments"] and
+             environment in ["sandbox", "production"] do
     case Integrations.activate_environment(String.to_existing_atom(provider), environment) do
       {:ok, _setting} ->
         label = if environment == "sandbox", do: "Sandbox", else: "Production"
@@ -162,7 +163,13 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
   end
 
   defp assign_provider(socket, provider) do
-    prefix = if provider == :ai, do: "ai", else: "google"
+    prefix =
+      case provider do
+        :google_maps -> "google"
+        :ai -> "ai"
+        :payments -> "payments"
+      end
+
     setting = Integrations.integration_setting(provider)
     form = to_form(IntegrationSetting.changeset(setting, %{}), as: :integration)
 
@@ -233,8 +240,10 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
               <% end %>
             </span>
           </p>
+
           <p class="mt-0.5 text-[11px] text-muted">{@purpose}</p>
         </div>
+
         <.icon
           name="hero-chevron-down"
           class="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
@@ -256,6 +265,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
           >
             Sandbox
           </button>
+
           <button
             type="button"
             phx-click="activate_environment"
@@ -282,6 +292,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
             <div :if={!@single_env?} class="rounded-xl bg-white p-3 ring-1 ring-slate-200">
               <div class="flex items-center justify-between gap-2">
                 <p class="text-xs font-bold text-brand-slate">Sandbox</p>
+
                 <span class={[
                   "rounded-full px-2 py-0.5 text-[10px] font-semibold",
                   @key_status.sandbox && "bg-emerald-50 text-emerald-700",
@@ -340,6 +351,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                 <p class="text-xs font-bold text-brand-slate">
                   {if @single_env?, do: "Provider configuration", else: "Production"}
                 </p>
+
                 <span class={[
                   "rounded-full px-2 py-0.5 text-[10px] font-semibold",
                   @key_status.production && "bg-emerald-50 text-emerald-700",
@@ -403,26 +415,25 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
               at rest and never shown after saving.
             <% end %>
           </p>
-
           <AdminComponents.integration_test_status result={@test_result} />
-
           <div class="flex flex-col gap-2 sm:flex-row">
             <button
               type="submit"
               name="action"
               value="test"
               id={"#{@provider}-test-button"}
-              phx-disable-with="Testing…"
+              phx-disable-with="Testingâ€¦"
               class="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
             >
               <.icon name="hero-bolt" class="size-3.5 text-brand-cyan-deep" /> Test connection
             </button>
+
             <button
               type="submit"
               name="action"
               value="save"
               id={"#{@provider}-save-button"}
-              phx-disable-with="Saving…"
+              phx-disable-with="Savingâ€¦"
               class="min-h-10 flex-1 rounded-xl bg-brand-slate px-3 text-xs font-semibold text-white"
             >
               Save {@title} credentials
@@ -439,7 +450,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
     <AdminComponents.shell
       flash={@flash}
       active={:integrations}
-      kicker="Admin · Integration"
+      kicker="Admin Â· Integration"
       title="Integration"
       subtitle="Who the platform talks to: SMS, payments, KYC, Web Push, Maps and AI. Secrets stay in the environment."
     >
@@ -447,14 +458,19 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
         <div class="grid grid-cols-3 gap-2">
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Providers</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{length(@integrations)}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Live</p>
+
             <p class="font-display text-lg font-bold tabular-nums text-brand-cyan">{@live_count}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Sandbox</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@sandbox_count}</p>
           </div>
         </div>
@@ -463,8 +479,9 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-display text-base font-bold text-brand-slate">Provider connections</h2>
+
           <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-muted ring-1 ring-slate-200">
-            Save stores credentials · Test checks the live connection
+            Save stores credentials Â· Test checks the live connection
           </span>
         </div>
 
@@ -486,8 +503,10 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                     {mode_label(integration.mode)}
                   </span>
                 </p>
+
                 <p class="mt-0.5 text-[11px] text-muted">{integration.purpose}</p>
               </div>
+
               <.icon
                 name="hero-chevron-down"
                 class="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
@@ -506,8 +525,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                       "bg-white text-muted ring-1 ring-slate-200"
                   ]}
                 >
-                  <.icon name={if(set?, do: "hero-check", else: "hero-minus")} class="size-2.5" />
-                  {env}
+                  <.icon name={if(set?, do: "hero-check", else: "hero-minus")} class="size-2.5" /> {env}
                 </span>
               </div>
 
@@ -523,7 +541,6 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                 </button>
                 <span class="text-[10px] text-muted">Uses the deploy environment credentials</span>
               </div>
-
               <AdminComponents.integration_test_status result={@test_results[integration.key]} />
             </div>
           </details>
@@ -550,7 +567,6 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
             test_result={@test_results[:ai]}
           />
         </div>
-
         <details
           id="firebase-integration-card"
           class="group rounded-2xl bg-app-mist ring-1 ring-slate-100 transition open:bg-white open:ring-slate-200"
@@ -567,10 +583,12 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                   {if @firebase_ready?, do: "Active", else: "Configured for production"}
                 </span>
               </p>
+
               <p class="mt-0.5 text-[11px] text-muted">
                 Production phone authentication. Development and demo mode keep the console OTP.
               </p>
             </div>
+
             <.icon
               name="hero-chevron-down"
               class="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
@@ -587,8 +605,10 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
               <div class="flex items-center justify-between gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
                 <div>
                   <p class="text-sm font-semibold text-brand-slate">Enable Firebase login</p>
+
                   <p class="mt-0.5 text-[11px] text-muted">Production only; dev and test keep OTP.</p>
                 </div>
+
                 <.input
                   field={@firebase_form[:enabled]}
                   type="checkbox"
@@ -672,26 +692,25 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                         do: "configured",
                         else: "not configured"}
                     </span>
-                    · never shown again after saving.
+                    Â· never shown again after saving.
                   </p>
                 </div>
               </details>
-
               <AdminComponents.integration_test_status result={@firebase_test_result} />
-
               <div class="mt-4 flex flex-col gap-2 sm:flex-row">
                 <button
                   type="button"
                   id="test-firebase-button"
                   phx-click="test_firebase"
-                  phx-disable-with="Testing…"
+                  phx-disable-with="Testingâ€¦"
                   class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
                 >
                   <.icon name="hero-bolt" class="size-4 text-brand-cyan-deep" /> Test saved connection
                 </button>
+
                 <button
                   type="submit"
-                  phx-disable-with="Saving…"
+                  phx-disable-with="Savingâ€¦"
                   class="min-h-11 flex-1 rounded-xl bg-brand-slate py-2.5 text-sm font-semibold text-white"
                 >
                   Save Firebase settings

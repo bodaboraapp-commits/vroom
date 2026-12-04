@@ -17,6 +17,7 @@ defmodule VirtualStageWeb.AdminLive.Driving do
 
   def mount(_params, _session, socket) do
     drivers = Admin.drivers_with_vehicles(100)
+    vehicles = Admin.vehicles(100)
     trips = Admin.recent_trips(300)
 
     {:ok,
@@ -28,7 +29,11 @@ defmodule VirtualStageWeb.AdminLive.Driving do
      |> assign(:stats, Admin.stage_stats())
      |> assign(:trip_page, 1)
      |> assign(:all_driver_rows, build_driver_rows(drivers, trips))
+     |> assign(:all_vehicles, vehicles)
+     |> assign(:vehicle_query, "")
+     |> assign(:vehicle_page, 1)
      |> assign_driving_page()
+     |> assign_vehicles_page()
      |> assign_form_defaults()
      |> assign(:analytics, Insights.platform_analytics())}
   end
@@ -147,6 +152,24 @@ defmodule VirtualStageWeb.AdminLive.Driving do
      |> assign_driving_page()}
   end
 
+  def handle_event("vehicle_search", %{"query" => query}, socket) do
+    {:noreply,
+     socket
+     |> assign(:vehicle_query, query)
+     |> assign(:vehicle_page, 1)
+     |> assign_vehicles_page()}
+  end
+
+  def handle_event("vehicle_page", %{"page" => page}, socket) do
+    page =
+      case Integer.parse(to_string(page)) do
+        {value, _} -> value
+        :error -> 1
+      end
+
+    {:noreply, socket |> assign(:vehicle_page, page) |> assign_vehicles_page()}
+  end
+
   def handle_event("page", %{"page" => page}, socket) do
     page =
       case Integer.parse(to_string(page)) do
@@ -155,6 +178,34 @@ defmodule VirtualStageWeb.AdminLive.Driving do
       end
 
     {:noreply, socket |> assign(:trip_page, page) |> assign_driving_page()}
+  end
+
+  defp assign_vehicles_page(socket) do
+    query = socket.assigns.vehicle_query
+
+    rows =
+      Enum.filter(socket.assigns.all_vehicles, fn vehicle ->
+        AdminComponents.table_match?(query, [
+          vehicle.driver && vehicle.driver.full_name,
+          vehicle.driver && vehicle.driver.phone_number,
+          vehicle.make_model,
+          vehicle.license_plate,
+          vehicle.color,
+          vehicle.id
+        ])
+      end)
+
+    {visible, page, total_pages, total, from, to} =
+      AdminComponents.paginate_table(rows, socket.assigns.vehicle_page)
+
+    assign(socket,
+      vehicle_rows: visible,
+      vehicle_page: page,
+      vehicle_total_pages: total_pages,
+      vehicle_total: total,
+      vehicle_from: from,
+      vehicle_to: to
+    )
   end
 
   defp assign_driving_page(socket) do
@@ -212,14 +263,18 @@ defmodule VirtualStageWeb.AdminLive.Driving do
 
   defp refresh_driving(socket) do
     drivers = Admin.drivers_with_vehicles(100)
+    vehicles = Admin.vehicles(100)
     trips = Admin.recent_trips(300)
 
     socket
     |> assign(:all_driver_rows, build_driver_rows(drivers, trips))
+    |> assign(:all_vehicles, vehicles)
     |> assign(:stats, Admin.stage_stats())
     |> assign(:trip_page, 1)
+    |> assign(:vehicle_page, 1)
     |> assign_form_defaults()
     |> assign_driving_page()
+    |> assign_vehicles_page()
     |> assign(:analytics, Insights.platform_analytics())
   end
 
@@ -368,7 +423,23 @@ defmodule VirtualStageWeb.AdminLive.Driving do
 
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-display text-base font-bold text-brand-slate">Drivers &amp; stages</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-display text-base font-bold text-brand-slate">Drivers</h2>
+            <button
+              type="button"
+              id="add-driver-button"
+              phx-click="new_driver"
+              class="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add driver
+            </button>
+
+            <AdminComponents.table_search
+              query={@trip_query}
+              placeholder="Search driver, vehicle, route or status…"
+              id="driving-table-search"
+            />
+          </div>
           <div class="flex flex-wrap gap-1.5">
             <button
               :for={{key, label} <- @trip_filters}
@@ -386,42 +457,6 @@ defmodule VirtualStageWeb.AdminLive.Driving do
             </button>
           </div>
         </div>
-
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <AdminComponents.table_search
-            query={@trip_query}
-            placeholder="Search driver, vehicle, route or status…"
-            id="driving-table-search"
-          />
-          <div class="flex items-center gap-2">
-            <p class="text-[11px] font-semibold text-muted">{@trip_total} driver(s)</p>
-            <button
-              type="button"
-              id="add-driver-button"
-              phx-click="new_driver"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
-            >
-              <.icon name="hero-plus" class="size-3.5" /> Add driver
-            </button>
-            <button
-              type="button"
-              id="add-vehicle-button"
-              phx-click="new_vehicle"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
-            >
-              <.icon name="hero-plus" class="size-3.5" /> Add vehicle
-            </button>
-            <button
-              type="button"
-              id="add-stage-button"
-              phx-click="new_stage"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
-            >
-              <.icon name="hero-plus" class="size-3.5" /> Add stage
-            </button>
-          </div>
-        </div>
-
         <div class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
           <table class="w-full min-w-[980px] text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">

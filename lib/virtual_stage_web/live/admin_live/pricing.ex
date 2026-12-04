@@ -215,7 +215,16 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
 
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-display text-base font-bold text-brand-slate">Payments</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-display text-base font-bold text-brand-slate">Payments</h2>
+            <AdminComponents.table_search
+              query={@payment_query}
+              placeholder="Search rider, route, method or status…"
+              id="payments-table-search"
+              event="payment_search"
+            />
+            <p class="text-[11px] font-semibold text-muted">{@payment_total} payment(s)</p>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             <button
               :for={{key, label} <- @payment_filters}
@@ -232,16 +241,6 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
               {label}
             </button>
           </div>
-        </div>
-
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <AdminComponents.table_search
-            query={@payment_query}
-            placeholder="Search rider, route, method or status…"
-            id="payments-table-search"
-            event="payment_search"
-          />
-          <p class="text-[11px] font-semibold text-muted">{@payment_total} payment(s)</p>
         </div>
 
         <div class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
