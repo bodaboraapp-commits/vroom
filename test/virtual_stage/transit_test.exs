@@ -104,8 +104,11 @@ defmodule VirtualStage.TransitTest do
       assert Enum.any?(matches, &(&1.id == trip.id))
     end
 
-    test "today's search excludes stages that have already departed", context do
-      now = DateTime.utc_now()
+    test "a day's search excludes stages from another day", context do
+      # Use tomorrow for the future fixture and today for the past fixture so
+      # the test is stable even when it runs around UTC midnight.
+      day = Date.add(Date.utc_today(), 1)
+      now = DateTime.new!(day, ~T[12:00:00], "Etc/UTC")
 
       future_trip =
         Fixtures.trip!(context.driver, context.vehicle, %{
@@ -125,7 +128,7 @@ defmodule VirtualStage.TransitTest do
         Transit.match_trips(%{
           pickup: Fixtures.stage_point("Ruiru Stage"),
           dropoff: Fixtures.stage_point("Afya Centre CBD"),
-          date: Date.utc_today(),
+          date: day,
           seats_needed: 1,
           traveler: context.traveler
         })
