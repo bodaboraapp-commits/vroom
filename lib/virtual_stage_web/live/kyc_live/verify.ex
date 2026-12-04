@@ -36,7 +36,7 @@ defmodule VirtualStageWeb.KycLive.Verify do
   defp verification_assigns({:error, reason}), do: %{ok: false, reason: reason}
 
   defp next_path(socket) do
-    if socket.assigns[:next] == "driver", do: "/onboarding?role=driver", else: "/onboarding"
+    if socket.assigns[:next] == "driver", do: "/onboarding?role=driver", else: "/choose-role"
   end
 
   def handle_event("simulate", _params, socket) do
@@ -177,18 +177,18 @@ defmodule VirtualStageWeb.KycLive.Verify do
         </div>
 
         <div class="mt-6 flex items-center gap-3">
-          <a
-            href="/onboarding"
+          <.link
+            navigate={if @next == "driver", do: "/onboarding?role=driver", else: "/choose-role"}
             class="min-h-12 flex-1 rounded-full bg-app-mist py-3 text-center text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
           >
             Do this later
-          </a>
-          <a
-            href="/explore"
+          </.link>
+          <.link
+            navigate="/auth/role?role=traveler"
             class="min-h-12 flex-1 rounded-full bg-brand-slate py-3 text-center text-sm font-semibold text-white"
           >
             Explore rides
-          </a>
+          </.link>
         </div>
       </div>
     </div>

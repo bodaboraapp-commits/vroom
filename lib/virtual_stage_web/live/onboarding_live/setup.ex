@@ -21,21 +21,36 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     role = params["role"]
 
     cond do
-      role == "traveler" and not incomplete_profile?(user) ->
+      role == "driver" and incomplete_profile?(user) ->
+        mount_form(socket, user, vehicle, role, :profile)
+
+      role == "traveler" and incomplete_profile?(user) ->
+        mount_form(socket, user, vehicle, role, :profile)
+
+      role == "traveler" ->
         {:ok,
          socket
          |> put_flash(:info, "Your profile is ready. Find a stage on your route.")
          |> push_navigate(to: "/explore")}
 
-      role == "driver" and not incomplete_profile?(user) and is_nil(vehicle) ->
+      role == "driver" and is_nil(vehicle) ->
         mount_form(socket, user, vehicle, role, :driver)
 
-      role == "driver" and not incomplete_profile?(user) and is_nil(user.pochi_phone_number) ->
+      role == "driver" and is_nil(user.pochi_phone_number) ->
         mount_form(socket, user, vehicle, role, :pochi)
 
-      role == "driver" and not incomplete_profile?(user) ->
+      role == "driver" and user.kyc_status != :verified ->
+        {:ok, push_navigate(socket, to: "/verify?next=driver")}
+
+      role == "driver" ->
         {:ok,
          socket |> put_flash(:info, "Driver setup complete.") |> push_navigate(to: "/driver")}
+
+      is_nil(role) and incomplete_profile?(user) ->
+        mount_form(socket, user, vehicle, role, :profile)
+
+      is_nil(role) ->
+        {:ok, push_navigate(socket, to: "/choose-role")}
 
       true ->
         mount_form(socket, user, vehicle, role, :profile)
@@ -81,10 +96,20 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
           |> assign(:user, user)
           |> put_flash(:info, "Profile saved. Karibu, #{first_name(user.full_name)}!")
 
-        if socket.assigns[:role] == "traveler" do
-          {:noreply, push_navigate(socket, to: "/explore")}
-        else
-          {:noreply, assign(socket, :step, :driver)}
+        cond do
+          socket.assigns[:role] == "traveler" ->
+            {:noreply, push_navigate(socket, to: "/explore")}
+
+          socket.assigns[:role] == "driver" ->
+            case next_driver_step(user) do
+              :driver -> {:noreply, assign(socket, :step, :driver)}
+              :pochi -> {:noreply, assign(socket, :step, :pochi)}
+              :verify -> {:noreply, push_navigate(socket, to: "/verify?next=driver")}
+              :done -> {:noreply, push_navigate(socket, to: "/driver")}
+            end
+
+          true ->
+            {:noreply, push_navigate(socket, to: "/choose-role")}
         end
 
       {:error, changeset} ->
@@ -93,13 +118,32 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
   end
 
   def handle_event("save_vehicle", %{"vehicle" => params}, socket) do
-    case Transit.create_vehicle(socket.assigns.user, params) do
+    result =
+      case socket.assigns.vehicle do
+        nil -> Transit.create_vehicle(socket.assigns.user, params)
+        vehicle -> Transit.update_vehicle(vehicle, params)
+      end
+
+    case result do
       {:ok, vehicle} ->
-        {:noreply,
-         socket
-         |> assign(:vehicle, vehicle)
-         |> assign(:step, :pochi)
-         |> put_flash(:info, "Vehicle saved. One last step: your Pochi number.")}
+        socket = assign(socket, :vehicle, vehicle)
+
+        case next_driver_step(socket.assigns.user) do
+          :pochi ->
+            {:noreply,
+             socket
+             |> assign(:step, :pochi)
+             |> put_flash(:info, "Vehicle saved. One last step: your Pochi number.")}
+
+          :verify ->
+            {:noreply, push_navigate(socket, to: "/verify?next=driver")}
+
+          :done ->
+            {:noreply, push_navigate(socket, to: "/driver")}
+
+          :driver ->
+            {:noreply, socket}
+        end
 
       {:error, changeset} ->
         {:noreply, assign(socket, :vehicle_form, to_form(changeset, as: :vehicle))}
@@ -110,7 +154,11 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     case Accounts.update_pochi(socket.assigns.user, pochi) do
       {:ok, user} ->
         target =
-          if user.kyc_status == :verified, do: "/driver/create", else: "/verify?next=driver"
+          cond do
+            is_nil(Transit.get_vehicle_for(user)) -> "/onboarding?role=driver"
+            user.kyc_status != :verified -> "/verify?next=driver"
+            true -> "/driver/create"
+          end
 
         {:noreply,
          socket
@@ -127,11 +175,20 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     {:noreply,
      socket
      |> put_flash(:info, "All set. Swipe to find your first ride.")
-     |> push_navigate(to: "/explore")}
+     |> push_navigate(to: "/auth/role?role=traveler")}
   end
 
   def handle_event("skip_pochi", _params, socket) do
-    {:noreply, push_navigate(socket, to: "/explore")}
+    {:noreply, push_navigate(socket, to: "/auth/role?role=traveler")}
+  end
+
+  defp next_driver_step(user) do
+    cond do
+      is_nil(Transit.get_vehicle_for(user)) -> :driver
+      is_nil(user.pochi_phone_number) -> :pochi
+      user.kyc_status != :verified -> :verify
+      true -> :done
+    end
   end
 
   defp incomplete_profile?(%{full_name: full_name, vibe_tags: vibes}) do

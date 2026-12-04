@@ -135,6 +135,19 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
     |> assign(:credits, user.free_driver_credits)
   end
 
+  defp setup_path(user) do
+    cond do
+      user.kyc_status != :verified ->
+        "/verify?next=driver"
+
+      is_nil(Transit.get_vehicle_for(user)) or is_nil(user.pochi_phone_number) ->
+        "/onboarding?role=driver"
+
+      true ->
+        "/driver/create"
+    end
+  end
+
   defp nav_path("drive", _), do: "/driver"
   defp nav_path("wallet", _), do: "/wallet"
 
@@ -152,7 +165,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
-        <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">
@@ -162,12 +174,12 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
               {first_name(@user.full_name)}'s stages
             </h1>
           </div>
-          <a
-            href="/driver/create"
+          <.link
+            navigate={setup_path(@user)}
             class="rounded-full bg-white px-3 py-2 text-xs font-bold text-brand-cyan-deep"
           >
-            + New stage
-          </a>
+            {if @ready?, do: "+ New stage", else: "Complete setup"}
+          </.link>
         </div>
 
         <div class="mt-4 grid grid-cols-3 gap-2">
@@ -192,7 +204,17 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
           class="mb-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200"
         >
           Finish driver setup (selfie verification, vehicle and Pochi number) to
-          accept matches. <a href="/onboarding" class="font-semibold underline">Complete setup</a>
+          accept matches.
+          <.link
+            navigate={
+              if @user.kyc_status != :verified,
+                do: "/verify?next=driver",
+                else: "/onboarding?role=driver"
+            }
+            class="font-semibold underline"
+          >
+            Complete setup
+          </.link>
         </div>
 
         <section>
@@ -300,10 +322,10 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             :if={@trips == []}
             class="mt-3 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
           >
-            You have not published a virtual stage yet. <a
-              href="/driver/create"
+            You have not published a virtual stage yet. <.link
+              navigate="/driver/create"
               class="font-semibold text-brand-slate underline"
-            >Create one</a>.
+            >Create one</.link>.
           </div>
 
           <div :if={@trips != []} class="mt-3 space-y-2">

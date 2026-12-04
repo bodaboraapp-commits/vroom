@@ -24,7 +24,10 @@ defmodule VirtualStageWeb.RoleLive.Choose do
      |> assign(:vehicle, vehicle)
      |> assign(:wallet, Billing.wallet_summary(user))
      |> assign(:active_ride, Transit.active_ride_for(user))
-     |> assign(:driver_ready?, Accounts.driver_ready?(user))
+     |> assign(
+       :driver_ready?,
+       Accounts.driver_ready?(user) and not RoleRouting.incomplete_profile?(user)
+     )
      |> assign(:admin?, user.role == :admin)
      |> assign(:driver_steps, driver_steps(user, vehicle))
      |> assign(:profile_complete?, not RoleRouting.incomplete_profile?(user))}
@@ -40,6 +43,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
 
   defp driver_steps(user, vehicle) do
     [
+      %{label: "Profile details", ok: not RoleRouting.incomplete_profile?(user)},
       %{label: "Selfie verification", ok: user.kyc_status == :verified},
       %{label: "Vehicle details", ok: not is_nil(vehicle)},
       %{label: "Lipa na Pochi number", ok: not is_nil(user.pochi_phone_number)}
@@ -57,7 +61,6 @@ defmodule VirtualStageWeb.RoleLive.Choose do
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
 
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-7 pb-9 text-brand-slate shadow-sm">
-        <PC.status_bar />
         <div class="mt-3 flex items-start justify-between gap-3">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-slate/60 uppercase">
