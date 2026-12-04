@@ -7,7 +7,7 @@
  *    rebuilt CSS/JS bundle is never stale while offline support still works.
  *  - LiveView socket/poll traffic and non-GET requests are never intercepted.
  */
-const CACHE_VERSION = "virtual-stage-v3"
+const CACHE_VERSION = "virtual-stage-v6"
 const APP_SHELL = [
   "/login",
   "/offline.html",
@@ -77,11 +77,25 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/fonts/") ||
     url.pathname.startsWith("/images/")
   ) {
-    event.respondWith(
-      fetch(request)
+    // Digested assets are immutable and can be cache-first. The app.js and
+    // app.css entrypoints are unversioned, so always prefer the network to
+    // avoid pinning an old bundle after a deploy.
+    const immutable = /[-.][0-9a-f]{8,}\.(js|css)$/.test(url.pathname)
+
+    if (immutable) {
+      const network = fetch(request)
         .then((response) => cachePut(request, response))
-        .catch(() => caches.match(request)),
-    )
+        .catch(() => null)
+
+      event.respondWith(caches.match(request).then((cached) => cached || network))
+      event.waitUntil(network)
+    } else {
+      event.respondWith(
+        fetch(request)
+          .then((response) => cachePut(request, response))
+          .catch(() => caches.match(request)),
+      )
+    }
     return
   }
 

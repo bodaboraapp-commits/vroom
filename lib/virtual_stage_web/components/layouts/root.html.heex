@@ -7,8 +7,7 @@
     <meta
       name="description"
       content={"#{brand.app_name} — find a verified driver on your route, choose your seat, and pay the driver directly. One small booking fee, no fuel money held."}
-    />
-    <meta name="theme-color" content={brand.primary} />
+    /> <meta name="theme-color" content={brand.primary} />
     <meta name="application-name" content={brand.app_name} />
     <meta name="google-maps-key" content={VirtualStage.Integrations.google_maps_api_key()} />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -19,8 +18,7 @@
     <meta
       property="og:description"
       content="Rider share for Nairobi commuter routes. Ride with ID-checked drivers, meet with a simple 4-digit code and pay the driver directly."
-    />
-    <meta property="og:type" content="website" />
+    /> <meta property="og:type" content="website" />
     <meta property="og:image" content={~p"/images/pwa-512.png"} />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href={~p"/images/apple-touch-icon.png"} />
@@ -41,12 +39,13 @@
       as="font"
       type="font/woff"
       crossorigin
-    />
-    <.live_title default={brand.app_name} suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
+    /> <.live_title default={brand.app_name} suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
-    <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
+    <link rel="modulepreload" href="/assets/js/app.js?v=20261205-3" />
+    <script defer phx-track-static type="module" src="/assets/js/app.js?v=20261205-3">
     </script>
   </head>
+
   <body class={["h-full", assigns[:body_class] || "bg-[#0B1220]"]}>
     {@inner_content}
   </body>

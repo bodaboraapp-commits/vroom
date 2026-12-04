@@ -32,6 +32,7 @@ const FirebaseLogin = {
     this.auth = null
     this.recaptcha = null
     this.confirmation = null
+    this.visibleCaptchaTried = false
 
     this.phoneStep = this.el.querySelector("[data-firebase-step='phone']")
     this.otpStep = this.el.querySelector("[data-firebase-step='otp']")
@@ -87,12 +88,35 @@ const FirebaseLogin = {
       this.setStatus("")
       this.setBusy(false)
     } catch (error) {
+      if (this.isCaptchaError(error) && !this.visibleCaptchaTried) {
+        this.visibleCaptchaTried = true
+        this.setError("Complete the verification below, then try again.")
+        this.setStatus("")
+        this.setBusy(false)
+        this.showVisibleRecaptcha()
+        return
+      }
+
       this.setError(this.messageFor(error))
       console.error("[Vroom Firebase]", error)
       this.setStatus("")
       this.setBusy(false)
       this.resetRecaptcha()
     }
+  },
+
+  isCaptchaError(error) {
+    const code = error?.code || ""
+    return /invalid-app-credential|app-credential|captcha/.test(code)
+  },
+
+  showVisibleRecaptcha() {
+    const container = this.el.querySelector("[data-recaptcha-container]")
+    if (!container) return
+    container.classList.remove("hidden")
+    this.resetRecaptcha()
+    this.recaptcha = new RecaptchaVerifier(this.auth, container, {size: "normal"})
+    this.recaptcha.render().catch(() => {})
   },
 
   async verifyCode() {

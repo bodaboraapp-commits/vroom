@@ -47,6 +47,38 @@ defmodule VirtualStageWeb.AuthLive.Login do
     end
   end
 
+  def handle_event("use_sms", params, socket) do
+    phone = Accounts.normalize_phone(params["phone"] || socket.assigns.phone)
+
+    if Accounts.valid_phone?(phone) do
+      case Accounts.send_otp(phone) do
+        {:ok, code} ->
+          {:noreply,
+           socket
+           |> assign(:auth_mode, :otp)
+           |> assign(:step, :otp)
+           |> assign(:phone, phone)
+           |> assign(:dev_code, if(dev_mode?() or test_mode?(), do: code, else: nil))
+           |> assign(:error, nil)}
+
+        {:error, _reason} ->
+          {:noreply,
+           socket
+           |> assign(:auth_mode, :otp)
+           |> assign(:step, :phone)
+           |> assign(:phone, phone)
+           |> assign(:error, "SMS could not be sent. Try again in a moment.")}
+      end
+    else
+      {:noreply,
+       socket
+       |> assign(:auth_mode, :otp)
+       |> assign(:step, :phone)
+       |> assign(:phone, phone)
+       |> assign(:error, "Enter a valid Kenyan phone number.")}
+    end
+  end
+
   def handle_event("request_code", %{"phone" => phone}, socket) do
     phone = Accounts.normalize_phone(phone)
 
@@ -238,10 +270,17 @@ defmodule VirtualStageWeb.AuthLive.Login do
               </button>
             </form>
 
-            <p class="text-center text-xs leading-relaxed text-muted">
-              By continuing you agree to travel safely, verify the number plate at
-              the stage and pay fuel share directly with Lipa na Pochi.
-            </p>
+            <label class="mt-4 flex items-start justify-center gap-2 text-center text-xs leading-relaxed text-muted">
+              <input
+                type="checkbox"
+                class="mt-0.5 size-3.5 shrink-0 rounded border-slate-300 text-brand-slate focus:ring-2 focus:ring-brand-cyan/30"
+                aria-label="Agree to travel safely and pay the driver directly"
+              />
+              <span>
+                By continuing you agree to travel safely, verify the number plate at
+                the stage and pay fuel share directly to the Driver.
+              </span>
+            </label>
           </div>
 
           <div :if={@auth_mode == :otp and @step == :otp} class="space-y-5">
@@ -408,14 +447,28 @@ defmodule VirtualStageWeb.AuthLive.Login do
               </button>
             </div>
 
-            <p data-firebase-status class="text-center text-xs font-medium text-muted"></p>
-            <div data-recaptcha-container class="hidden"></div>
+            <button
+              type="button"
+              data-firebase-sms
+              class="min-h-11 w-full rounded-full text-sm font-semibold text-brand-cyan-deep underline decoration-brand-cyan/40 underline-offset-4"
+            >
+              Trouble with Firebase? Use an SMS code instead
+            </button>
 
-            <p class="text-center text-xs leading-relaxed text-muted">
-              Protected by Firebase Authentication. By continuing you agree to travel
-              safely, verify the number plate at the stage and pay fuel share directly
-              with Lipa na Pochi.
-            </p>
+            <p data-firebase-status class="text-center text-xs font-medium text-muted"></p>
+            <div data-recaptcha-container class="mt-3 flex justify-center"></div>
+
+            <label class="mt-4 flex items-start justify-center gap-2 text-center text-xs leading-relaxed text-muted">
+              <input
+                type="checkbox"
+                class="mt-0.5 size-3.5 shrink-0 rounded border-slate-300 text-brand-slate focus:ring-2 focus:ring-brand-cyan/30"
+                aria-label="Agree to travel safely and pay the driver directly"
+              />
+              <span>
+                By continuing you agree to travel safely, verify the number plate at
+                the stage and pay fuel share directly to the Driver.
+              </span>
+            </label>
           </div>
 
           <div class="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
