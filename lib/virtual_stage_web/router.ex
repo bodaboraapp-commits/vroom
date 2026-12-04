@@ -27,8 +27,9 @@ defmodule VirtualStageWeb.Router do
     get "/community", PageController, :community
     post "/contact", PageController, :contact
 
-    # Early-iteration, self-contained product preview rendered entirely from
-    # in-memory fixtures (no database reads). Kept for design review.
+    # Early-iteration, self-contained design preview rendered from in-memory
+    # fixtures (no product data, explicitly a design sandbox). All product
+    # surfaces are strictly DB-hosted; this page is not linked from the app.
     live "/preview", PreviewLive, :index
 
     # --- public screens -----------------------------------------------------
@@ -73,8 +74,11 @@ defmodule VirtualStageWeb.Router do
       live "/admin/routes", AdminLive.Routes, :index
       live "/admin/stages", AdminLive.Stages, :index
       live "/admin/driving", AdminLive.Driving, :index
+      live "/admin/vehicles", AdminLive.Vehicles, :index
       live "/admin/riding", AdminLive.Riding, :index
+      live "/admin/bookings", AdminLive.Bookings, :index
       live "/admin/pricing", AdminLive.Pricing, :index
+      live "/admin/payments", AdminLive.Pricing, :index
       live "/admin/settings", AdminLive.Settings, :index
       live "/admin/settings/website", AdminLive.Cms, :index
       live "/admin/cms", AdminLive.Cms, :index
@@ -83,13 +87,21 @@ defmodule VirtualStageWeb.Router do
     end
 
     # --- controllers --------------------------------------------------------
+    get "/ride", SessionController, :ride
     get "/auth/confirm", SessionController, :confirm
     get "/admin/esg_report.csv", AdminReportController, :export_esg
     get "/auth/role", SessionController, :choose_role
     delete "/logout", SessionController, :delete
     get "/logout", SessionController, :delete
-    post "/webhooks/kyc", WebhookController, :smile_id
-    post "/webhooks/mpesa", WebhookController, :mpesa_stk
+  end
+
+  # External provider callbacks are server-to-server and must not require a
+  # browser CSRF token or HTML session.
+  scope "/webhooks", VirtualStageWeb do
+    pipe_through :api
+
+    post "/kyc", WebhookController, :smile_id
+    post "/mpesa", WebhookController, :mpesa_stk
   end
 
   # Other scopes may use custom stacks.
