@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Billing, Insights}
+  alias VirtualStage.{Billing, Cms, Insights}
   alias VirtualStageWeb.AdminComponents
 
   def mount(_params, _session, socket) do
@@ -13,6 +13,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
      socket
      |> assign(:page_title, "Setting")
      |> assign(:settings, settings)
+     |> assign(:brand, Cms.brand())
      |> assign(:form, to_form(Billing.change_settings(settings), as: :settings))
      |> assign(:analytics, Insights.platform_analytics())
      |> assign(:saved, false)}
@@ -75,6 +76,32 @@ defmodule VirtualStageWeb.AdminLive.Settings do
           </div>
         </div>
       </:aside>
+
+      <section>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-display text-base font-bold text-brand-slate">Website &amp; branding</h2>
+          <span class="rounded-full bg-app-mist px-2.5 py-1 text-[10px] font-semibold text-muted ring-1 ring-slate-200">
+            {@brand.colour_scheme_label}
+          </span>
+        </div>
+
+        <a
+          id="website-settings-link"
+          href="/admin/settings/website"
+          class="mt-3 flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
+        >
+          <span class="flex min-w-0 items-center gap-2">
+            <.icon name="hero-globe-alt" class="size-4 shrink-0 text-brand-cyan-deep" />
+            <span class="min-w-0">
+              <span class="block">{@brand.app_name}</span>
+              <span class="block truncate text-[11px] font-normal text-muted">{@brand.tagline}</span>
+            </span>
+          </span>
+          <span class="flex items-center gap-1 text-[11px] text-muted">
+            App name · tagline · colour <.icon name="hero-chevron-right" class="size-4" />
+          </span>
+        </a>
+      </section>
 
       <section>
         <h2 class="font-display text-base font-bold text-brand-slate">AI features</h2>

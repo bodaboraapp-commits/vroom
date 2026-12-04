@@ -321,6 +321,7 @@ defmodule VirtualStageWeb.Layouts do
       String.contains?(title, "CO₂ Reduction") -> :reduction
       String.contains?(title, "Routes") -> :routes
       String.contains?(title, "Stages") -> :stages
+      String.contains?(title, "Website") -> :settings
       String.contains?(title, "Driving") -> :driving
       String.contains?(title, "Riding") -> :riding
       String.contains?(title, "Pricing") -> :pricing

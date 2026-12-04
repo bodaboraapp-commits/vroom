@@ -40,7 +40,8 @@ const liveSocket = new LiveSocket("/live", Socket, {
   },
 })
 
-topbar.config({barColors: {0: "#6EC6E2"}, shadowColor: "rgba(62, 76, 94, 0.25)"})
+const themeColor = document.querySelector("meta[name='theme-color']")?.content || "#0284C7"
+topbar.config({barColors: {0: themeColor}, shadowColor: "rgba(62, 76, 94, 0.25)"})
 window.addEventListener("phx:page-loading-start", () => topbar.show(250))
 window.addEventListener("phx:page-loading-stop", () => topbar.hide())
 

@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias VirtualStage.{Billing, Crypto, Fixtures, Integrations, Transit}
+  alias VirtualStage.{Billing, Cms, Crypto, Fixtures, Integrations, Transit}
 
   setup do
     Fixtures.settings!()
@@ -53,7 +53,6 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "a[href='/admin/riding']")
     assert has_element?(view, "a[href='/admin/pricing']")
     assert has_element?(view, "a[href='/admin/settings']")
-    assert has_element?(view, "a[href='/admin/cms']")
     assert has_element?(view, "a[href='/admin/integrations']")
     assert has_element?(view, "a[href='/admin/insights']")
     assert html =~ "CO₂ Reduction"
@@ -394,9 +393,9 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     {:ok, view, html} = live(sign_in(conn, admin), "/admin/cms")
 
-    assert html =~ "CMS"
+    assert html =~ "Website"
     assert html =~ "Public site copy"
-    assert has_element?(view, "#cms-form")
+    assert has_element?(view, "#website-form")
     assert html =~ "Commuter together"
 
     html =
@@ -715,5 +714,35 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     assert html =~ "Stage Ruiru Stage → Afya Centre CBD published."
     refute has_element?(view, "#stage-form-modal")
+  end
+
+  test "website branding lives under Setting and updates app name, tagline and colour", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, settings_view, _html} = live(sign_in(conn, admin), "/admin/settings")
+
+    assert has_element?(settings_view, "#website-settings-link")
+
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/settings/website")
+
+    assert has_element?(view, "#website-form")
+    assert has_element?(view, "input[name='contents[app_name]']")
+    assert has_element?(view, "input[name='contents[tagline]']")
+    assert has_element?(view, "select[name='contents[colour_scheme]']")
+
+    html =
+      render_submit(view, "save", %{
+        "contents" => %{
+          "app_name" => "Komiuta",
+          "tagline" => "Move together",
+          "colour_scheme" => "violet"
+        }
+      })
+
+    assert html =~ "Website settings updated."
+    assert Cms.brand().app_name == "Komiuta"
+    assert Cms.brand().tagline == "Move together"
+    assert Cms.brand().colour_scheme == "violet"
   end
 end

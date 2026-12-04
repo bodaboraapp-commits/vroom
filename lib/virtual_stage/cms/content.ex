@@ -22,7 +22,7 @@ defmodule VirtualStage.Cms.Content do
   def changeset(content \\ %__MODULE__{}, attrs) do
     content
     |> cast(attrs, [:key, :label, :section, :kind, :value])
-    |> validate_required([:key, :label, :section, :kind, :value])
+    |> validate_required([:key, :label, :section, :kind])
     |> validate_length(:key, max: 80)
     |> validate_length(:value, max: 5000)
     |> unique_constraint(:key)

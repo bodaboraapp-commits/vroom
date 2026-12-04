@@ -1,31 +1,32 @@
-<!DOCTYPE html>
-<html lang="en" class="h-full">
+<!DOCTYPE html> <% brand = VirtualStage.Cms.brand() %>
+<html lang="en" class="h-full" style={brand.theme_style}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="csrf-token" content={get_csrf_token()} />
     <meta
       name="description"
-      content="Vroom — swipe to match with verified drivers along Kenyan commuter routes, split the fuel, and pay directly with Lipa na Pochi after a 4-digit handshake."
+      content={"#{brand.app_name} — find a verified driver on your route, choose your seat, and pay the driver directly. One small booking fee, no fuel money held."}
     />
-    <meta name="theme-color" content="#6EC6E2" />
-    <meta name="application-name" content="Vroom" />
+    <meta name="theme-color" content={brand.primary} />
+    <meta name="application-name" content={brand.app_name} />
+    <meta name="google-maps-key" content={VirtualStage.Integrations.google_maps_api_key()} />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Vroom" />
-    <meta property="og:title" content="Vroom — commute together" />
+    <meta name="apple-mobile-web-app-title" content={brand.app_name} />
+    <meta property="og:title" content={"#{brand.app_name} — commute together"} />
     <meta
       property="og:description"
-      content="AI-assisted carpooling for Kenyan commuter routes. Verified drivers, handshake PIN, zero-escrow Lipa na Pochi payments."
+      content="Rider share for Nairobi commuter routes. Ride with ID-checked drivers, meet with a simple 4-digit code and pay the driver directly."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content={~p"/images/pwa-512.png"} />
-    <link rel="manifest" href={~p"/manifest.json"} />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href={~p"/images/apple-touch-icon.png"} />
     <link rel="icon" type="image/png" sizes="64x64" href={~p"/images/favicon-64.png"} />
     <link rel="icon" type="image/svg+xml" href={~p"/images/app-icon.svg"} />
-    <link rel="mask-icon" href={~p"/images/app-icon.svg"} color="#6EC6E2" />
+    <link rel="mask-icon" href={~p"/images/app-icon.svg"} color={brand.primary} />
     <link
       rel="preload"
       href={~p"/fonts/lufga-regular.woff"}
@@ -41,7 +42,7 @@
       type="font/woff"
       crossorigin
     />
-    <.live_title default="Vroom" suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
+    <.live_title default={brand.app_name} suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
