@@ -583,7 +583,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     refute has_element?(view, "#route-form-modal")
   end
 
-  test "driving page creates a driver and vehicle from the add form", %{
+  test "driving page creates a driver only and links a vehicle separately", %{
     conn: conn,
     admin: admin
   } do
@@ -601,7 +601,25 @@ defmodule VirtualStageWeb.AdminLiveTest do
           full_name: "Admin Added Driver",
           phone_number: phone,
           pochi_phone_number: "",
-          gender: "male",
+          gender: "male"
+        }
+      })
+      |> render_submit()
+
+    assert html =~ "Admin Added Driver added as a driver. Link a vehicle next."
+    refute has_element?(view, "#driver-form-modal")
+    assert html =~ "No vehicle yet"
+
+    driver = VirtualStage.Accounts.get_user_by_phone(phone)
+
+    render_click(view, "new_vehicle")
+    assert has_element?(view, "#vehicle-form-modal")
+
+    html =
+      view
+      |> form("#vehicle-form", %{
+        vehicle: %{
+          driver_id: driver.id,
           make_model: "Toyota Fielder",
           license_plate: "KDA 456X",
           color: "White",
@@ -610,9 +628,9 @@ defmodule VirtualStageWeb.AdminLiveTest do
       })
       |> render_submit()
 
-    assert html =~ "Admin Added Driver added as a driver."
+    assert html =~ "Toyota Fielder linked to the driver."
     assert html =~ "Toyota Fielder"
-    refute has_element?(view, "#driver-form-modal")
+    refute has_element?(view, "#vehicle-form-modal")
   end
 
   test "driving page publishes a stage from the add form", %{conn: conn, admin: admin} do

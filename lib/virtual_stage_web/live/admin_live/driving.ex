@@ -44,15 +44,47 @@ defmodule VirtualStageWeb.AdminLive.Driving do
              "full_name" => "",
              "phone_number" => "",
              "pochi_phone_number" => "",
-             "gender" => "male",
+             "gender" => "male"
+           },
+           as: :driver
+         )
+     )}
+  end
+
+  def handle_event("new_vehicle", _params, socket) do
+    {:noreply,
+     assign(socket,
+       form_mode: :vehicle,
+       form_error: nil,
+       form:
+         to_form(
+           %{
+             "driver_id" => "",
              "make_model" => "",
              "license_plate" => "",
              "color" => "",
              "max_seats" => "4"
            },
-           as: :driver
+           as: :vehicle
          )
      )}
+  end
+
+  def handle_event("create_vehicle", %{"vehicle" => params}, socket) do
+    case Admin.create_vehicle(params) do
+      {:ok, vehicle} ->
+        {:noreply,
+         socket
+         |> refresh_driving()
+         |> close_form()
+         |> put_flash(:info, "#{vehicle.make_model} linked to the driver.")}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(:form, to_form(params, as: :vehicle))
+         |> assign(:form_error, form_error_message(reason))}
+    end
   end
 
   def handle_event("new_stage", _params, socket) do
@@ -61,12 +93,12 @@ defmodule VirtualStageWeb.AdminLive.Driving do
 
   def handle_event("create_driver", %{"driver" => params}, socket) do
     case Admin.create_driver(params) do
-      {:ok, user, _vehicle} ->
+      {:ok, user} ->
         {:noreply,
          socket
          |> refresh_driving()
          |> close_form()
-         |> put_flash(:info, "#{user.full_name} added as a driver.")}
+         |> put_flash(:info, "#{user.full_name} added as a driver. Link a vehicle next.")}
 
       {:error, reason} ->
         {:noreply,
@@ -209,10 +241,18 @@ defmodule VirtualStageWeb.AdminLive.Driving do
         {"#{driver.full_name} · #{vehicle.make_model} · #{vehicle.license_plate}", driver.id}
       end)
 
+    vehicle_drivers =
+      Admin.drivers_with_vehicles(100)
+      |> Enum.filter(fn {_driver, vehicle} -> is_nil(vehicle) end)
+      |> Enum.map(fn {driver, _vehicle} ->
+        {driver.full_name <> " · " <> driver.phone_number, driver.id}
+      end)
+
     stages = RouteCatalog.stage_names() |> Enum.map(&{&1, &1})
 
     assign(socket,
       stage_drivers: drivers,
+      vehicle_drivers: vehicle_drivers,
       stage_names: stages,
       form_mode: Map.get(socket.assigns, :form_mode),
       form_error: Map.get(socket.assigns, :form_error),
@@ -365,6 +405,14 @@ defmodule VirtualStageWeb.AdminLive.Driving do
             </button>
             <button
               type="button"
+              id="add-vehicle-button"
+              phx-click="new_vehicle"
+              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add vehicle
+            </button>
+            <button
+              type="button"
               id="add-stage-button"
               phx-click="new_stage"
               class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
@@ -479,7 +527,7 @@ defmodule VirtualStageWeb.AdminLive.Driving do
           <AdminComponents.crud_modal
             id="driver-form-modal"
             title="Add driver"
-            subtitle="Create a verified driver account and their first vehicle."
+            subtitle="Create only the verified driver profile. Link a vehicle with Add vehicle."
             wide
           >
             <.form for={@form} id="driver-form" phx-submit="create_driver" class="space-y-3">
@@ -504,6 +552,45 @@ defmodule VirtualStageWeb.AdminLive.Driving do
                   class="min-h-10 rounded-xl bg-brand-slate px-4 text-xs font-semibold text-white"
                 >
                   Add driver
+                </button>
+              </div>
+            </.form>
+          </AdminComponents.crud_modal>
+        <% @form_mode == :vehicle -> %>
+          <AdminComponents.crud_modal
+            id="vehicle-form-modal"
+            title="Add vehicle"
+            subtitle="Pick an existing driver and link their vehicle."
+          >
+            <.form for={@form} id="vehicle-form" phx-submit="create_vehicle" class="space-y-3">
+              <p
+                :if={@form_error}
+                class="rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+              >
+                {@form_error}
+              </p>
+              <p
+                :if={@vehicle_drivers == []}
+                class="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-700"
+              >
+                Every driver already has a vehicle. Add a driver first, then link their vehicle.
+              </p>
+              <AdminComponents.vehicle_form_fields form={@form} drivers={@vehicle_drivers} />
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  phx-click="close_form"
+                  class="min-h-10 rounded-xl bg-app-mist px-4 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  phx-disable-with="Linking…"
+                  disabled={@vehicle_drivers == []}
+                  class="min-h-10 rounded-xl bg-brand-slate px-4 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  Link vehicle
                 </button>
               </div>
             </.form>
@@ -533,6 +620,9 @@ defmodule VirtualStageWeb.AdminLive.Driving do
                 drivers={@stage_drivers}
                 stages={@stage_names}
               />
+              <p class="text-[11px] text-muted">
+                The selected driver's vehicle and stage corridor are linked automatically.
+              </p>
               <div class="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"

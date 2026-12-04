@@ -316,7 +316,8 @@ defmodule VirtualStageWeb.AdminComponents do
 
   def stage_form_fields(assigns) do
     ~H"""
-    <div class="grid gap-3 sm:grid-cols-2">
+    <p class="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">Route and driver</p>
+    <div class="mt-2 grid gap-3 sm:grid-cols-2">
       <.input
         field={@form[:driver_id]}
         type="select"
@@ -341,6 +342,12 @@ defmodule VirtualStageWeb.AdminComponents do
         options={@stages}
         class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
       />
+    </div>
+
+    <p class="mt-4 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+      Schedule and seats
+    </p>
+    <div class="mt-2 grid gap-3 sm:grid-cols-2">
       <.input
         field={@form[:departure_time]}
         type="datetime-local"
@@ -375,7 +382,7 @@ defmodule VirtualStageWeb.AdminComponents do
     """
   end
 
-  @doc "Shared fields for creating a driver and first vehicle."
+  @doc "Shared fields for creating a driver profile."
   attr :form, :any, required: true
 
   def driver_form_fields(assigns) do
@@ -407,9 +414,24 @@ defmodule VirtualStageWeb.AdminComponents do
         class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
       />
     </div>
+    """
+  end
 
-    <p class="mt-4 text-[11px] font-bold tracking-wide text-muted uppercase">First vehicle</p>
-    <div class="mt-2 grid gap-3 sm:grid-cols-2">
+  @doc "Shared fields for linking a vehicle to an existing driver."
+  attr :form, :any, required: true
+  attr :drivers, :list, required: true
+
+  def vehicle_form_fields(assigns) do
+    ~H"""
+    <div class="grid gap-3 sm:grid-cols-2">
+      <.input
+        field={@form[:driver_id]}
+        type="select"
+        label="Driver"
+        prompt="Choose a driver"
+        options={@drivers}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
       <.input
         field={@form[:make_model]}
         label="Make and model"

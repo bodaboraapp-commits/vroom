@@ -9,7 +9,7 @@ defmodule VirtualStage.Admin do
   import Ecto.Query, warn: false
 
   alias VirtualStage.Accounts.User
-  alias VirtualStage.{Accounts, RouteCatalog, Transit}
+  alias VirtualStage.{Accounts, Integrations, RouteCatalog, Transit}
   alias VirtualStage.Repo
   alias VirtualStage.Transit.{Booking, Trip, Vehicle}
 
@@ -261,7 +261,7 @@ defmodule VirtualStage.Admin do
 
   @doc """
   Status of every external provider the platform talks to. Secrets are never
-  returned — only the provider module, its mode (live/simulated/missing) and the
+  returned — only the provider module, its mode (live/sandbox/missing) and the
   required environment variable names.
   """
   def integration_status do
@@ -312,7 +312,7 @@ defmodule VirtualStage.Admin do
         module: get_in(services, [:routing]),
         purpose: "Places search and corridor polylines",
         env: ["GOOGLE_MAPS_API_KEY"],
-        mode: mode(get_in(services, [:routing]))
+        mode: provider_mode(:google_maps)
       },
       %{
         key: :ai,
@@ -320,7 +320,7 @@ defmodule VirtualStage.Admin do
         module: ai[:provider] || VirtualStage.Services.AI.OpenAI,
         purpose: "Fuel advisor, NL search, chat guard, digests and dossiers",
         env: ["AI_API_KEY", "AI_BASE_URL"],
-        mode: if(ai[:api_key] in [nil, ""], do: :simulated, else: :live)
+        mode: provider_mode(:ai)
       }
     ]
     |> Enum.map(fn integration ->
@@ -332,21 +332,29 @@ defmodule VirtualStage.Admin do
   end
 
   defp mode(nil), do: :missing
-  defp mode(module) when is_atom(module), do: simulated_mode(module)
+  defp mode(module) when is_atom(module), do: sandbox_mode(module)
   defp mode(_), do: :live
 
-  defp simulated_mode(module) do
+  defp sandbox_mode(module) do
     label = module_label(module)
 
     if String.contains?(label, ["Simulated", "Console", "Log", "Offline", "Local", "Heuristic"]) do
-      :simulated
+      :sandbox
     else
       :live
     end
   end
 
+  defp provider_mode(provider) do
+    status = Integrations.key_status(provider)
+    if status.active == :production and status.production, do: :live, else: :sandbox
+  end
+
   defp module_label(nil), do: "not configured"
-  defp module_label(module) when is_atom(module), do: inspect(module)
+
+  defp module_label(module) when is_atom(module),
+    do: module |> inspect() |> String.replace("Simulated", "Sandbox")
+
   defp module_label(other), do: inspect(other)
 
   defp decimal(%Decimal{} = value), do: Decimal.round(value, 2)
@@ -379,28 +387,22 @@ defmodule VirtualStage.Admin do
     end
   end
 
-  @doc "Creates a verified driver and their first vehicle."
+  @doc "Creates a verified driver account. Vehicles are linked separately."
   def create_driver(attrs) do
-    parsed_pochi = admin_pochi(attrs["pochi_phone_number"])
+    with {:ok, phone} <- admin_phone(attrs["phone_number"]),
+         :ok <- ensure_phone_available(phone) do
+      insert_managed_user(
+        Map.put(attrs, "pochi_phone_number", admin_pochi(attrs["pochi_phone_number"])),
+        phone,
+        :verified
+      )
+    end
+  end
 
-    Repo.transaction(fn ->
-      with {:ok, phone} <- admin_phone(attrs["phone_number"]),
-           :ok <- ensure_phone_available(phone),
-           {:ok, user} <-
-             insert_managed_user(
-               Map.put(attrs, "pochi_phone_number", parsed_pochi),
-               phone,
-               :verified
-             ),
-           {:ok, vehicle} <- Transit.create_vehicle(user, vehicle_attrs(attrs)) do
-        {user, vehicle}
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
-    |> case do
-      {:ok, {user, vehicle}} -> {:ok, user, vehicle}
-      {:error, reason} -> {:error, reason}
+  @doc "Creates a vehicle and links it to an existing driver."
+  def create_vehicle(attrs) do
+    with {:ok, driver} <- admin_driver(attrs["driver_id"]) do
+      Transit.create_vehicle(driver, vehicle_attrs(attrs))
     end
   end
 

@@ -395,6 +395,9 @@ defmodule VirtualStageWeb.AdminLive.Routes do
               drivers={@stage_drivers}
               stages={@stage_names}
             />
+            <p class="text-[11px] text-muted">
+              The selected driver's vehicle and existing stages are linked automatically.
+            </p>
 
             <div class="flex items-center justify-end gap-2 pt-1">
               <button
