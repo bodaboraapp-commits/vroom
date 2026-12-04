@@ -377,16 +377,6 @@ defmodule VirtualStageWeb.SettingsLive.Index do
             </span>
             <span class="text-xs text-muted">{@user.kyc_status}</span>
           </.link>
-          <.link
-            :if={@user.role == :admin}
-            navigate="/admin"
-            class="mt-2 flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
-          >
-            <span class="flex items-center gap-2">
-              <.icon name="hero-cog-6-tooth" class="size-4 text-brand-cyan-deep" /> Admin center
-            </span>
-            <.icon name="hero-chevron-right" class="size-4 text-slate-400" />
-          </.link>
         </section>
 
         <a
