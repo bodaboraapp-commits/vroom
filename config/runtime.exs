@@ -50,14 +50,20 @@ config :virtual_stage, :africas_talking,
   username: System.get_env("AFRICAS_TALKING_USERNAME") || "sandbox",
   sender_id: System.get_env("AFRICAS_TALKING_SENDER_ID")
 
+daraja_defaults = Application.get_env(:virtual_stage, :daraja, [])
+
 config :virtual_stage, :daraja,
-  base_url: System.get_env("DARAJA_BASE_URL") || "https://sandbox.safaricom.co.ke",
-  consumer_key: System.get_env("DARAJA_CONSUMER_KEY"),
-  consumer_secret: System.get_env("DARAJA_CONSUMER_SECRET"),
-  shortcode: System.get_env("DARAJA_SHORTCODE"),
-  passkey: System.get_env("DARAJA_PASSKEY"),
-  callback_url: System.get_env("DARAJA_CALLBACK_URL"),
-  transaction_type: System.get_env("DARAJA_TRANSACTION_TYPE") || "CustomerPayBillOnline"
+  base_url:
+    System.get_env("DARAJA_BASE_URL") || daraja_defaults[:base_url] ||
+      "https://sandbox.safaricom.co.ke",
+  consumer_key: System.get_env("DARAJA_CONSUMER_KEY") || daraja_defaults[:consumer_key],
+  consumer_secret: System.get_env("DARAJA_CONSUMER_SECRET") || daraja_defaults[:consumer_secret],
+  shortcode: System.get_env("DARAJA_SHORTCODE") || daraja_defaults[:shortcode],
+  passkey: System.get_env("DARAJA_PASSKEY") || daraja_defaults[:passkey],
+  callback_url: System.get_env("DARAJA_CALLBACK_URL") || daraja_defaults[:callback_url],
+  transaction_type:
+    System.get_env("DARAJA_TRANSACTION_TYPE") || daraja_defaults[:transaction_type] ||
+      "CustomerPayBillOnline"
 
 config :virtual_stage, :smile_id,
   api_key: System.get_env("SMILE_ID_API_KEY"),
@@ -66,6 +72,27 @@ config :virtual_stage, :smile_id,
   sdk_url: System.get_env("SMILE_ID_SDK_URL") || "https://smileid.xyz"
 
 config :virtual_stage, :google_maps, api_key: System.get_env("GOOGLE_MAPS_API_KEY")
+
+# Demo mode for local/manual test deployments (e.g. VROOM_DEMO_MODE=1). It keeps
+# every third-party provider on the deterministic simulators and surfaces the
+# OTP dev hint in the login UI, so a QA/tester can walk the whole journey
+# without real SMS, M-Pesa, Smile ID or routing credentials.
+demo_mode? = System.get_env("VROOM_DEMO_MODE") in ["1", "true", "yes"]
+config :virtual_stage, :demo_mode, demo_mode?
+
+if demo_mode? do
+  # Local QA/test instances are opened from localhost, 127.0.0.1 and sometimes a
+  # LAN IP on a phone. Allow those origins so the LiveView socket (and therefore
+  # all phx-hook interactions such as swipe cards) can connect.
+  config :virtual_stage, VirtualStageWeb.Endpoint, check_origin: false
+
+  config :virtual_stage, :services,
+    sms: VirtualStage.Services.Sms.Console,
+    payments: VirtualStage.Services.Payments.Simulated,
+    kyc: VirtualStage.Services.Kyc.Simulated,
+    push: VirtualStage.Services.Push.Log,
+    routing: VirtualStage.Services.Routing.Offline
+end
 
 config :virtual_stage, :ai,
   api_key: System.get_env("AI_API_KEY"),
@@ -127,16 +154,24 @@ if config_env() == :prod do
 
   host = System.get_env("PHX_HOST") || "example.com"
 
+  # PHX_BIND=ipv4 binds 0.0.0.0 (useful for Docker/port-forwarding and local
+  # 127.0.0.1 access); the default is the IPv6 "all interfaces" address used by
+  # Fly.io-style deployments. A literal IPv4 address can also be supplied.
+  bind_ip =
+    case System.get_env("PHX_BIND") do
+      nil -> {0, 0, 0, 0, 0, 0, 0, 0}
+      "ipv4" -> {0, 0, 0, 0}
+      value -> value |> String.split(".") |> Enum.map(&String.to_integer/1) |> List.to_tuple()
+    end
+
   config :virtual_stage, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
   config :virtual_stage, VirtualStageWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
-      # Enable IPv6 and bind on all interfaces.
-      # Set it to  {0, 0, 0, 0, 0, 0, 0, 1} for local network only access.
-      # See the documentation on https://bandit.hexdocs.pm/Bandit.html#t:options/0
-      # for details about using IPv6 vs IPv4 and loopback vs public addresses.
-      ip: {0, 0, 0, 0, 0, 0, 0, 0}
+      # Set PHX_BIND=ipv4 for 0.0.0.0, or a literal IPv4 address for a specific
+      # interface. See https://bandit.hexdocs.pm/Bandit.html#t:options/0
+      ip: bind_ip
     ],
     secret_key_base: secret_key_base
 

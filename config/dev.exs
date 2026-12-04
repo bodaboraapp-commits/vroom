@@ -70,6 +70,14 @@ config :virtual_stage, :services,
   push: VirtualStage.Services.Push.Log,
   routing: VirtualStage.Services.Routing.Offline
 
+# Safaricom Daraja sandbox test values for local development. Production
+# credentials and the public callback URL still come from environment variables.
+config :virtual_stage, :daraja,
+  base_url: "https://sandbox.safaricom.co.ke",
+  shortcode: "174379",
+  passkey: "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919",
+  callback_url: "http://localhost:4000/webhooks/mpesa"
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 
