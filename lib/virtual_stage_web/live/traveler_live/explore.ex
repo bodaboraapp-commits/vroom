@@ -1156,13 +1156,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             the driver's fuel share is paid directly at the stage.
           </p>
           <p
-            :if={@payment.method == :mpesa and !@payments_live?}
-            class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-center text-[11px] font-medium text-amber-800 ring-1 ring-amber-200"
-          >
-            Sandbox mode: Daraja credentials are incomplete, so no real STK push
-            leaves the app. The booking will use the local payment simulator.
-          </p>
-          <p
             :if={@payment.method == :wallet}
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
           >
