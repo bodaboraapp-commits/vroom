@@ -416,6 +416,59 @@ _fatuma_shared_trip =
     women_only: false
   })
 
+# ---------------------------------------------------------------------------
+# Rolling demo availability: at least three open stages on every corridor for
+# today (at a usable evening time), tomorrow and the day after. This keeps
+# Explore/Routes useful when the seed is rerun on a later date; trips are
+# upserted by driver + origin + departure time so reruns stay idempotent.
+# ---------------------------------------------------------------------------
+
+demo_corridors = [
+  {"Ruiru Stage", "Afya Centre CBD", "140.00"},
+  {"Juja Stage", "Afya Centre CBD", "150.00"},
+  {"Ruaka Stage", "Westlands Stage", "100.00"},
+  {"Kikuyu Stage", "Afya Centre CBD", "180.00"},
+  {"Karen Stage", "Railways Stage CBD", "200.00"},
+  {"Mlolongo Stage", "Railways Stage CBD", "170.00"},
+  {"Rongai Stage", "Railways Stage CBD", "160.00"},
+  {"South B Stage", "Westlands Stage", "130.00"}
+]
+
+demo_drivers = [
+  {brian, brian_vehicle},
+  {achieng, achieng_vehicle},
+  {kevin, kevin_vehicle},
+  {fatuma, fatuma_vehicle}
+]
+
+demo_days = [
+  {today, 13},
+  {Date.add(today, 1), 4},
+  {Date.add(today, 2), 4}
+]
+
+for {date, base_hour} <- demo_days,
+    {{origin_name, destination_name, fare}, corridor_index} <-
+      Enum.with_index(demo_corridors),
+    slot_index <- [0, 1, 2] do
+  trip_index = corridor_index * 3 + slot_index
+  minutes = trip_index * 9
+  hour = base_hour + div(minutes, 60)
+  minute = rem(minutes, 60)
+  {driver, vehicle} = Enum.at(demo_drivers, rem(trip_index, 4))
+
+  Seeds.upsert_trip!(driver, vehicle, %{
+    origin_name: origin_name,
+    origin_point: RouteCatalog.to_point(RouteCatalog.find_stage(origin_name)),
+    destination_name: destination_name,
+    destination_point: RouteCatalog.to_point(RouteCatalog.find_stage(destination_name)),
+    departure_time: Seeds.at_utc(date, hour, minute),
+    fuel_share_price_kes: fare,
+    open_seat_positions: ["front_left", "rear_right", "rear_middle", "rear_left"],
+    women_only: false
+  })
+end
+
 IO.puts("""
 Vroom seed complete.
 
