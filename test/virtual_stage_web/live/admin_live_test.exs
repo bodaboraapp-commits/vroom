@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias VirtualStage.{Billing, Fixtures, Transit}
+  alias VirtualStage.{Billing, Crypto, Fixtures, Integrations, Transit}
 
   setup do
     Fixtures.settings!()
@@ -464,5 +464,47 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     pending = render_click(view, "filter", %{"status" => "pending_driver"})
     assert length(Regex.scan(~r/id="admin-rider-/, pending)) == 10
+  end
+
+  test "the integration page saves and encrypts Firebase settings", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/integrations")
+
+    assert has_element?(view, "#firebase-form")
+    assert html =~ "Firebase rider login"
+    assert html =~ "komiuta"
+
+    service_account =
+      Jason.encode!(%{
+        "type" => "service_account",
+        "project_id" => "komiuta",
+        "private_key" => "not-shown-back"
+      })
+
+    html =
+      view
+      |> form("#firebase-form", %{
+        firebase: %{
+          enabled: "true",
+          project_id: "komiuta",
+          web_api_key: "AIza-test",
+          auth_domain: "komiuta.firebaseapp.com",
+          app_id: "1:99186909972:web:test",
+          service_account_json: service_account
+        }
+      })
+      |> render_submit()
+
+    assert html =~ "Firebase login settings saved"
+
+    setting = Integrations.get_firebase_setting()
+    assert setting.project_id == "komiuta"
+    assert setting.web_api_key == "AIza-test"
+    assert setting.service_account_encrypted
+    refute setting.service_account_encrypted =~ "not-shown-back"
+    assert {:ok, decrypted} = Crypto.decrypt(setting.service_account_encrypted)
+    assert decrypted == service_account
   end
 end

@@ -21,6 +21,7 @@ defmodule VirtualStageWeb.SessionController do
 
   def confirm(conn, %{"token" => token} = params) do
     admin_entry? = params["next"] == "admin"
+    next_role = if params["next"] in ["traveler", "driver"], do: params["next"], else: nil
 
     case UserAuth.verify_login_token(token) do
       nil ->
@@ -29,7 +30,7 @@ defmodule VirtualStageWeb.SessionController do
         |> redirect(to: if(admin_entry?, do: "/admin/login", else: "/login"))
 
       user ->
-        sign_in(conn, user, admin_entry?)
+        sign_in(conn, user, admin_entry?, next_role)
     end
   end
 
@@ -86,20 +87,29 @@ defmodule VirtualStageWeb.SessionController do
     |> redirect(to: "/login")
   end
 
-  defp sign_in(conn, %User{role: :admin} = user, _admin_entry?) do
+  defp sign_in(conn, %User{role: :admin} = user, _admin_entry?, _next_role) do
     conn
     |> UserAuth.log_in_user(user)
     |> put_flash(:info, "Welcome back, #{first_name(user.full_name)}. Admin console unlocked.")
     |> redirect(to: "/admin")
   end
 
-  defp sign_in(conn, %User{}, true) do
+  defp sign_in(conn, %User{}, true, _next_role) do
     conn
     |> put_flash(:error, "That number is not authorised for platform admin access.")
     |> redirect(to: "/admin/login")
   end
 
-  defp sign_in(conn, %User{} = user, false) do
+  defp sign_in(conn, %User{} = user, false, next_role)
+       when next_role in ["traveler", "driver"] do
+    conn
+    |> UserAuth.log_in_user(user)
+    |> put_session("role", next_role)
+    |> put_flash(:info, "Karibu, #{first_name(user.full_name)}! You are verified.")
+    |> redirect(to: RoleRouting.home_path(user, next_role))
+  end
+
+  defp sign_in(conn, %User{} = user, false, _next_role) do
     conn
     |> UserAuth.log_in_user(user)
     |> put_flash(:info, "Karibu, #{first_name(user.full_name)}! You are verified.")

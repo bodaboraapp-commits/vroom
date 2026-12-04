@@ -128,4 +128,15 @@ defmodule VirtualStageWeb.SessionControllerTest do
     assert redirected_to(conn) == "/admin/login"
     refute get_session(conn, "user_id")
   end
+
+  test "a Firebase rider handoff signs in and opens the rider view", %{conn: conn} do
+    user = Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
+    token = UserAuth.login_token(user)
+
+    conn = get(conn, "/auth/confirm?token=" <> URI.encode_www_form(token) <> "&next=traveler")
+
+    assert get_session(conn, "user_id") == user.id
+    assert get_session(conn, "role") == "traveler"
+    assert redirected_to(conn) in ["/explore", "/onboarding?role=traveler"]
+  end
 end

@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.Admin
+  alias VirtualStage.{Admin, Firebase, Integrations}
   alias VirtualStageWeb.AdminComponents
 
   def mount(_params, _session, socket) do
@@ -14,7 +14,45 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
      |> assign(:page_title, "Integration")
      |> assign(:integrations, integrations)
      |> assign(:live_count, Enum.count(integrations, &(&1.mode == :live)))
-     |> assign(:simulated_count, Enum.count(integrations, &(&1.mode == :simulated)))}
+     |> assign(:simulated_count, Enum.count(integrations, &(&1.mode == :simulated)))
+     |> assign_firebase()}
+  end
+
+  def handle_event("save_firebase", %{"firebase" => params}, socket) do
+    case Integrations.update_firebase_setting(params) do
+      {:ok, _setting} ->
+        {:noreply,
+         socket
+         |> assign_firebase()
+         |> put_flash(:info, "Firebase login settings saved.")}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply,
+         socket
+         |> assign(:firebase_form, to_form(changeset, as: :firebase))
+         |> put_flash(:error, "Check the Firebase fields and try again.")}
+
+      {:error, _reason} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           "Could not save Firebase settings. The service-account JSON must be a valid Firebase service account."
+         )}
+    end
+  end
+
+  defp assign_firebase(socket) do
+    setting = Integrations.firebase_setting()
+
+    socket
+    |> assign(:firebase_setting, setting)
+    |> assign(
+      :firebase_form,
+      to_form(Integrations.FirebaseSetting.changeset(setting, %{}), as: :firebase)
+    )
+    |> assign(:firebase_ready?, Firebase.login_enabled?())
+    |> assign(:firebase_service_account?, Integrations.service_account_configured?())
   end
 
   def render(assigns) do
@@ -97,6 +135,116 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
           (`config/runtime.exs`). Missing keys keep the safe dev simulators active;
           no secret is ever shown here.
         </p>
+
+        <section>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display text-base font-bold text-brand-slate">Firebase rider login</h2>
+              <p class="mt-0.5 text-[11px] text-muted">
+                Production phone authentication. Development and demo mode keep the console OTP.
+              </p>
+            </div>
+            <span class={[
+              "rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1",
+              @firebase_ready? && "bg-emerald-50 text-emerald-700 ring-emerald-200",
+              !@firebase_ready? && "bg-amber-50 text-amber-700 ring-amber-200"
+            ]}>
+              {if @firebase_ready?, do: "Active", else: "Configured for production"}
+            </span>
+          </div>
+
+          <.form
+            for={@firebase_form}
+            id="firebase-form"
+            phx-submit="save_firebase"
+            class="mt-3 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100"
+          >
+            <label class="flex items-center justify-between gap-3">
+              <span>
+                <span class="block text-sm font-semibold text-brand-slate">Enable Firebase login</span>
+                <span class="mt-0.5 block text-[11px] text-muted">
+                  Used only in the production environment; dev/test keep OTP.
+                </span>
+              </span>
+              <.input field={@firebase_form[:enabled]} type="checkbox" label="" class="size-5" />
+            </label>
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <.input field={@firebase_form[:project_id]} label="Project ID" placeholder="komiuta" />
+              <.input
+                field={@firebase_form[:web_api_key]}
+                label="Web API key"
+                placeholder="AIza..."
+              />
+              <.input
+                field={@firebase_form[:auth_domain]}
+                label="Auth domain"
+                placeholder="komiuta.firebaseapp.com"
+              />
+              <.input
+                field={@firebase_form[:app_id]}
+                label="App ID"
+                placeholder="1:99186909972:web:..."
+              />
+              <.input
+                field={@firebase_form[:messaging_sender_id]}
+                label="Messaging sender ID"
+                placeholder="99186909972"
+              />
+              <.input
+                field={@firebase_form[:storage_bucket]}
+                label="Storage bucket"
+                placeholder="komiuta.firebasestorage.app"
+              />
+              <.input
+                field={@firebase_form[:measurement_id]}
+                label="Measurement ID"
+                placeholder="G-..."
+              />
+              <.input
+                field={@firebase_form[:recaptcha_site_key]}
+                label="reCAPTCHA site key (optional)"
+                placeholder="6L..."
+              />
+            </div>
+
+            <div class="mt-3">
+              <.input
+                field={@firebase_form[:service_account_json]}
+                type="textarea"
+                rows="4"
+                label="Service-account JSON (optional, encrypted at rest)"
+                placeholder="Paste the Firebase service-account JSON, or leave blank to use FIREBASE_SERVICE_ACCOUNT_JSON from the environment."
+                class="font-mono text-[11px]"
+              />
+              <p class="mt-1 text-[11px] text-muted">
+                Status:
+                <span class="font-semibold text-brand-slate">
+                  {if @firebase_service_account?,
+                    do: "service account configured",
+                    else: "not configured"}
+                </span>
+                · the encrypted value is never shown again.
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              phx-disable-with="Saving…"
+              class="mt-4 min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
+            >
+              Save Firebase settings
+            </button>
+          </.form>
+
+          <p class="mt-3 rounded-2xl bg-brand-cyan-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-brand-cyan-deep ring-1 ring-brand-cyan/25">
+            The browser receives only the public Web SDK config. Phoenix verifies Firebase ID tokens
+            against Google's rotating keys before creating a session; the service-account secret is
+            used only for privileged admin operations and should also be provided as
+            <span class="font-mono">FIREBASE_SERVICE_ACCOUNT_JSON</span>
+            in production.
+          </p>
+        </section>
 
         <a
           href="/admin/settings"

@@ -1,5 +1,8 @@
 import Config
 
+config :virtual_stage, :environment, config_env()
+config :virtual_stage, :firebase_login_override, System.get_env("VROOM_FIREBASE_LOGIN")
+
 # The managed build sandbox blocks Erlang's Windows DNS helper process
 # (`inet_gethost`), which is spawned even for numeric addresses by the default
 # resolver. File lookup resolves numeric/local hosts without that helper while

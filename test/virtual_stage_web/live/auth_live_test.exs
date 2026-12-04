@@ -54,4 +54,16 @@ defmodule VirtualStageWeb.AuthLiveTest do
              |> Plug.Test.init_test_session(%{"user_id" => user.id})
              |> live("/login")
   end
+
+  test "Firebase login renders the Firebase rider form when enabled", %{conn: conn} do
+    Application.put_env(:virtual_stage, :firebase_login_override, "1")
+    on_exit(fn -> Application.delete_env(:virtual_stage, :firebase_login_override) end)
+
+    {:ok, view, html} = live(conn, "/login")
+
+    assert has_element?(view, "#firebase-rider-login")
+    assert has_element?(view, "#firebase-rider-login [data-firebase-phone]")
+    assert html =~ "Continue with your phone"
+    refute has_element?(view, "#phone-form")
+  end
 end

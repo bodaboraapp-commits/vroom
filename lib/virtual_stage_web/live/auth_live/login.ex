@@ -7,7 +7,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.Accounts
+  alias VirtualStage.{Accounts, Firebase}
   alias VirtualStageWeb.PreviewComponents, as: PC
   alias VirtualStageWeb.UserAuth
 
@@ -23,7 +23,27 @@ defmodule VirtualStageWeb.AuthLive.Login do
        |> assign(:otp, "")
        |> assign(:dev_code, nil)
        |> assign(:error, nil)
-       |> assign(:submitting, false)}
+       |> assign(:submitting, false)
+       |> assign(:auth_mode, if(Firebase.login_enabled?(), do: :firebase, else: :otp))
+       |> assign(:firebase_config, Firebase.client_config() || %{})}
+    end
+  end
+
+  def handle_event("firebase_login", %{"id_token" => id_token}, socket) do
+    with {:ok, verified} <- Firebase.verify_id_token(id_token),
+         user when not is_nil(user) <- Firebase.user_for_verified_token(verified) do
+      token = UserAuth.login_token(user)
+
+      {:noreply,
+       redirect(socket,
+         to: "/auth/confirm?token=#{URI.encode_www_form(token)}&next=traveler"
+       )}
+    else
+      _ ->
+        {:noreply,
+         push_event(socket, "firebase_error", %{
+           message: "Firebase could not verify that sign in. Please try again."
+         })}
     end
   end
 
@@ -106,7 +126,11 @@ defmodule VirtualStageWeb.AuthLive.Login do
     end
   end
 
-  defp dev_mode?, do: Application.get_env(:virtual_stage, :dev_routes, false)
+  defp dev_mode? do
+    Application.get_env(:virtual_stage, :demo_mode, false) or
+      Application.get_env(:virtual_stage, :dev_routes, false)
+  end
+
   defp test_mode?, do: Mix.env() == :test
 
   def render(assigns) do
@@ -120,11 +144,11 @@ defmodule VirtualStageWeb.AuthLive.Login do
             <VirtualStageWeb.BrandComponents.wordmark class="text-xl text-white lg:text-2xl" />
           </div>
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
-            Kenya · commuter carpooling
+            Kenya · commuter rider share
           </span>
         </div>
 
-        <h1 class="mt-6 font-display text-3xl leading-tight font-extrabold tracking-tight lg:mt-10 lg:max-w-[520px] lg:text-5xl">
+        <h1 class="mt-6 font-display text-3xl leading-tight font-extrabold tracking-tight text-white lg:mt-10 lg:max-w-[520px] lg:text-5xl">
           Split the fuel.<br />Keep the good company.
         </h1>
         <p class="mt-2 max-w-[300px] text-sm leading-snug text-white/85 lg:mt-5 lg:max-w-[440px] lg:text-base lg:leading-relaxed">
@@ -156,13 +180,13 @@ defmodule VirtualStageWeb.AuthLive.Login do
         <p class="mt-8 hidden text-xs text-white/50 lg:block">
           <a href="/" class="underline decoration-white/30 underline-offset-2">Vroom</a>
           ·
-          <a href="/preview" class="underline decoration-white/30 underline-offset-2">Design preview</a>
+          <a href="/investors" class="underline decoration-white/30 underline-offset-2">Investors</a>
         </p>
       </div>
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10 lg:-mt-0 lg:flex lg:flex-col lg:justify-center lg:rounded-none lg:px-14 lg:py-16 xl:px-20">
         <div class="lg:mx-auto lg:w-full lg:max-w-[440px]">
-          <div :if={@step == :phone} class="space-y-5">
+          <div :if={@auth_mode == :otp and @step == :phone} class="space-y-5">
             <div>
               <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                 Step 1 of 2
@@ -220,7 +244,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
             </p>
           </div>
 
-          <div :if={@step == :otp} class="space-y-5">
+          <div :if={@auth_mode == :otp and @step == :otp} class="space-y-5">
             <div>
               <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                 Step 2 of 2
@@ -282,6 +306,116 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 Resend code
               </button>
             </div>
+          </div>
+
+          <div
+            :if={@auth_mode == :firebase}
+            id="firebase-rider-login"
+            phx-hook="FirebaseLogin"
+            data-firebase-config={Jason.encode!(@firebase_config)}
+            class="space-y-5"
+          >
+            <div>
+              <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+                Secure rider sign in
+              </p>
+              <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
+                Continue with your phone
+              </h2>
+              <p class="mt-1 text-sm text-muted">
+                We verify your number with Firebase. Your number is only shared with a
+                driver after a confirmed match.
+              </p>
+            </div>
+
+            <div data-firebase-step="phone" class="space-y-4">
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-semibold text-brand-slate">Phone number</span>
+                <div class="flex h-14 items-center rounded-2xl border border-slate-200 bg-app-mist pl-3 pr-4 transition focus-within:border-brand-cyan focus-within:ring-2 focus-within:ring-brand-cyan/15">
+                  <span class="flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap">
+                    <span class="grid h-6 w-7 place-items-center rounded-md bg-brand-cyan-soft text-[10px] font-extrabold tracking-[0.06em] text-brand-cyan-deep">
+                      KE
+                    </span>
+                    <span class="font-display text-sm font-bold tabular-nums text-brand-slate">
+                      +254
+                    </span>
+                  </span>
+                  <span class="mx-3 h-6 w-px shrink-0 bg-slate-200" aria-hidden="true"></span>
+                  <input
+                    type="tel"
+                    data-firebase-phone
+                    inputmode="numeric"
+                    autocomplete="tel-national"
+                    placeholder="712 345 678"
+                    aria-label="Phone number without the +254 country code"
+                    class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base font-semibold tracking-wide tabular-nums text-brand-slate placeholder:font-medium placeholder:tracking-normal placeholder:text-slate-400 focus:ring-0"
+                  />
+                </div>
+              </label>
+
+              <p data-firebase-error class="hidden text-sm font-medium text-rose-600"></p>
+
+              <button
+                type="button"
+                data-firebase-send
+                class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98] disabled:opacity-50"
+              >
+                Send me a verification code
+              </button>
+            </div>
+
+            <div data-firebase-step="otp" class="hidden space-y-4">
+              <div>
+                <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+                  Step 2 of 2
+                </p>
+                <h3 class="mt-1 font-display text-lg font-bold text-brand-slate">
+                  Enter the 6 digit code
+                </h3>
+                <p class="mt-1 text-sm text-muted">
+                  Sent to <span data-firebase-phone-label class="font-semibold text-brand-slate">your number</span>.
+                </p>
+              </div>
+
+              <input
+                type="text"
+                data-firebase-code
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                placeholder="••••••"
+                aria-label="Verification code"
+                class="min-h-16 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-center font-display text-2xl font-bold tracking-[0.4em] text-brand-slate placeholder:tracking-[0.4em] focus:border-brand-cyan focus:ring-0"
+              />
+
+              <p data-firebase-error class="hidden text-sm font-medium text-rose-600"></p>
+
+              <button
+                type="button"
+                data-firebase-verify
+                class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98] disabled:opacity-50"
+              >
+                Verify and continue
+              </button>
+
+              <button
+                type="button"
+                data-firebase-change-phone
+                class="min-h-11 w-full text-sm font-semibold text-brand-slate"
+              >
+                Use another number
+              </button>
+            </div>
+
+            <p data-firebase-status class="text-center text-xs font-medium text-muted"></p>
+            <div data-recaptcha-container class="hidden"></div>
+
+            <p class="text-center text-xs leading-relaxed text-muted">
+              Protected by Firebase Authentication. By continuing you agree to travel
+              safely, verify the number plate at the stage and pay fuel share directly
+              with Lipa na Pochi.
+            </p>
           </div>
 
           <div class="mt-6 flex items-center justify-center gap-2 text-xs text-muted">

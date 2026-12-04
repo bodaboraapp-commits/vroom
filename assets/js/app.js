@@ -18,6 +18,7 @@ import PlacesPicker from "./hooks/places_picker"
 import ChatScroll from "./hooks/chat_scroll"
 import PwaInstall from "./hooks/pwa_install"
 import EcoShare from "./hooks/eco_share"
+import FirebaseLogin from "./hooks/firebase_login"
 import setupInstallBar from "./install_bar"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
@@ -35,6 +36,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     ChatScroll,
     PwaInstall,
     EcoShare,
+    FirebaseLogin,
   },
 })
 
