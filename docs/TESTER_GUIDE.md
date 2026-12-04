@@ -59,7 +59,7 @@ log). Codes expire after 5 minutes.
 
 ### Known seeded state
 
-The dev database has three open trips and one accepted ride for Wanjiku. Use
+The dev database seeds at least three open stages on every corridor for today, tomorrow and the day after (including Ruiru -> Afya Centre CBD), plus one accepted ride for Wanjiku. Use
 Peter for a clean “deck → book” run, or cancel the seeded ride first if you want
 to book as Wanjiku.
 
