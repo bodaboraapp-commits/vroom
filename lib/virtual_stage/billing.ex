@@ -228,7 +228,7 @@ defmodule VirtualStage.Billing do
     else
       account_ref = "VS-" <> String.slice(user.id, 0, 8)
 
-      case Services.impl(:payments).stk_push(
+      case Services.Payments.stk_push(
              user.phone_number,
              amount,
              account_ref,
@@ -258,11 +258,16 @@ defmodule VirtualStage.Billing do
   @doc """
   Registers a traveler stage fee STK push against a pending booking.
   """
-  def create_traveler_fee_checkout(%User{} = user, %VirtualStage.Transit.Booking{} = booking) do
+  def create_traveler_fee_checkout(
+        %User{} = user,
+        %VirtualStage.Transit.Booking{} = booking,
+        phone \\ nil
+      ) do
+    phone = phone || user.phone_number
     account_ref = "VS-" <> String.slice(booking.id, 0, 8)
 
-    case Services.impl(:payments).stk_push(
-           user.phone_number,
+    case Services.Payments.stk_push(
+           phone,
            booking.traveler_fee_paid_kes,
            account_ref,
            "Vroom booking fee"

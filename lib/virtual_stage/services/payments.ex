@@ -116,7 +116,13 @@ defmodule VirtualStage.Services.Payments.Daraja do
          ) do
       {:ok, %{status: 200, body: body}} ->
         token = body["access_token"]
-        expires_in = body["expires_in"] || 3_599
+
+        expires_in =
+          case body["expires_in"] do
+            value when is_integer(value) -> value
+            value when is_binary(value) -> String.to_integer(value)
+            _ -> 3_599
+          end
 
         :persistent_term.put(@token_key, %{
           token: token,

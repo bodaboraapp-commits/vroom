@@ -7,6 +7,8 @@ defmodule VirtualStage.Application do
 
   @impl true
   def start(_type, _args) do
+    bootstrap_daraja_dns()
+
     children = [
       VirtualStageWeb.Telemetry,
       VirtualStage.Repo,
@@ -21,6 +23,21 @@ defmodule VirtualStage.Application do
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: VirtualStage.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  # The managed Windows runtime blocks Erlang's DNS helper, which is needed
+  # before Req can reach Safaricom. A dev-only host override keeps local STK
+  # checkout testable without changing production DNS behaviour.
+  defp bootstrap_daraja_dns do
+    with ip when is_binary(ip) <- System.get_env("DARAJA_HOST_IP"),
+         [a, b, c, d] <- ip |> String.split(".") |> Enum.map(&String.to_integer/1) do
+      :inet_db.set_lookup([:file, :dns])
+      :inet_db.add_host({a, b, c, d}, [~c"sandbox.safaricom.co.ke"])
+    else
+      _ -> :ok
+    end
+  rescue
+    _ -> :ok
   end
 
   # Tell Phoenix to update the endpoint configuration
