@@ -223,7 +223,6 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
               id="payments-table-search"
               event="payment_search"
             />
-            <p class="text-[11px] font-semibold text-muted">{@payment_total} payment(s)</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button
@@ -259,9 +258,11 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr :if={@payment_rows == []}>
                 <td colspan="7" class="px-3 py-4 text-center text-muted">
-                  {if @payment_query == "",
-                    do: "No payments yet.",
-                    else: "No payments match your search."}
+                  {cond do
+                    @payment_query != "" -> "No payments match your search."
+                    @payment_filter != :all -> "No payments match this filter."
+                    true -> "No payments yet."
+                  end}
                 </td>
               </tr>
               <tr :for={payment <- @payment_rows} id={"admin-payment-#{payment.id}"}>

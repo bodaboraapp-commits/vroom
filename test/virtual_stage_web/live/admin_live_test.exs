@@ -867,15 +867,13 @@ defmodule VirtualStageWeb.AdminLiveTest do
     [trip | _] = seed_trips(driver, vehicle, 2)
     {:ok, _booking} = Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
 
-    {:ok, view, html} = live(sign_in(conn, admin), "/admin/pricing")
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/pricing")
 
     assert has_element?(view, "#admin-payments-table")
     assert has_element?(view, "#payments-table-search")
     assert has_element?(view, "button[phx-value-filter='mpesa']")
     assert has_element?(view, "#payments-table-pagination")
-    assert html =~ "payment(s)"
-
     filtered = render_click(view, "payment_filter", %{"filter" => "mpesa"})
-    assert filtered =~ "0 payment(s)"
+    assert filtered =~ "No payments match this filter."
   end
 end
