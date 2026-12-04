@@ -11,7 +11,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Billing, Chat, Impact, Integrations, Transit}
+  alias VirtualStage.{Chat, Impact, Integrations, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(%{"id" => booking_id}, _session, socket) do
@@ -308,36 +308,6 @@ defmodule VirtualStageWeb.RideLive.Active do
 
   ## M-Pesa simulation for a pending payment
 
-  def handle_event("check_payment", _params, socket) do
-    socket = reload(socket)
-
-    if socket.assigns.booking.status == :pending_payment do
-      {:noreply, assign(socket, :payment_check_message, "No confirmation yet. Check your phone.")}
-    else
-      {:noreply, assign(socket, :payment_check_message, nil)}
-    end
-  end
-
-  def handle_event("simulate_payment", _params, socket) do
-    if socket.assigns.payment_demo do
-      booking = socket.assigns.booking
-
-      case Billing.simulate_checkout(booking.mpesa_checkout_request_id) do
-        {:ok, _} ->
-          {:noreply,
-           socket
-           |> assign(:payment_simulated, true)
-           |> reload()
-           |> put_flash(:info, "Payment received. The driver has been notified.")}
-
-        {:error, _} ->
-          {:noreply, put_flash(socket, :error, "Could not confirm the M-Pesa payment.")}
-      end
-    else
-      {:noreply, put_flash(socket, :error, "Payment simulation is disabled in production.")}
-    end
-  end
-
   ## Live GPS (driver)
 
   def handle_event("location", %{"lat" => lat, "lng" => lng}, socket) do
@@ -601,35 +571,6 @@ defmodule VirtualStageWeb.RideLive.Active do
               <.icon name="hero-arrow-path" class="size-4 animate-spin text-brand-cyan" />
               Waiting for M-Pesa confirmation
             </div>
-          </div>
-
-          <div class="border-t border-brand-cyan/20 bg-white/40 px-4 py-3">
-            <div class="flex gap-2">
-              <button
-                type="button"
-                phx-click="check_payment"
-                class="min-h-10 flex-1 rounded-full bg-white py-2 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-app-mist"
-              >
-                Check status
-              </button>
-              <button
-                :if={@payment_demo}
-                type="button"
-                phx-click="simulate_payment"
-                class="min-h-10 flex-1 rounded-full bg-callout-navy py-2 text-xs font-semibold text-white transition hover:bg-slate-900"
-              >
-                Simulate confirmation
-              </button>
-            </div>
-            <p
-              :if={@payment_check_message}
-              class="mt-2 text-center text-[10px] font-semibold text-amber-700"
-            >
-              {@payment_check_message}
-            </p>
-            <p :if={!@payment_demo} class="mt-1.5 text-center text-[10px] text-slate-500">
-              This screen updates automatically when Safaricom confirms the payment.
-            </p>
           </div>
         </div>
         <div
