@@ -157,81 +157,105 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
             for={@firebase_form}
             id="firebase-form"
             phx-submit="save_firebase"
-            class="mt-3 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100"
+            class="mt-3 rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100 sm:p-4"
           >
-            <label class="flex items-center justify-between gap-3">
-              <span>
-                <span class="block text-sm font-semibold text-brand-slate">Enable Firebase login</span>
-                <span class="mt-0.5 block text-[11px] text-muted">
-                  Used only in the production environment; dev/test keep OTP.
-                </span>
-              </span>
-              <.input field={@firebase_form[:enabled]} type="checkbox" label="" class="size-5" />
-            </label>
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+              <div>
+                <p class="text-sm font-semibold text-brand-slate">Enable Firebase login</p>
+                <p class="mt-0.5 text-[11px] text-muted">Production only; dev and test keep OTP.</p>
+              </div>
+              <.input
+                field={@firebase_form[:enabled]}
+                type="checkbox"
+                label=""
+                class="size-5 rounded border-slate-300 text-brand-cyan focus:ring-0"
+              />
+            </div>
 
-            <div class="mt-4 grid gap-3 sm:grid-cols-2">
-              <.input field={@firebase_form[:project_id]} label="Project ID" placeholder="komiuta" />
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <.input
+                field={@firebase_form[:project_id]}
+                label="Project ID"
+                placeholder="komiuta"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+              />
               <.input
                 field={@firebase_form[:web_api_key]}
                 label="Web API key"
                 placeholder="AIza..."
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
               />
               <.input
                 field={@firebase_form[:auth_domain]}
                 label="Auth domain"
                 placeholder="komiuta.firebaseapp.com"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
               />
               <.input
                 field={@firebase_form[:app_id]}
                 label="App ID"
                 placeholder="1:99186909972:web:..."
-              />
-              <.input
-                field={@firebase_form[:messaging_sender_id]}
-                label="Messaging sender ID"
-                placeholder="99186909972"
-              />
-              <.input
-                field={@firebase_form[:storage_bucket]}
-                label="Storage bucket"
-                placeholder="komiuta.firebasestorage.app"
-              />
-              <.input
-                field={@firebase_form[:measurement_id]}
-                label="Measurement ID"
-                placeholder="G-..."
-              />
-              <.input
-                field={@firebase_form[:recaptcha_site_key]}
-                label="reCAPTCHA site key (optional)"
-                placeholder="6L..."
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
               />
             </div>
 
-            <div class="mt-3">
-              <.input
-                field={@firebase_form[:service_account_json]}
-                type="textarea"
-                rows="4"
-                label="Service-account JSON (optional, encrypted at rest)"
-                placeholder="Paste the Firebase service-account JSON, or leave blank to use FIREBASE_SERVICE_ACCOUNT_JSON from the environment."
-                class="font-mono text-[11px]"
-              />
-              <p class="mt-1 text-[11px] text-muted">
-                Status:
-                <span class="font-semibold text-brand-slate">
-                  {if @firebase_service_account?,
-                    do: "service account configured",
-                    else: "not configured"}
-                </span>
-                · the encrypted value is never shown again.
-              </p>
-            </div>
+            <details class="mt-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+              <summary class="cursor-pointer list-none text-xs font-semibold text-brand-slate [&::-webkit-details-marker]:hidden">
+                Advanced settings <span class="font-normal text-muted">(optional)</span>
+              </summary>
+
+              <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <.input
+                  field={@firebase_form[:messaging_sender_id]}
+                  label="Messaging sender ID"
+                  placeholder="99186909972"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                />
+                <.input
+                  field={@firebase_form[:storage_bucket]}
+                  label="Storage bucket"
+                  placeholder="komiuta.firebasestorage.app"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                />
+                <.input
+                  field={@firebase_form[:measurement_id]}
+                  label="Measurement ID"
+                  placeholder="G-..."
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                />
+                <.input
+                  field={@firebase_form[:recaptcha_site_key]}
+                  label="reCAPTCHA site key"
+                  placeholder="6L..."
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                />
+              </div>
+
+              <div class="mt-3">
+                <.input
+                  field={@firebase_form[:service_account_json]}
+                  type="textarea"
+                  rows="3"
+                  label="Service-account JSON (encrypted at rest)"
+                  placeholder="Leave blank to use FIREBASE_SERVICE_ACCOUNT_JSON from the environment."
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-[10px] text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                />
+                <p class="mt-1 text-[11px] text-muted">
+                  Service account:
+                  <span class="font-semibold text-brand-slate">
+                    {if @firebase_service_account?,
+                      do: "configured",
+                      else: "not configured"}
+                  </span>
+                  · never shown again after saving.
+                </p>
+              </div>
+            </details>
 
             <button
               type="submit"
               phx-disable-with="Saving…"
-              class="mt-4 min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
+              class="mt-4 min-h-11 w-full rounded-xl bg-brand-slate py-2.5 text-sm font-semibold text-white"
             >
               Save Firebase settings
             </button>
