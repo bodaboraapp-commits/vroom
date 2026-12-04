@@ -111,10 +111,18 @@ const FirebaseLogin = {
   },
 
   showVisibleRecaptcha() {
-    const container = this.el.querySelector("[data-recaptcha-container]")
-    if (!container) return
-    container.classList.remove("hidden")
+    const host = this.el.querySelector("[data-recaptcha-container]")
+    if (!host) return
+    host.classList.remove("hidden")
     this.resetRecaptcha()
+
+    // The invisible verifier already rendered in the original container.
+    // Give the visible fallback a fresh element so Firebase does not complain
+    // that reCAPTCHA was already rendered in this element.
+    const container = document.createElement("div")
+    container.id = `recaptcha-visible-${Date.now()}`
+    host.replaceChildren(container)
+
     this.recaptcha = new RecaptchaVerifier(this.auth, container, {size: "normal"})
     this.recaptcha.render().catch(() => {})
   },
