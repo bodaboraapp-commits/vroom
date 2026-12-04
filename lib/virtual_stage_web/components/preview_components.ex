@@ -899,10 +899,6 @@ defmodule VirtualStageWeb.PreviewComponents do
             <.icon name="hero-minus" class="size-4" />
           </span>
         </button>
-
-        <span class="absolute right-16 bottom-[58px] rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium text-muted shadow-sm">
-          {if @layout == :hatch, do: "3 seats", else: "4 seats"} · RHD
-        </span>
       </div>
 
       <p class="mt-1 text-center text-xs font-medium text-muted/90">
