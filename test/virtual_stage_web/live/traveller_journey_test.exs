@@ -1,0 +1,215 @@
+defmodule VirtualStageWeb.TravellerJourneyTest do
+  @moduledoc """
+  End-to-end traveller journey against the real LiveViews:
+
+  phone OTP -> rider view -> explore -> seat -> stage fee -> driver accepts ->
+  handshake PIN -> Pochi reveal -> chat -> completion -> rating -> wallet.
+
+  Also covers the low-wallet path where M-Pesa top-up is required before the
+  seat can be confirmed.
+  """
+  use VirtualStageWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+  import Ecto.Query
+
+  alias VirtualStage.{Fixtures, Repo, Transit}
+  alias VirtualStage.Transit.Booking
+
+  setup do
+    Fixtures.settings!()
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+
+    traveler =
+      Fixtures.user!(%{
+        full_name: "Wanjiku Kamau",
+        gender: :female,
+        vibe_tags: ["Quiet Ride"],
+        wallet_balance_kes: Decimal.new("500.00")
+      })
+
+    trip = Fixtures.trip!(driver, vehicle)
+
+    %{driver: driver, vehicle: vehicle, traveler: traveler, trip: trip}
+  end
+
+  defp sign_in(conn, user, role) do
+    Plug.Test.init_test_session(conn, %{"user_id" => user.id, "role" => role})
+  end
+
+  test "the complete traveller journey works from OTP to rating", %{
+    conn: conn,
+    driver: driver,
+    traveler: traveler,
+    trip: trip
+  } do
+    # 1. Phone OTP login (dev code is rendered in the LiveView).
+    {:ok, login, _html} = live(conn, "/login")
+
+    html =
+      login
+      |> form("#phone-form", phone: traveler.phone_number)
+      |> render_submit()
+
+    assert html =~ "Enter the 6 digit code"
+    [_, code] = Regex.run(~r/your code is <span[^>]*>(\d{6})<\/span>/, html)
+
+    assert {:error, {:redirect, %{to: confirm_path}}} =
+             login
+             |> form("#otp-form", code: code)
+             |> render_submit()
+
+    assert confirm_path =~ "/auth/confirm?token="
+
+    # 2. Confirm session -> role chooser -> rider view.
+    conn = get(conn, confirm_path)
+    assert redirected_to(conn) == "/choose-role"
+
+    conn = get(conn, "/auth/role?role=traveler")
+    assert redirected_to(conn) == "/explore"
+
+    # 3. Explore: deck renders and can be filtered.
+    {:ok, view, html} = live(conn, "/explore")
+    assert has_element?(view, "#trip-card-#{trip.id}")
+    assert html =~ "Where are we going today"
+
+    render_click(view, "set_passengers", %{"count" => "2"})
+    render_click(view, "set_date", %{"date" => "tomorrow"})
+    assert render(view) =~ "Swipe left to pass"
+
+    # 4. Open the seat map, confirm a seat and pay the stage fee from the wallet.
+    assert render_click(view, "match") =~ "Pick your seat"
+    render_click(view, "select_seat", %{"seat" => "front_left"})
+    assert render(view) =~ "1 seat(s) selected"
+
+    assert render_click(view, "confirm_seats") =~ "Pay your stage fee"
+
+    assert {:error, {:live_redirect, %{to: ride_path}}} =
+             render_click(view, "pay_stage_fee", %{"source" => "wallet"})
+
+    assert ride_path =~ ~r{^/rides/}
+    booking = Repo.one!(from(b in Booking, where: b.trip_id == ^trip.id))
+    assert booking.status == :pending_driver
+    assert booking.traveler_id == traveler.id
+
+    # 5. Driver accepts from the dashboard.
+    driver_conn =
+      Phoenix.ConnTest.build_conn()
+      |> sign_in(driver, "driver")
+
+    {:ok, dashboard, _} = live(driver_conn, "/driver")
+    assert has_element?(dashboard, "#request-#{booking.id}")
+
+    assert {:error, {:live_redirect, %{to: ^ride_path}}} =
+             dashboard
+             |> element("#request-#{booking.id} button", "Accept")
+             |> render_click()
+
+    assert Repo.get!(Booking, booking.id).status == :accepted
+
+    # 6. Traveller sees the driver's contact details after acceptance.
+    {:ok, traveller_view, html} = live(conn, ride_path)
+    assert html =~ "Driver confirmed"
+    assert html =~ driver.phone_number
+    assert html =~ driver.pochi_phone_number
+    assert html =~ "Terms &amp; Conditions"
+
+    # 7. Driver verifies the handshake PIN -> ride starts.
+    {:ok, driver_ride, _} = live(driver_conn, ride_path)
+    booking = Repo.get!(Booking, booking.id)
+
+    for digit <- String.graphemes(booking.meetup_pin) do
+      render_click(driver_ride, "driver_pin_digit", %{"digit" => digit})
+    end
+
+    assert render_click(driver_ride, "driver_pin_verify") =~ "PIN verified"
+
+    # 8. Pochi card unlocks for the traveller and chat works.
+    assert render(traveller_view) =~ driver.pochi_phone_number
+
+    html =
+      traveller_view
+      |> form("#chat-form", content: "I am at the stage under the footbridge")
+      |> render_submit()
+
+    assert html =~ "I am at the stage under the footbridge"
+
+    # 9. Driver finishes the ride -> green receipt appears.
+    assert render_click(driver_ride, "complete") =~ "Ride completed"
+    assert render(traveller_view) =~ "Green receipt"
+
+    # 10. Traveller rates the driver.
+    render_click(traveller_view, "rate_star", %{"rating" => "5"})
+
+    html =
+      traveller_view
+      |> form("#rating-form", comment: "Great ride, very punctual")
+      |> render_submit()
+
+    assert html =~ "Thanks"
+    assert Repo.one!(from(r in VirtualStage.Transit.Review, where: r.booking_id == ^booking.id))
+
+    # 11. Wallet reflects the stage fee debit (KES 30 from KES 500).
+    {:ok, _wallet, wallet_html} = live(conn, "/wallet")
+    assert wallet_html =~ "470"
+  end
+
+  test "an empty wallet is guided through M-Pesa top-up before booking", %{
+    conn: conn,
+    driver: _driver,
+    traveler: _traveler,
+    trip: trip,
+    vehicle: _vehicle
+  } do
+    traveler =
+      Fixtures.user!(%{
+        full_name: "Peter Mwangi",
+        gender: :male,
+        wallet_balance_kes: Decimal.new("0.00"),
+        free_traveler_credits: 0
+      })
+
+    conn = sign_in(conn, traveler, "traveler")
+
+    {:ok, view, _html} = live(conn, "/explore")
+
+    assert render_click(view, "match") =~ "Pick your seat"
+    render_click(view, "select_seat", %{"seat" => "front_left"})
+
+    html = render_click(view, "confirm_seats")
+    assert html =~ "Pay your stage fee"
+    assert html =~ "Wallet balance"
+
+    # Pay the stage fee with M-Pesa, then let the Safaricom confirmation land.
+    assert {:error, {:live_redirect, %{to: ride_path}}} =
+             render_click(view, "pay_stage_fee", %{"source" => "mpesa"})
+
+    assert ride_path =~ ~r{^/rides/}
+    {:ok, _ride_view, ride_html} = live(conn, ride_path)
+    assert ride_html =~ "Waiting for M-Pesa confirmation"
+
+    booking = Repo.one!(from(b in Booking, where: b.trip_id == ^trip.id))
+
+    assert {:ok, _} =
+             VirtualStage.Billing.simulate_checkout(booking.mpesa_checkout_request_id)
+
+    booking = Repo.get!(Booking, booking.id)
+    assert booking.status == :pending_driver
+    assert booking.traveler_id == traveler.id
+  end
+
+  test "the notify-me fallback still creates a route alert", %{
+    conn: conn,
+    traveler: traveler
+  } do
+    conn = sign_in(conn, traveler, "traveler")
+
+    {:ok, view, _html} =
+      live(conn, "/explore?origin=Karen%20Stage&destination=Mlolongo%20Stage")
+
+    assert has_element?(view, "button", "Notify me")
+    assert render_click(view, "notify_me") =~ "Saved. We will ping you"
+
+    assert Repo.aggregate(Transit.RouteAlert, :count) >= 1
+  end
+end

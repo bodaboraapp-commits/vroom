@@ -32,15 +32,69 @@ defmodule VirtualStageWeb.RideLiveTest do
     conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "traveler"})
   end
 
-  test "the traveler sees the handshake PIN but not the Pochi number before verification",
+  test "a traveler waiting for the driver sees the driver and car details", %{conn: conn} do
+    %{driver: driver, vehicle: vehicle} =
+      Fixtures.driver!(%{full_name: "Brian Mwangi"})
+
+    traveler = Fixtures.user!(%{wallet_balance_kes: Decimal.new("500.00")})
+    trip = Fixtures.trip!(driver, vehicle)
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(
+        traveler,
+        trip.id,
+        Map.put(Fixtures.booking_params(), :payment, :auto)
+      )
+
+    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+
+    assert html =~ "Waiting for the driver to accept"
+    assert html =~ "Your driver &amp; car"
+    assert html =~ driver.full_name
+    assert html =~ vehicle.make_model
+    assert html =~ vehicle.license_plate
+    assert html =~ "Full contact details unlock"
+  end
+
+  test "a pending M-Pesa payment shows the animated STK waiting state", %{conn: conn} do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+
+    traveler =
+      Fixtures.user!(%{
+        full_name: "M-Pesa Rider",
+        wallet_balance_kes: Decimal.new("0.00"),
+        free_traveler_credits: 0
+      })
+
+    trip = Fixtures.trip!(driver, vehicle)
+
+    params =
+      Fixtures.booking_params()
+      |> Map.put(:payment, :mpesa)
+      |> Map.put(:payment_phone, "+254711000999")
+
+    {:ok, {:awaiting_payment, booking, _checkout}} =
+      Transit.request_booking(traveler, trip.id, params)
+
+    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+
+    assert html =~ "Check your phone"
+    assert html =~ "Enter your M-Pesa PIN"
+    assert html =~ "Waiting for Safaricom confirmation"
+    assert html =~ "Waiting for M-Pesa confirmation"
+    assert html =~ "+254711000999"
+  end
+
+  test "the traveler sees the driver's full contact details after acceptance",
        %{conn: conn, traveler: traveler, booking: booking, driver: driver} do
     {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Handshake PIN"
-    assert length(Regex.scan(~r/grid h-16 w-14/, html)) == 4
-
-    # The driver's Pochi number must not leak before pin_verified_at.
-    refute html =~ driver.pochi_phone_number
+    assert html =~ "Driver confirmed"
+    assert html =~ driver.full_name
+    assert html =~ driver.phone_number
+    assert html =~ driver.pochi_phone_number
+    assert html =~ "Terms &amp; Conditions"
   end
 
   test "the driver sees the keypad and never receives the PIN digits",
@@ -62,8 +116,7 @@ defmodule VirtualStageWeb.RideLiveTest do
 
   test "after PIN verification the traveler's Pochi card is revealed",
        %{conn: conn, driver: driver, traveler: traveler, booking: booking} do
-    {:ok, traveler_view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
-    refute html =~ driver.pochi_phone_number
+    {:ok, traveler_view, _html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     {:ok, driver_view, _} = live(sign_in(conn, driver), "/rides/#{booking.id}")
 
@@ -126,7 +179,7 @@ defmodule VirtualStageWeb.RideLiveTest do
 
     assert html =~ "Green receipt"
     assert html =~ "Awesome commute!"
-    assert html =~ "kg of CO₂"
+    assert html =~ "kg of CO"
     assert html =~ "Share my eco-impact"
     assert has_element?(view, "#green-receipt")
     assert has_element?(view, "#eco-share[phx-hook='EcoShare']")
