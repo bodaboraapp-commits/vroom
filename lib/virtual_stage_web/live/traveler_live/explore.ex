@@ -6,7 +6,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, Billing, RouteCatalog, Transit}
+  alias VirtualStage.{Accounts, Billing, Integrations, RouteCatalog, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
   alias VirtualStageWeb.TravelerLive.SeatSelectorComponent
 
@@ -43,6 +43,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
        Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
          Application.get_env(:virtual_stage, :demo_mode, false)
      )
+     |> assign(:payments_live?, Integrations.payment_configured?())
      |> assign(:show_help, false)
      |> assign(:search_options_open, false)
      |> assign(:custom_seats_open, false)
@@ -1080,7 +1081,9 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                   <span>
                     <span class="block text-sm font-bold text-brand-slate">M-Pesa</span>
                     <span class="block text-[11px] text-muted">
-                      STK push to your phone · secure Lipa na M-Pesa
+                      {if @payments_live?,
+                        do: "STK push to your phone · secure Lipa na M-Pesa",
+                        else: "Sandbox simulator · no real STK is sent"}
                     </span>
                   </span>
                 </span>
@@ -1131,19 +1134,33 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             ]}
           >
             {case @payment.method do
-              :free_credit -> "Use 1 free credit"
-              :wallet -> "Pay #{money(@payment.fee)} KES from wallet"
-              :mpesa -> "Send M-Pesa STK push"
+              :free_credit ->
+                "Use 1 free credit"
+
+              :wallet ->
+                "Pay #{money(@payment.fee)} KES from wallet"
+
+              :mpesa ->
+                if @payments_live?,
+                  do: "Send M-Pesa STK push",
+                  else: "Simulate M-Pesa payment"
             end}
           </button>
 
           <p
-            :if={@payment.method == :mpesa}
+            :if={@payment.method == :mpesa and @payments_live?}
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
           >
             An M-Pesa STK push will be sent to <span class="font-semibold">{@payment.phone}</span>.
             Enter your PIN on your phone. You only pay Vroom's stage fee here —
             the driver's fuel share is paid directly at the stage.
+          </p>
+          <p
+            :if={@payment.method == :mpesa and !@payments_live?}
+            class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-center text-[11px] font-medium text-amber-800 ring-1 ring-amber-200"
+          >
+            Sandbox mode: Daraja credentials are incomplete, so no real STK push
+            leaves the app. The booking will use the local payment simulator.
           </p>
           <p
             :if={@payment.method == :wallet}

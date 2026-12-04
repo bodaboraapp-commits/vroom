@@ -11,7 +11,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Billing, Chat, Impact, Transit}
+  alias VirtualStage.{Billing, Chat, Impact, Integrations, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(%{"id" => booking_id}, _session, socket) do
@@ -84,6 +84,7 @@ defmodule VirtualStageWeb.RideLive.Active do
          Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
            Application.get_env(:virtual_stage, :demo_mode, false)
        )
+       |> assign(:payments_live?, Integrations.payment_configured?())
        |> assign(:payment_check_message, nil)
        |> stream(:messages, Chat.list_messages(booking))}
     else

@@ -7,7 +7,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, Billing, Impact, Transit}
+  alias VirtualStage.{Accounts, Billing, Impact, Integrations, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(_params, _session, socket) do
@@ -30,6 +30,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
        Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
          Application.get_env(:virtual_stage, :demo_mode, false)
      )
+     |> assign(:payments_live?, Integrations.payment_configured?())
      |> reload()}
   end
 
@@ -169,9 +170,16 @@ defmodule VirtualStageWeb.WalletLive.Index do
           <div class="flex items-center justify-between">
             <div>
               <p class="font-display text-sm font-bold text-brand-slate">Top up with M-Pesa</p>
-              <p class="text-xs text-muted">Stage fee balance, refunds and promos only.</p>
+              <p class="text-xs text-muted">
+                {if @payments_live?,
+                  do: "Stage fee balance, refunds and promos only.",
+                  else: "Sandbox simulator — no real STK is sent."}
+              </p>
             </div>
-            <PC.status_pill label="Lipa na M-Pesa" tone={:cyan} />
+            <PC.status_pill
+              label={if @payments_live?, do: "Lipa na M-Pesa", else: "Simulator"}
+              tone={if @payments_live?, do: :cyan, else: :warning}
+            />
           </div>
 
           <form id="topup-form" phx-change="set_amount" phx-submit="topup" class="mt-3 space-y-3">
