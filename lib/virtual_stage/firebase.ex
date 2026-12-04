@@ -11,6 +11,8 @@ defmodule VirtualStage.Firebase do
   allowed to choose the account.
   """
 
+  require Logger
+
   alias VirtualStage.Accounts
   alias VirtualStage.Integrations
 
@@ -38,7 +40,9 @@ defmodule VirtualStage.Firebase do
          {:ok, phone} <- verified_phone(claims) do
       {:ok, %{uid: claims["sub"], phone_number: phone}}
     else
-      _ -> {:error, :invalid_token}
+      reason ->
+        Logger.warning("[Firebase] token verification failed: #{inspect(reason)}")
+        {:error, :invalid_token}
     end
   end
 
@@ -155,7 +159,17 @@ defmodule VirtualStage.Firebase do
   end
 
   defp fetch_jwks do
-    case Req.get(@jwks_url, receive_timeout: 5_000) do
+    case fetch_remote_jwks() do
+      [] -> fallback_jwks()
+      keys -> keys
+    end
+  end
+
+  defp fetch_remote_jwks do
+    case Req.get(@jwks_url,
+           receive_timeout: 5_000,
+           connect_options: [transport_opts: [cacertfile: ca_bundle()]]
+         ) do
       {:ok, %Req.Response{status: 200, body: body}} ->
         decoded = if is_binary(body), do: Jason.decode(body), else: {:ok, body}
 
@@ -168,6 +182,32 @@ defmodule VirtualStage.Firebase do
       _ ->
         []
     end
+  end
+
+  # The managed Windows build sandbox cannot reach Google's DNS helper. Deployments
+  # with normal networking always use the fresh remote JWKS; this bundled copy is
+  # a last-resort so token checks still work offline.
+  defp fallback_jwks do
+    path = Application.app_dir(:virtual_stage, "priv/firebase_jwks.json")
+
+    with {:ok, body} <- File.read(path),
+         {:ok, %{"keys" => keys}} when is_list(keys) <- Jason.decode(body) do
+      keys
+    else
+      _ -> []
+    end
+  end
+
+  defp ca_bundle do
+    [
+      System.get_env("CA_BUNDLE_PATH"),
+      System.get_env("SSL_CERT_FILE"),
+      Path.expand(".runtime/git/ucrt64/etc/ssl/certs/ca-bundle.crt"),
+      "/etc/ssl/certs/ca-certificates.crt",
+      "/etc/pki/tls/certs/ca-bundle.crt",
+      "/usr/local/etc/openssl/cert.pem"
+    ]
+    |> Enum.find(fn path -> is_binary(path) and path != "" and File.exists?(path) end)
   end
 
   defp decode_segment(segment) do
