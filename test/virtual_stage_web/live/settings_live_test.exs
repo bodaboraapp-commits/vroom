@@ -31,22 +31,61 @@ defmodule VirtualStageWeb.SettingsLiveTest do
     refute html =~ "kg CO₂ saved"
   end
 
-  test "traveller settings hide the driver vehicle section", %{conn: conn} do
+  test "traveller settings hide driver-only modules", %{conn: conn} do
     user = Fixtures.user!(%{full_name: "Wanjiku Kamau"})
 
     {:ok, view, html} = live(sign_in(conn, user, "traveler"), "/settings")
 
     refute has_element?(view, "#settings-vehicle-form")
     refute html =~ "Save vehicle"
-    assert has_element?(view, "a[href='/auth/role?role=driver']")
+    refute has_element?(view, "#settings-pochi")
+    refute html =~ "Lipa na Pochi number"
+    refute html =~ "App mode"
+    assert has_element?(view, "a[href='/verify']")
   end
 
-  test "driver settings keep the vehicle section", %{conn: conn} do
+  test "driver settings keep the vehicle, Pochi and app-mode modules", %{conn: conn} do
     %{driver: driver} = Fixtures.driver!()
 
     {:ok, view, _html} = live(sign_in(conn, driver, "driver"), "/settings")
 
     assert has_element?(view, "#settings-vehicle-form")
     assert render(view) =~ "Save vehicle"
+    assert has_element?(view, "#settings-pochi")
+    assert has_element?(view, "a[href='/auth/role?role=traveler']")
+  end
+
+  test "profile name can be updated from settings", %{conn: conn} do
+    user = Fixtures.user!(%{full_name: "Old Name"})
+
+    {:ok, view, _html} = live(sign_in(conn, user, "traveler"), "/settings")
+
+    html =
+      view
+      |> form("#settings-profile-form", profile: %{full_name: "New Commuter Name"})
+      |> render_submit()
+
+    assert html =~ "New Commuter Name"
+    assert html =~ "Profile updated."
+
+    assert VirtualStage.Repo.get!(VirtualStage.Accounts.User, user.id).full_name ==
+             "New Commuter Name"
+  end
+
+  test "name can be edited inline from the profile header", %{conn: conn} do
+    user = Fixtures.user!(%{full_name: "Old Name"})
+
+    {:ok, view, _html} = live(sign_in(conn, user, "traveler"), "/settings")
+
+    view |> element("#start-name-edit") |> render_click()
+
+    html =
+      view
+      |> form("#name-edit-form", full_name: "Updated Name")
+      |> render_submit()
+
+    assert html =~ "Updated Name"
+    assert html =~ "Name updated."
+    assert VirtualStage.Repo.get!(VirtualStage.Accounts.User, user.id).full_name == "Updated Name"
   end
 end

@@ -29,6 +29,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
        :vehicle_form,
        to_form(Vehicle.changeset(vehicle || %Vehicle{}, %{}), as: :vehicle)
      )
+     |> assign(:editing_name, false)
      |> assign(:vapid_public_key, VirtualStage.Services.Push.public_key())
      |> assign(:push_enabled, not is_nil(user.push_subscription))
      |> assign(:error, nil)}
@@ -45,7 +46,37 @@ defmodule VirtualStageWeb.SettingsLive.Index do
     {:noreply, assign(socket, :selected_vibes, selected)}
   end
 
+  def handle_event("start_name_edit", _params, socket) do
+    {:noreply, assign(socket, :editing_name, true)}
+  end
+
+  def handle_event("cancel_name_edit", _params, socket) do
+    {:noreply, assign(socket, :editing_name, false)}
+  end
+
+  def handle_event("save_name", %{"full_name" => full_name}, socket) do
+    case Accounts.update_profile(socket.assigns.user, %{"full_name" => full_name}) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> assign(:user, user)
+         |> assign(:profile_form, to_form(User.profile_changeset(user, %{}), as: :profile))
+         |> assign(:editing_name, false)
+         |> put_flash(:info, "Name updated.")}
+
+      {:error, _changeset} ->
+        {:noreply, put_flash(socket, :error, "Name cannot be blank.")}
+    end
+  end
+
   def handle_event("save_profile", %{"profile" => params}, socket) do
+    params =
+      if socket.assigns.role == "driver" do
+        params
+      else
+        Map.drop(params, ["pochi_phone_number"])
+      end
+
     params = Map.put(params, "vibe_tags", socket.assigns.selected_vibes)
 
     case Accounts.update_profile(socket.assigns.user, params) do
@@ -136,8 +167,19 @@ defmodule VirtualStageWeb.SettingsLive.Index do
             size="lg"
             ring
           />
-          <div>
-            <h1 class="font-display text-xl font-extrabold">{@user.full_name}</h1>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h1 class="font-display text-xl font-extrabold">{@user.full_name}</h1>
+              <button
+                :if={!@editing_name}
+                id="start-name-edit"
+                type="button"
+                phx-click="start_name_edit"
+                class="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/30"
+              >
+                Edit name
+              </button>
+            </div>
             <p class="text-xs text-white/80">
               {@user.phone_number} · {if @user.kyc_status == :verified,
                 do: "Verified",
@@ -147,6 +189,36 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               user={@user}
               class="mt-2 bg-white/20 text-white ring-white/30"
             />
+
+            <form
+              :if={@editing_name}
+              id="name-edit-form"
+              phx-submit="save_name"
+              class="mt-3 flex flex-wrap items-center gap-2"
+            >
+              <input
+                type="text"
+                name="full_name"
+                value={@user.full_name}
+                required
+                aria-label="Your name"
+                class="min-h-10 min-w-0 flex-1 rounded-xl border-0 bg-white px-3 text-sm font-semibold text-brand-slate shadow-sm focus:ring-2 focus:ring-white/60"
+              />
+              <button
+                type="submit"
+                phx-disable-with="Saving…"
+                class="min-h-10 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate shadow-sm"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                phx-click="cancel_name_edit"
+                class="min-h-10 rounded-xl bg-white/15 px-3 text-xs font-semibold text-white ring-1 ring-white/25"
+              >
+                Cancel
+              </button>
+            </form>
           </div>
         </div>
       </div>
@@ -161,7 +233,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
             class="mt-2 space-y-3"
           >
             <.input field={@profile_form[:full_name]} label="Full name" />
-            <div>
+            <div :if={@role == "driver"}>
               <label for="settings-pochi" class="mb-1.5 block text-xs font-semibold text-brand-slate">
                 Lipa na Pochi number
               </label>
@@ -174,6 +246,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
                 placeholder="+254 712 345 678"
                 class="min-h-12 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
               />
+              <p class="mt-1 text-xs text-muted">Where travelers send your fuel share.</p>
             </div>
 
             <div>
@@ -251,24 +324,18 @@ defmodule VirtualStageWeb.SettingsLive.Index do
           </.form>
         </section>
 
-        <section class="mt-6">
+        <section :if={@role == "driver"} class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">App mode</h2>
           <div class="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <div>
-              <p class="text-sm font-semibold text-brand-slate">
-                {if @role == "driver", do: "Driver view", else: "Rider view"}
-              </p>
-              <p class="text-xs text-muted">
-                {if @role == "driver",
-                  do: "You only see driver modules in the app.",
-                  else: "You only see rider modules in the app."}
-              </p>
+              <p class="text-sm font-semibold text-brand-slate">Driver view</p>
+              <p class="text-xs text-muted">You only see driver modules in the app.</p>
             </div>
             <a
-              href={"/auth/role?role=" <> (if @role == "driver", do: "traveler", else: "driver")}
+              href="/auth/role?role=traveler"
               class="min-h-11 shrink-0 rounded-full bg-brand-slate px-4 py-3 text-xs font-semibold text-white"
             >
-              {if @role == "driver", do: "Switch to rider", else: "Switch to driver"}
+              Switch to rider
             </a>
           </div>
         </section>
@@ -306,6 +373,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
             <span class="flex items-center gap-2">
               <.icon name="hero-identification" class="size-4 text-brand-cyan-deep" />
               Selfie verification
+              <span :if={@role == "traveler"} class="text-[11px] font-normal text-muted">optional</span>
             </span>
             <span class="text-xs text-muted">{@user.kyc_status}</span>
           </.link>
