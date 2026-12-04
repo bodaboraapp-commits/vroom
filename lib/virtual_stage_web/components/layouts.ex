@@ -154,7 +154,7 @@ defmodule VirtualStageWeb.Layouts do
             />
             <.desktop_nav_link
               href="/admin/routes"
-              icon="hero-map-pin"
+              icon="hero-map"
               label="Routes"
               active={@section == :routes}
             />
@@ -177,9 +177,15 @@ defmodule VirtualStageWeb.Layouts do
               active={@section == :riding}
             />
             <.desktop_nav_link
-              href="/admin/pricing"
+              href="/admin/bookings"
+              icon="hero-clipboard-document-check"
+              label="Bookings"
+              active={@section == :bookings}
+            />
+            <.desktop_nav_link
+              href="/admin/payments"
               icon="hero-banknotes"
-              label="Pricing"
+              label="Payments"
               active={@section == :pricing}
             />
             <.desktop_nav_link
@@ -324,6 +330,8 @@ defmodule VirtualStageWeb.Layouts do
       String.contains?(title, "Website") -> :settings
       String.contains?(title, "Driving") -> :driving
       String.contains?(title, "Riding") -> :riding
+      String.contains?(title, "Bookings") -> :bookings
+      String.contains?(title, "Payments") -> :pricing
       String.contains?(title, "Pricing") -> :pricing
       String.contains?(title, "Integration") -> :integrations
       String.contains?(title, "AI insights") -> :insights

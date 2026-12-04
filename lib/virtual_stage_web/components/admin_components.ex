@@ -11,14 +11,15 @@ defmodule VirtualStageWeb.AdminComponents do
     {:dashboard, "/admin", "hero-home", "Dashboard"},
     {:analytics, "/admin/analytics", "hero-chart-bar", "Analytics"},
     {:reduction, "/admin/co2-reduction", "hero-leaf", "CO₂ Reduction"},
-    {:routes, "/admin/routes", "hero-map-pin", "Routes"},
+    {:routes, "/admin/routes", "hero-map", "Routes"},
     {:stages, "/admin/stages", "hero-calendar-days", "Stages"},
     {:driving, "/admin/driving", "hero-truck", "Driving"},
     {:riding, "/admin/riding", "hero-user-group", "Riding"},
-    {:bookings, "/admin/bookings", "hero-clipboard-document-list", "Booking"},
+    {:bookings, "/admin/bookings", "hero-clipboard-document-check", "Bookings"},
     {:pricing, "/admin/pricing", "hero-banknotes", "Pricing"},
     {:settings, "/admin/settings", "hero-cog-6-tooth", "Setting"},
-    {:integrations, "/admin/integrations", "hero-link", "Integration"}
+    {:integrations, "/admin/integrations", "hero-link", "Integration"},
+    {:insights, "/admin/insights", "hero-sparkles", "AI operations"}
   ]
 
   attr :active, :atom, required: true
