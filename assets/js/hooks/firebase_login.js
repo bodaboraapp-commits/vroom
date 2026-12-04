@@ -3,8 +3,11 @@
 // The Firebase Web SDK verifies the phone number with Google and returns an ID
 // token. The token is sent to the LiveView, which verifies it server-side before
 // creating a session; this hook never decides which account is trusted.
+//
+// Firebase is loaded lazily on the first tap so the commuter app shell and ride
+// screens never download the auth SDK during normal navigation.
 
-import { initializeApp, deleteApp } from "firebase/app"
+import {initializeApp, deleteApp} from "firebase/app"
 import {
   RecaptchaVerifier,
   getAuth,
@@ -24,9 +27,9 @@ const normalizePhone = (raw) => {
 
 const FirebaseLogin = {
   mounted() {
-    const config = JSON.parse(this.el.dataset.firebaseConfig)
-    this.app = initializeApp(config, `vroom-rider-${Date.now()}`)
-    this.auth = getAuth(this.app)
+    this.config = JSON.parse(this.el.dataset.firebaseConfig)
+    this.app = null
+    this.auth = null
     this.recaptcha = null
     this.confirmation = null
 
@@ -41,12 +44,14 @@ const FirebaseLogin = {
     this.onSend = () => this.sendCode()
     this.onVerify = () => this.verifyCode()
     this.onChangePhone = () => this.showPhone()
+    this.onSms = () => this.pushEvent("use_sms", {phone: this.phoneInput?.value || ""})
 
     this.el.querySelector("[data-firebase-send]")?.addEventListener("click", this.onSend)
     this.el.querySelector("[data-firebase-verify]")?.addEventListener("click", this.onVerify)
     this.el
       .querySelector("[data-firebase-change-phone]")
       ?.addEventListener("click", this.onChangePhone)
+    this.el.querySelector("[data-firebase-sms]")?.addEventListener("click", this.onSms)
 
     this.handleEvent("firebase_error", ({ message }) => {
       this.setError(message || "Sign in failed. Try again.")
@@ -57,15 +62,22 @@ const FirebaseLogin = {
   async sendCode() {
     this.setError("")
     this.setBusy(true)
-    this.setStatus("Sending code…")
+    this.setStatus("Sending codeâ€¦")
 
     try {
+      if (!this.app || !this.auth) {
+        this.app = initializeApp(this.config, `vroom-rider-${Date.now()}`)
+        this.auth = getAuth(this.app)
+      }
+
       const phone = normalizePhone(this.phoneInput.value)
       this.phoneLabel.textContent = phone
 
       if (!this.recaptcha) {
         const container = this.el.querySelector("[data-recaptcha-container]")
-        this.recaptcha = new RecaptchaVerifier(this.auth, container, { size: "invisible" })
+        this.recaptcha = new RecaptchaVerifier(this.auth, container, {
+          size: "invisible",
+        })
       }
 
       this.confirmation = await signInWithPhoneNumber(this.auth, phone, this.recaptcha)
@@ -76,6 +88,7 @@ const FirebaseLogin = {
       this.setBusy(false)
     } catch (error) {
       this.setError(this.messageFor(error))
+      console.error("[Vroom Firebase]", error)
       this.setStatus("")
       this.setBusy(false)
       this.resetRecaptcha()
@@ -90,15 +103,16 @@ const FirebaseLogin = {
 
     this.setError("")
     this.setBusy(true)
-    this.setStatus("Verifying your number…")
+    this.setStatus("Verifying your numberâ€¦")
 
     try {
       const result = await this.confirmation.confirm(this.codeInput.value)
       const idToken = await result.user.getIdToken(true)
-      this.setStatus("Signed in. Loading your stages…")
+      this.setStatus("Signed in. Loading your stagesâ€¦")
       this.pushEvent("firebase_login", { id_token: idToken })
     } catch (error) {
       this.setError(this.messageFor(error))
+      console.error("[Vroom Firebase]", error)
       this.setStatus("")
       this.setBusy(false)
     }
@@ -144,9 +158,18 @@ const FirebaseLogin = {
     if (code.includes("too-many-requests")) return "Too many attempts. Try again later."
     if (code.includes("invalid-verification-code")) return "That code is not right. Try again."
     if (code.includes("code-expired")) return "That code expired. Request a new one."
-    if (code.includes("captcha")) return "Could not verify reCAPTCHA. Refresh and try again."
-    if (code.includes("network")) return "Network problem. Check your connection and retry."
-    return "Could not complete sign in. Try again."
+    if (code.includes("unauthorized-domain"))
+      return "This domain is not authorised for Firebase sign-in. Use SMS instead."
+    if (code.includes("operation-not-allowed"))
+      return "Firebase phone sign-in is not enabled for this project. Use SMS instead."
+    if (code.includes("billing-not-enabled") || code.includes("quota-exceeded"))
+      return "Firebase SMS is unavailable right now. Use SMS instead."
+    if (code.includes("invalid-app-credential") || code.includes("captcha") || code.includes("app-credential"))
+      return "Firebase could not verify this browser. Try again, or use SMS instead."
+    if (code.includes("network"))
+      return "Network problem. Check your connection and retry."
+    const detail = [code, error?.message].filter(Boolean).join(" — ")
+    return `Could not complete sign in${detail ? ` (${detail})` : ""}. Try again.`
   },
 
   destroyed() {
@@ -155,9 +178,11 @@ const FirebaseLogin = {
     this.el
       .querySelector("[data-firebase-change-phone]")
       ?.removeEventListener("click", this.onChangePhone)
+    this.el.querySelector("[data-firebase-sms]")?.removeEventListener("click", this.onSms)
     this.resetRecaptcha()
-    signOut(this.auth).catch(() => {})
-    deleteApp(this.app).catch(() => {})
+
+    if (this.auth) signOut(this.auth).catch(() => {})
+    if (this.app) deleteApp(this.app).catch(() => {})
   },
 }
 
