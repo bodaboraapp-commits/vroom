@@ -46,7 +46,7 @@
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
   </head>
-  <body class="h-full bg-[#0B1220]">
+  <body class={["h-full", assigns[:body_class] || "bg-[#0B1220]"]}>
     {@inner_content}
   </body>
 </html>

@@ -25,6 +25,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
       nil ->
         {:ok,
          socket
+         |> assign(:body_class, "bg-white")
          |> assign(:page_title, "Platform admin sign in")
          |> assign(:step, :phone)
          |> assign(:phone, "")
