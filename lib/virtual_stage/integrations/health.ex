@@ -62,10 +62,20 @@ defmodule VirtualStage.Integrations.Health do
       case request_get(url) do
         {:ok, %Req.Response{status: 200, body: body}} ->
           case decode(body) do
-            %{"status" => "OK"} -> working("Google Maps responded successfully.")
-            %{"status" => "ZERO_RESULTS"} -> working("Google Maps key is valid.")
-            %{"status" => status} -> not_working("Google Maps returned #{status}.")
-            _ -> not_working("Google Maps returned an unexpected response.")
+            %{"status" => "OK"} ->
+              working("Google Maps responded successfully.")
+
+            %{"status" => "ZERO_RESULTS"} ->
+              working("Google Maps key is valid.")
+
+            %{"status" => status, "error_message" => message} when is_binary(message) ->
+              not_working("Google Maps returned #{status}: #{String.slice(message, 0, 180)}")
+
+            %{"status" => status} ->
+              not_working("Google Maps returned #{status}.")
+
+            _ ->
+              not_working("Google Maps returned an unexpected response.")
           end
 
         {:ok, %Req.Response{status: 401}} ->
@@ -252,8 +262,8 @@ defmodule VirtualStage.Integrations.Health do
     case request_get(url,
            headers: [{"authorization", "Bearer " <> key}, {"accept", "application/json"}]
          ) do
-      {:ok, %Req.Response{status: 200}} ->
-        working("AI provider accepted the key.")
+      {:ok, %Req.Response{status: 200, body: body}} ->
+        check_ai_model(model, body)
 
       {:ok, %Req.Response{status: 401}} ->
         not_working("AI provider rejected the key.")
@@ -269,6 +279,33 @@ defmodule VirtualStage.Integrations.Health do
 
       {:error, _} ->
         not_working("Could not reach the AI provider.")
+    end
+  end
+
+  defp check_ai_model(model, body) do
+    case decode(body) do
+      %{"data" => rows} when is_list(rows) ->
+        ids =
+          for %{"id" => id} <- rows, is_binary(id), do: id
+
+        cond do
+          blank?(model) ->
+            working("AI provider accepted the key. No model is selected.")
+
+          ids == [] ->
+            working("AI provider accepted the key.")
+
+          model in ids ->
+            working("AI provider accepted the key and model.")
+
+          true ->
+            not_working(
+              "The key is valid, but model '#{model}' is not available from this provider."
+            )
+        end
+
+      _ ->
+        working("AI provider accepted the key.")
     end
   end
 
