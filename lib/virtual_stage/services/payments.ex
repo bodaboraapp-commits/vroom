@@ -18,7 +18,12 @@ defmodule VirtualStage.Services.Payments do
             ) :: {:ok, checkout()} | {:error, term()}
 
   def stk_push(phone, amount, account_ref, description) do
-    VirtualStage.Services.impl(:payments).stk_push(phone, amount, account_ref, description)
+    module =
+      if VirtualStage.Integrations.payment_configured?(),
+        do: VirtualStage.Services.Payments.Daraja,
+        else: VirtualStage.Services.impl(:payments)
+
+    module.stk_push(phone, amount, account_ref, description)
   end
 
   def format_kes(%Decimal{} = amount) do
@@ -76,7 +81,7 @@ defmodule VirtualStage.Services.Payments.Daraja do
 
   @impl true
   def stk_push(phone, amount, account_ref, description) do
-    config = Application.get_env(:virtual_stage, :daraja, [])
+    config = VirtualStage.Integrations.payment_config()
 
     with {:ok, token} <- access_token(config),
          {:ok, body} <- do_stk_push(config, token, phone, amount, account_ref, description) do
@@ -106,7 +111,8 @@ defmodule VirtualStage.Services.Payments.Daraja do
 
     case Req.get(config[:base_url] <> "/oauth/v1/generate?grant_type=client_credentials",
            headers: [{"Authorization", "Basic " <> auth}],
-           receive_timeout: 15_000
+           receive_timeout: 15_000,
+           connect_options: [transport_opts: [cacertfile: ca_bundle()]]
          ) do
       {:ok, %{status: 200, body: body}} ->
         token = body["access_token"]
@@ -129,8 +135,43 @@ defmodule VirtualStage.Services.Payments.Daraja do
     end
   end
 
+  defp normalize_msisdn(phone) do
+    digits = String.replace(to_string(phone), ~r/[^0-9]/, "")
+
+    cond do
+      String.starts_with?(digits, "0") and byte_size(digits) == 10 ->
+        "254" <> String.slice(digits, 1, 9)
+
+      String.starts_with?(digits, "254") and byte_size(digits) == 12 ->
+        digits
+
+      String.starts_with?(digits, "7") and byte_size(digits) == 9 ->
+        "254" <> digits
+
+      true ->
+        digits
+    end
+  end
+
+  defp ca_bundle do
+    [
+      System.get_env("CA_BUNDLE_PATH"),
+      System.get_env("SSL_CERT_FILE"),
+      Path.expand(".runtime/git/ucrt64/etc/ssl/certs/ca-bundle.crt"),
+      "/etc/ssl/certs/ca-certificates.crt",
+      "/etc/pki/tls/certs/ca-bundle.crt",
+      "/usr/local/etc/openssl/cert.pem"
+    ]
+    |> Enum.find(fn path -> is_binary(path) and path != "" and File.exists?(path) end)
+  end
+
   defp do_stk_push(config, token, phone, amount, account_ref, description) do
-    timestamp = Calendar.strftime(DateTime.utc_now(), "%Y%m%d%H%M%S")
+    # Daraja expects the timestamp in East Africa Time and the MSISDN as
+    # 2547XXXXXXXX without a leading plus.
+    timestamp =
+      Calendar.strftime(DateTime.add(DateTime.utc_now(), 3 * 3600, :second), "%Y%m%d%H%M%S")
+
+    msisdn = normalize_msisdn(phone)
 
     password =
       Base.encode64("#{config[:shortcode]}#{config[:passkey]}#{timestamp}")
@@ -141,9 +182,9 @@ defmodule VirtualStage.Services.Payments.Daraja do
       Timestamp: timestamp,
       TransactionType: config[:transaction_type] || "CustomerPayBillOnline",
       Amount: VirtualStage.Services.Payments.format_kes(amount),
-      PartyA: phone,
+      PartyA: msisdn,
       PartyB: config[:shortcode],
-      PhoneNumber: phone,
+      PhoneNumber: msisdn,
       CallBackURL: config[:callback_url],
       AccountReference: account_ref,
       TransactionDesc: description
@@ -152,7 +193,8 @@ defmodule VirtualStage.Services.Payments.Daraja do
     case Req.post(config[:base_url] <> "/mpesa/stkpush/v1/processrequest",
            json: payload,
            headers: [{"Authorization", "Bearer " <> token}],
-           receive_timeout: 20_000
+           receive_timeout: 20_000,
+           connect_options: [transport_opts: [cacertfile: ca_bundle()]]
          ) do
       {:ok, %{status: 200, body: %{"ResponseCode" => "0"} = body}} ->
         {:ok, body}

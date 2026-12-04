@@ -126,13 +126,10 @@ defmodule VirtualStage.Integrations.Health do
   end
 
   defp do_test(:payments, _attrs) do
-    config = Application.get_env(:virtual_stage, :daraja, [])
-    key = System.get_env("DARAJA_CONSUMER_KEY") || Keyword.get(config, :consumer_key)
-    secret = System.get_env("DARAJA_CONSUMER_SECRET") || Keyword.get(config, :consumer_secret)
-
-    base =
-      System.get_env("DARAJA_BASE_URL") || Keyword.get(config, :base_url) ||
-        "https://sandbox.safaricom.co.ke"
+    config = Integrations.payment_config()
+    key = config[:consumer_key]
+    secret = config[:consumer_secret]
+    base = config[:base_url] || "https://sandbox.safaricom.co.ke"
 
     cond do
       blank?(key) or blank?(secret) ->
