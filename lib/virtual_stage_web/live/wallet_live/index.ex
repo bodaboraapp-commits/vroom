@@ -25,6 +25,11 @@ defmodule VirtualStageWeb.WalletLive.Index do
      |> assign(:checkout, nil)
      |> assign(:amount, 500)
      |> assign(:error, nil)
+     |> assign(
+       :payment_demo,
+       Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
+         Application.get_env(:virtual_stage, :demo_mode, false)
+     )
      |> reload()}
   end
 
@@ -52,18 +57,43 @@ defmodule VirtualStageWeb.WalletLive.Index do
     end
   end
 
-  def handle_event("simulate_mpesa", _params, socket) do
+  def handle_event("check_mpesa", _params, socket) do
     case socket.assigns.checkout &&
-           Billing.simulate_checkout(socket.assigns.checkout.checkout_request_id) do
-      {:ok, _} ->
+           Billing.get_checkout_request(socket.assigns.checkout.checkout_request_id) do
+      %{status: :success} ->
         {:noreply,
          socket
          |> assign(:checkout, nil)
+         |> assign(:error, nil)
          |> reload()
          |> put_flash(:info, "Payment received. Your wallet is updated.")}
 
+      %{status: :failed} ->
+        {:noreply,
+         socket
+         |> assign(:error, "M-Pesa reported that the payment failed. Try again.")}
+
       _ ->
-        {:noreply, assign(socket, :error, "Could not confirm the payment.")}
+        {:noreply, assign(socket, :error, "No confirmation yet. Check your phone.")}
+    end
+  end
+
+  def handle_event("simulate_mpesa", _params, socket) do
+    if socket.assigns.payment_demo do
+      case socket.assigns.checkout &&
+             Billing.simulate_checkout(socket.assigns.checkout.checkout_request_id) do
+        {:ok, _} ->
+          {:noreply,
+           socket
+           |> assign(:checkout, nil)
+           |> reload()
+           |> put_flash(:info, "Payment received. Your wallet is updated.")}
+
+        _ ->
+          {:noreply, assign(socket, :error, "Could not confirm the payment.")}
+      end
+    else
+      {:noreply, assign(socket, :error, "Payment simulation is disabled in production.")}
     end
   end
 
@@ -100,15 +130,14 @@ defmodule VirtualStageWeb.WalletLive.Index do
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-9 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
-        <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">Wallet</p>
             <h1 class="mt-1 font-display text-2xl font-extrabold">Your stage balance</h1>
           </div>
-          <a href="/settings" class="grid size-11 place-items-center rounded-full bg-white/20">
+          <.link navigate="/settings" class="grid size-11 place-items-center rounded-full bg-white/20">
             <.icon name="hero-cog-6-tooth" class="size-5" />
-          </a>
+          </.link>
         </div>
 
         <div class="mt-5 rounded-3xl bg-white/15 p-5 backdrop-blur">
@@ -182,16 +211,29 @@ defmodule VirtualStageWeb.WalletLive.Index do
 
           <div :if={@checkout} class="mt-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100">
             <p class="text-xs text-muted">
-              STK push sent. In development use the simulator (production waits
-              for the Daraja callback).
+              STK push sent to <span class="font-semibold text-brand-slate">{@user.phone_number}</span>.
+              Enter your M-Pesa PIN on your phone.
             </p>
-            <button
-              type="button"
-              phx-click="simulate_mpesa"
-              class="mt-2 min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
-            >
-              Simulate M-Pesa confirmation
-            </button>
+            <div class="mt-2 flex gap-2">
+              <button
+                type="button"
+                phx-click="check_mpesa"
+                class="min-h-11 flex-1 rounded-full bg-app-mist py-2.5 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
+              >
+                Check status
+              </button>
+              <button
+                :if={@payment_demo}
+                type="button"
+                phx-click="simulate_mpesa"
+                class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
+              >
+                Simulate confirmation
+              </button>
+            </div>
+            <p :if={@payment_demo} class="mt-2 text-[10px] text-muted">
+              Simulator is development-only.
+            </p>
           </div>
 
           <p :if={@error} class="mt-2 text-xs font-semibold text-rose-600">{@error}</p>

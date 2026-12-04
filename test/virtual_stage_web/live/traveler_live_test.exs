@@ -36,6 +36,10 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert html =~ "Where are we going today"
     assert has_element?(view, "#trip-card-#{trip.id}")
     assert html =~ "Ruiru Stage"
+
+    assert has_element?(view, "nav[data-role='traveler']")
+    assert has_element?(view, "nav[data-role='traveler'] a[data-nav-screen='explore']")
+    refute has_element?(view, "nav[data-role='driver']")
   end
 
   test "matching opens the seat map and booking creates a pending driver booking",
@@ -44,16 +48,74 @@ defmodule VirtualStageWeb.TravelerLiveTest do
 
     html = render_click(view, "match")
     assert html =~ "Pick your seat"
+    assert html =~ "Confirm and book"
+    refute has_element?(view, "nav[data-role='traveler']")
 
     render_click(view, "select_seat", %{"seat" => "front_left"})
     assert render(view) =~ "1 seat(s) selected"
 
+    html = render_click(view, "confirm_seats")
+    assert html =~ "Pay your stage fee"
+    assert html =~ "Total due now"
+    assert has_element?(view, "#stage-fee-payment")
+    assert html =~ "Choose how to pay"
+    assert has_element?(view, "button[phx-value-method='mpesa']")
+    assert has_element?(view, "button[phx-value-method='wallet']")
+
     assert {:error, {:live_redirect, %{to: "/rides/" <> _}}} =
-             render_click(view, "confirm_seats")
+             render_click(view, "pay_stage_fee", %{"source" => "wallet"})
 
     booking = Repo.one!(from b in VirtualStage.Transit.Booking, where: b.trip_id == ^trip.id)
     assert booking.status == :pending_driver
     assert booking.traveler_id == traveler.id
+  end
+
+  test "the bottom nav returns after closing the seat picker", %{
+    conn: conn,
+    traveler: traveler
+  } do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    render_click(view, "match")
+    refute has_element?(view, "nav[data-role='traveler']")
+
+    render_click(view, "close_seat_selector")
+    assert has_element?(view, "nav[data-role='traveler']")
+  end
+
+  test "a traveler can send the M-Pesa STK push to another number", %{
+    conn: conn,
+    traveler: traveler,
+    trip: trip
+  } do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    render_click(view, "match")
+    render_click(view, "select_seat", %{"seat" => "front_left"})
+    render_click(view, "confirm_seats")
+
+    render_click(view, "select_payment_method", %{"method" => "mpesa"})
+    assert has_element?(view, "#mpesa-phone")
+
+    render_change(view, "payment_phone", %{"mpesa_phone" => "+254 711 000 999"})
+
+    assert {:error, {:live_redirect, %{to: "/rides/" <> _}}} =
+             view
+             |> element("button[phx-value-source='mpesa']")
+             |> render_click()
+
+    booking = Repo.one!(from b in VirtualStage.Transit.Booking, where: b.trip_id == ^trip.id)
+    assert booking.payment_phone == "+254711000999"
+    assert booking.payment_source == :mpesa_stk
+  end
+
+  test "the bottom navigation uses single-tap links", %{conn: conn, traveler: traveler} do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    assert has_element?(view, "a[data-nav-screen='explore'][href='/explore']")
+    assert has_element?(view, "a[data-nav-screen='ride'][href='/ride']")
+    assert has_element?(view, "a[data-nav-screen='wallet'][href='/wallet']")
+    refute has_element?(view, "button[phx-value-screen='wallet']")
   end
 
   test "empty deck offers the notify-me route alert", %{conn: conn} do
@@ -119,23 +181,40 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     refute has_element?(view, "#help-modal")
   end
 
-  test "date and seats search options expand and collapse", %{
+  test "date and seats search options expand, choose and auto-collapse", %{
     conn: conn,
     traveler: traveler
   } do
     {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
 
     assert has_element?(view, "#search-options-toggle")
-    assert has_element?(view, "#search-options")
+    refute has_element?(view, "#search-options")
     assert render(element(view, "#search-options-toggle")) =~ "Tomorrow"
 
     render_click(view, "toggle_search_options")
+    assert has_element?(view, "#search-options")
+    assert has_element?(view, "button[phx-value-date='today']")
+
+    # Picking a date keeps the panel open for the seat choice.
+    render_click(view, "set_date", %{"date" => "today"})
+    assert has_element?(view, "#search-options")
+
+    # Choosing a seat closes the panel automatically.
+    render_click(view, "set_passengers", %{"count" => "2"})
+    refute has_element?(view, "#search-options")
+    assert render(element(view, "#search-options-toggle")) =~ "Today · 2 seats"
+
+    # The + option accepts a seat count above 3.
+    render_click(view, "toggle_search_options")
+    render_click(view, "open_custom_seats")
+    assert has_element?(view, "#custom-seats-form")
+
+    view
+    |> form("#custom-seats-form", passengers: "4")
+    |> render_submit()
 
     refute has_element?(view, "#search-options")
-    assert render(element(view, "#search-options-toggle")) =~ "1 seat"
-
-    render_click(view, "toggle_search_options")
-    assert has_element?(view, "#search-options")
+    assert render(element(view, "#search-options-toggle")) =~ "4 seats"
   end
 
   test "traveller explore does not offer driver or wallet shortcuts", %{

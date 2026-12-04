@@ -6,7 +6,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Billing, RouteCatalog, Transit}
+  alias VirtualStage.{Accounts, Billing, RouteCatalog, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
   alias VirtualStageWeb.TravelerLive.SeatSelectorComponent
 
@@ -36,9 +36,16 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
      |> assign(:selected_trip, nil)
      |> assign(:selected_seats, [])
      |> assign(:seat_error, nil)
+     |> assign(:payment, nil)
      |> assign(:topup, nil)
+     |> assign(
+       :payment_demo,
+       Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
+         Application.get_env(:virtual_stage, :demo_mode, false)
+     )
      |> assign(:show_help, false)
-     |> assign(:search_options_open, true)
+     |> assign(:search_options_open, false)
+     |> assign(:custom_seats_open, false)
      |> assign(:loading, false)
      |> search()}
   end
@@ -56,7 +63,28 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   def handle_event("set_passengers", %{"count" => count}, socket) do
     passengers = count |> String.to_integer() |> min(4) |> max(1)
-    {:noreply, socket |> assign(:passengers, passengers) |> search()}
+
+    {:noreply,
+     socket
+     |> assign(:passengers, passengers)
+     |> assign(:search_options_open, false)
+     |> assign(:custom_seats_open, false)
+     |> search()}
+  end
+
+  def handle_event("open_custom_seats", _params, socket) do
+    {:noreply, assign(socket, :custom_seats_open, true)}
+  end
+
+  def handle_event("set_custom_passengers", %{"passengers" => value}, socket) do
+    passengers = value |> String.to_integer() |> min(4) |> max(4)
+
+    {:noreply,
+     socket
+     |> assign(:passengers, passengers)
+     |> assign(:search_options_open, false)
+     |> assign(:custom_seats_open, false)
+     |> search()}
   end
 
   def handle_event("toggle_search_options", _params, socket) do
@@ -173,55 +201,137 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
     {:noreply, socket |> assign(:selected_seats, selected) |> assign(:seat_error, nil)}
   end
 
-  def handle_event("any_seat", _params, socket) do
-    trip = socket.assigns.selected_trip
-    open = Enum.reject(trip.open_seats, &(&1 in trip.booked_seats))
-    seat = List.first(open)
-    selected = if seat, do: [seat], else: []
-    {:noreply, assign(socket, :selected_seats, selected)}
-  end
-
   def handle_event("confirm_seats", _params, socket) do
     trip = socket.assigns.selected_trip
-    user = socket.assigns.user
     seats = socket.assigns.selected_seats
+    user = socket.assigns.user
 
     if seats == [] do
       {:noreply, assign(socket, :seat_error, "Pick at least one seat.")}
     else
+      fee = Billing.traveler_fee(length(seats))
+
+      method =
+        cond do
+          user.free_traveler_credits > 0 -> :free_credit
+          Decimal.compare(user.wallet_balance_kes, fee) != :lt -> :wallet
+          true -> :mpesa
+        end
+
+      {:noreply,
+       assign(socket, :payment, %{
+         trip_id: trip.id,
+         seats: seats,
+         fee: fee,
+         balance: user.wallet_balance_kes,
+         credits: user.free_traveler_credits,
+         phone: user.phone_number,
+         wallet_covers: Decimal.compare(user.wallet_balance_kes, fee) != :lt,
+         method: method,
+         recommended: method,
+         error: nil
+       })}
+    end
+  end
+
+  def handle_event("close_payment", _params, socket) do
+    {:noreply, assign(socket, :payment, nil)}
+  end
+
+  def handle_event("select_payment_method", %{"method" => method}, socket) do
+    case socket.assigns.payment do
+      nil ->
+        {:noreply, socket}
+
+      payment ->
+        method =
+          case method do
+            "free_credit" -> :free_credit
+            "wallet" -> :wallet
+            "mpesa" -> :mpesa
+            _ -> payment.method
+          end
+
+        {:noreply, assign(socket, :payment, %{payment | method: method, error: nil})}
+    end
+  end
+
+  def handle_event("payment_phone", %{"mpesa_phone" => phone}, socket) do
+    case socket.assigns.payment do
+      nil ->
+        {:noreply, socket}
+
+      payment ->
+        {:noreply, assign(socket, :payment, %{payment | phone: phone, error: nil})}
+    end
+  end
+
+  def handle_event("pay_stage_fee", %{"source" => source}, socket) do
+    payment = socket.assigns.payment
+
+    if is_nil(payment) do
+      {:noreply, socket}
+    else
+      source =
+        case source do
+          "free_credit" -> :free_credit
+          "wallet" -> :wallet
+          "mpesa" -> :mpesa
+          _ -> :auto
+        end
+
+      phone = Accounts.normalize_phone(payment.phone || socket.assigns.user.phone_number)
+
       params = %{
-        selected_seats: seats,
+        selected_seats: payment.seats,
         pickup_point: socket.assigns.pickup_point,
         dropoff_point: socket.assigns.dropoff_point,
-        payment: :auto
+        payment: source,
+        payment_phone: phone
       }
 
-      case Transit.request_booking(user, trip.id, params) do
-        {:ok, {:pending_driver, booking}} ->
-          {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
+      if source == :mpesa and not Accounts.valid_phone?(phone) do
+        {:noreply,
+         assign(socket, :payment, %{
+           payment
+           | method: :mpesa,
+             error: "Enter a valid M-Pesa number, for example +254712345678."
+         })}
+      else
+        case Transit.request_booking(socket.assigns.user, payment.trip_id, params) do
+          {:ok, {:pending_driver, booking}} ->
+            {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
 
-        {:ok, {:awaiting_payment, booking, _checkout}} ->
-          {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
+          {:ok, {:awaiting_payment, booking, _checkout}} ->
+            {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
 
-        {:error, {:insufficient_funds, fee, balance, :traveler}} ->
-          {:noreply,
-           socket
-           |> assign(:seat_error, nil)
-           |> assign(:topup, %{fee: fee, balance: balance, shortfall: Decimal.sub(fee, balance)})}
+          {:error, {:insufficient_funds, _fee, _balance, :traveler}} ->
+            {:noreply,
+             assign(socket, :payment, %{
+               socket.assigns.payment
+               | error:
+                   "That payment method is not available right now. Try M-Pesa or top up your wallet."
+             })}
 
-        {:error, :seat_taken} ->
-          {:noreply,
-           socket
-           |> assign(:seat_error, "That seat was just taken. Pick another.")
-           |> assign(:selected_trip, reload_selected_trip(socket, trip.id))
-           |> assign(:selected_seats, [])}
+          {:error, :seat_taken} ->
+            {:noreply,
+             socket
+             |> assign(:seat_error, "That seat was just taken. Pick another.")
+             |> assign(:payment, nil)
+             |> assign(:selected_trip, reload_selected_trip(socket, payment.trip_id))
+             |> assign(:selected_seats, [])}
 
-        {:error, :already_booked} ->
-          {:noreply,
-           put_flash(socket, :error, "You already have an active booking on this stage.")}
+          {:error, :already_booked} ->
+            {:noreply,
+             put_flash(socket, :error, "You already have an active booking on this stage.")}
 
-        {:error, _reason} ->
-          {:noreply, assign(socket, :seat_error, "Could not book that seat. Try again.")}
+          {:error, _reason} ->
+            {:noreply,
+             assign(socket, :payment, %{
+               socket.assigns.payment
+               | error: "Could not complete the payment. Try again."
+             })}
+        end
       end
     end
   end
@@ -240,24 +350,28 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
   end
 
   def handle_event("simulate_mpesa", _params, socket) do
-    checkout = socket.assigns.topup[:checkout]
+    if socket.assigns.payment_demo do
+      checkout = socket.assigns.topup[:checkout]
 
-    if checkout do
-      case Billing.simulate_checkout(checkout.checkout_request_id) do
-        {:ok, _} ->
-          {:noreply,
-           socket
-           |> assign(:topup, nil)
-           |> put_flash(
-             :info,
-             "Payment received. Your wallet is topped up — confirm the seat again."
-           )}
+      if checkout do
+        case Billing.simulate_checkout(checkout.checkout_request_id) do
+          {:ok, _} ->
+            {:noreply,
+             socket
+             |> assign(:topup, nil)
+             |> put_flash(
+               :info,
+               "Payment received. Your wallet is topped up — confirm the seat again."
+             )}
 
-        {:error, _} ->
-          {:noreply, put_flash(socket, :error, "Payment confirmation failed.")}
+          {:error, _} ->
+            {:noreply, put_flash(socket, :error, "Payment confirmation failed.")}
+        end
+      else
+        {:noreply, socket}
       end
     else
-      {:noreply, socket}
+      {:noreply, put_flash(socket, :error, "Payment simulation is disabled in production.")}
     end
   end
 
@@ -338,6 +452,14 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         put_flash(socket, :error, "AI could not read that search. Try the filters.")
     end
   end
+
+  defp money(%Decimal{} = amount) do
+    amount |> Decimal.round(0) |> Decimal.to_string(:normal)
+  end
+
+  defp money(value) when is_integer(value), do: Integer.to_string(value)
+  defp money(value) when is_binary(value), do: value
+  defp money(_), do: "0"
 
   defp date_label(:today), do: "Today"
   defp date_label(:tomorrow), do: "Tomorrow"
@@ -591,7 +713,79 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             <PC.date_tabs date={@date_mode} />
 
             <div class="mt-3">
-              <PC.passenger_picker passengers={@passengers} />
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <p class="text-sm font-semibold text-white">Seats</p>
+                  <p class="text-xs text-white/65">How many travelling?</p>
+                </div>
+                <button
+                  type="button"
+                  phx-click="toggle_women_only"
+                  class={[
+                    "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition active:scale-95",
+                    @women_only && "bg-white text-brand-slate shadow-sm",
+                    !@women_only && "bg-white/15 text-white ring-1 ring-white/20 hover:bg-white/25"
+                  ]}
+                >
+                  <.icon name="hero-user-group" class="size-3.5" /> Women only
+                </button>
+              </div>
+
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  :for={n <- 1..3}
+                  type="button"
+                  phx-click="set_passengers"
+                  phx-value-count={n}
+                  aria-label={"#{n} seats"}
+                  class={[
+                    "grid size-11 place-items-center rounded-full font-display text-sm font-bold transition active:scale-95",
+                    @passengers == n && "bg-white text-brand-slate shadow-md",
+                    @passengers != n &&
+                      "bg-white/15 text-white ring-1 ring-white/20 hover:bg-white/25"
+                  ]}
+                >
+                  {n}
+                </button>
+
+                <button
+                  type="button"
+                  phx-click="open_custom_seats"
+                  aria-label="Enter more than 3 seats"
+                  class={[
+                    "grid size-11 place-items-center rounded-full font-display text-base font-bold transition active:scale-95",
+                    @passengers > 3 && "bg-white text-brand-slate shadow-md",
+                    @passengers <= 3 &&
+                      "bg-white/15 text-white ring-1 ring-white/20 hover:bg-white/25"
+                  ]}
+                >
+                  +
+                </button>
+              </div>
+
+              <form
+                :if={@custom_seats_open}
+                id="custom-seats-form"
+                phx-submit="set_custom_passengers"
+                class="mt-2 flex items-center gap-2"
+              >
+                <input
+                  type="number"
+                  name="passengers"
+                  min="4"
+                  max="4"
+                  value={max(@passengers, 4)}
+                  inputmode="numeric"
+                  aria-label="Number of seats"
+                  class="h-11 w-20 rounded-full border-0 bg-white/15 text-center text-sm font-bold text-white focus:ring-white/40"
+                />
+                <button
+                  type="submit"
+                  class="min-h-11 rounded-full bg-white px-4 text-xs font-bold text-brand-slate transition active:scale-95"
+                >
+                  Set seats
+                </button>
+              </form>
             </div>
           </div>
         </div>
@@ -620,7 +814,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             class="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20 transition hover:bg-white/25 active:scale-95"
             aria-label="How matching works"
           >
-            <.icon name="hero-information-circle" class="size-5" />
+            <PC.support_headset_icon class="size-5" />
           </button>
         </form>
 
@@ -640,26 +834,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
       </div>
 
       <div class="-mt-5 flex-1 rounded-t-[32px] bg-white px-4 pt-5 pb-8 shadow-[0_-12px_36px_-28px_rgba(15,23,42,0.45)] lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[760px] lg:rounded-none lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-0 lg:shadow-none">
-        <div class="mb-3 flex items-start justify-between gap-3 px-1">
-          <div>
-            <h2 class="font-display text-lg font-bold text-brand-slate">
-              {length(@cards)} stage{if length(@cards) == 1, do: "", else: "s"} match
-            </h2>
-            <p class="text-xs text-muted">Sorted by AI match · safest stages first</p>
-          </div>
-          <button
-            type="button"
-            phx-click="toggle_women_only"
-            class={[
-              "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition active:scale-95",
-              @women_only && "bg-violet-100 text-violet-700 ring-1 ring-violet-200",
-              !@women_only && "bg-app-mist text-brand-slate/70 ring-1 ring-slate-200"
-            ]}
-          >
-            <.icon name="hero-user-group" class="size-3.5" /> Women only
-          </button>
-        </div>
-
         <div
           :if={@ai_parsed}
           class="mb-3 rounded-2xl bg-brand-cyan-soft p-3 ring-1 ring-brand-cyan/25"
@@ -754,7 +928,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         </div>
       </div>
 
-      <div :if={@selected_trip} class="relative z-40 lg:col-span-2">
+      <div :if={@selected_trip} class="relative z-[80] lg:col-span-2">
         <SeatSelectorComponent.seat_selector
           trip={@selected_trip}
           selected={@selected_seats}
@@ -763,6 +937,237 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           fuel_share={@selected_trip.fuel_share}
           error={@seat_error}
         />
+      </div>
+
+      <div
+        :if={@payment}
+        id="stage-fee-payment"
+        class="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/60 sm:items-center sm:px-4 sm:py-6"
+      >
+        <div class="w-full max-w-[430px] rounded-t-[32px] bg-white p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-2xl sm:rounded-[32px] sm:p-7">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+                Payment
+              </p>
+              <h2 class="mt-0.5 font-display text-xl font-bold text-brand-slate">
+                Pay your stage fee
+              </h2>
+              <p class="mt-1 text-xs text-muted">Your seat is held while you pay.</p>
+            </div>
+            <button
+              type="button"
+              phx-click="close_payment"
+              class="grid size-11 shrink-0 place-items-center rounded-full bg-app-mist text-brand-slate"
+              aria-label="Back to seat picker"
+            >
+              <.icon name="hero-x-mark" class="size-5" />
+            </button>
+          </div>
+
+          <div class="mt-5 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
+            <div class="flex items-center justify-between gap-3 text-sm text-slate-600">
+              <span>Stage fee × {length(@payment.seats)}</span>
+              <span class="font-semibold tabular-nums text-brand-slate">
+                {money(@payment.fee)} KES
+              </span>
+            </div>
+            <div class="mt-2 flex items-center justify-between gap-3 text-sm text-slate-600">
+              <span>Free credits</span>
+              <span class="font-semibold text-brand-slate">{@payment.credits}</span>
+            </div>
+            <div class="mt-2 flex items-center justify-between gap-3 text-sm text-slate-600">
+              <span>Wallet balance</span>
+              <span class="font-semibold tabular-nums text-brand-slate">
+                {money(@payment.balance)} KES
+              </span>
+            </div>
+            <div class="mt-3 flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 text-sm">
+              <span class="font-semibold text-brand-slate">
+                {if @payment.method == :free_credit, do: "Covered by credit", else: "Total due now"}
+              </span>
+              <span class="font-display text-lg font-extrabold tabular-nums text-brand-slate">
+                {if @payment.method == :free_credit, do: "KES 0", else: "#{money(@payment.fee)} KES"}
+              </span>
+            </div>
+          </div>
+
+          <p :if={@payment.error} class="mt-3 text-center text-xs font-semibold text-rose-600">
+            {@payment.error}
+          </p>
+
+          <div class="mt-4">
+            <p class="text-[11px] font-bold tracking-[0.14em] text-muted uppercase">
+              Choose how to pay
+            </p>
+
+            <div class="mt-2 space-y-2">
+              <button
+                :if={@payment.credits > 0}
+                type="button"
+                phx-click="select_payment_method"
+                phx-value-method="free_credit"
+                class={[
+                  "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition",
+                  @payment.method == :free_credit && "bg-emerald-50 ring-emerald-300",
+                  @payment.method != :free_credit && "bg-white ring-slate-200 hover:bg-app-mist"
+                ]}
+              >
+                <span class="flex items-center gap-3">
+                  <.icon name="hero-sparkles" class="size-5 shrink-0 text-emerald-600" />
+                  <span>
+                    <span class="block text-sm font-bold text-brand-slate">
+                      Free traveler credit
+                    </span>
+                    <span class="block text-[11px] text-muted">
+                      {@payment.credits} available · no cash needed
+                    </span>
+                  </span>
+                </span>
+                <span class="flex items-center gap-1">
+                  <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Best value
+                  </span>
+                  <span
+                    :if={@payment.method == :free_credit}
+                    class="grid size-5 place-items-center rounded-full bg-emerald-600 text-white"
+                  >
+                    <.icon name="hero-check" class="size-3" />
+                  </span>
+                </span>
+              </button>
+
+              <button
+                :if={@payment.wallet_covers}
+                type="button"
+                phx-click="select_payment_method"
+                phx-value-method="wallet"
+                class={[
+                  "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition",
+                  @payment.method == :wallet && "bg-brand-cyan-soft ring-brand-cyan/40",
+                  @payment.method != :wallet && "bg-white ring-slate-200 hover:bg-app-mist"
+                ]}
+              >
+                <span class="flex items-center gap-3">
+                  <.icon name="hero-wallet" class="size-5 shrink-0 text-brand-cyan-deep" />
+                  <span>
+                    <span class="block text-sm font-bold text-brand-slate">Vroom wallet</span>
+                    <span class="block text-[11px] text-muted">
+                      Balance {money(@payment.balance)} KES · instant
+                    </span>
+                  </span>
+                </span>
+                <span
+                  :if={@payment.method == :wallet}
+                  class="grid size-5 place-items-center rounded-full bg-brand-cyan text-white"
+                >
+                  <.icon name="hero-check" class="size-3" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                phx-click="select_payment_method"
+                phx-value-method="mpesa"
+                class={[
+                  "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition",
+                  @payment.method == :mpesa && "bg-brand-cyan-soft ring-brand-cyan/40",
+                  @payment.method != :mpesa && "bg-white ring-slate-200 hover:bg-app-mist"
+                ]}
+              >
+                <span class="flex items-center gap-3">
+                  <.icon name="hero-device-phone-mobile" class="size-5 shrink-0 text-brand-cyan-deep" />
+                  <span>
+                    <span class="block text-sm font-bold text-brand-slate">M-Pesa</span>
+                    <span class="block text-[11px] text-muted">
+                      STK push to your phone · secure Lipa na M-Pesa
+                    </span>
+                  </span>
+                </span>
+                <span
+                  :if={@payment.method == :mpesa}
+                  class="grid size-5 place-items-center rounded-full bg-brand-cyan text-white"
+                >
+                  <.icon name="hero-check" class="size-3" />
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            :if={@payment.method == :mpesa}
+            class="mt-3 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100"
+          >
+            <label for="mpesa-phone" class="block text-[11px] font-semibold text-brand-slate">
+              M-Pesa number
+            </label>
+            <input
+              id="mpesa-phone"
+              type="tel"
+              name="mpesa_phone"
+              value={@payment.phone}
+              phx-change="payment_phone"
+              phx-debounce="300"
+              autocomplete="tel"
+              inputmode="tel"
+              placeholder="+254 7XX XXX XXX"
+              class="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+            />
+            <p class="mt-1 text-[11px] text-slate-500">
+              Use another number if someone else is paying the STK push.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            phx-click="pay_stage_fee"
+            phx-value-source={@payment.method}
+            phx-disable-with="Processing…"
+            class={[
+              "mt-5 min-h-12 w-full rounded-full px-4 text-sm font-bold text-white shadow-sm transition",
+              @payment.method == :free_credit && "bg-emerald-600 hover:brightness-105",
+              @payment.method == :wallet && "bg-brand-slate hover:brightness-110",
+              @payment.method == :mpesa && "bg-brand-cyan hover:brightness-105"
+            ]}
+          >
+            {case @payment.method do
+              :free_credit -> "Use 1 free credit"
+              :wallet -> "Pay #{money(@payment.fee)} KES from wallet"
+              :mpesa -> "Send M-Pesa STK push"
+            end}
+          </button>
+
+          <p
+            :if={@payment.method == :mpesa}
+            class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
+          >
+            An M-Pesa STK push will be sent to <span class="font-semibold">{@payment.phone}</span>.
+            Enter your PIN on your phone. You only pay Vroom's stage fee here —
+            the driver's fuel share is paid directly at the stage.
+          </p>
+          <p
+            :if={@payment.method == :wallet}
+            class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
+          >
+            The stage fee is deducted instantly from your wallet. Your seat is confirmed
+            as soon as the payment clears — no STK push needed.
+          </p>
+          <p
+            :if={@payment.method == :free_credit}
+            class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
+          >
+            This booking is covered by one free traveler credit. No cash moves now;
+            fuel share is paid directly at the stage.
+          </p>
+
+          <button
+            type="button"
+            phx-click="close_payment"
+            class="mt-3 min-h-11 w-full rounded-full text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
+          >
+            Back to seats
+          </button>
+        </div>
       </div>
 
       <div
@@ -826,7 +1231,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5">
               <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
-                <.icon name="hero-information-circle" class="size-5" />
+                <PC.support_headset_icon class="size-5" />
               </span>
               <h2 class="font-display text-lg font-bold text-brand-slate">How matching works</h2>
             </div>
@@ -852,7 +1257,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         </div>
       </div>
 
-      <PC.bottom_nav active={:explore} role={@role} />
+      <%!-- The seat picker is a full-screen sheet. Hide the sticky nav while it
+           is open so the Confirm and book CTA can never sit under it on short
+           screens. --%>
+      <PC.bottom_nav :if={is_nil(@selected_trip)} active={:explore} role={@role} />
     </div>
     """
   end

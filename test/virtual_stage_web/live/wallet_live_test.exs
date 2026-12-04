@@ -32,7 +32,7 @@ defmodule VirtualStageWeb.WalletLiveTest do
       |> form("#topup-form", %{amount: "500"})
       |> render_submit()
 
-    assert html =~ "Simulate M-Pesa confirmation"
+    assert html =~ "Simulate confirmation"
 
     html = render_click(view, "simulate_mpesa")
     assert html =~ "Payment received"
