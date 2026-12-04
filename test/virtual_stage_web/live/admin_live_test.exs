@@ -50,8 +50,9 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "a[href='/admin/routes']")
     assert has_element?(view, "a[href='/admin/stages']")
     assert has_element?(view, "a[href='/admin/driving']")
+    assert has_element?(view, "a[href='/admin/vehicles']")
     assert has_element?(view, "a[href='/admin/riding']")
-    assert has_element?(view, "a[href='/admin/pricing']")
+    assert has_element?(view, "a[href='/admin/payments']")
     assert has_element?(view, "a[href='/admin/settings']")
     assert has_element?(view, "a[href='/admin/integrations']")
     assert has_element?(view, "a[href='/admin/insights']")
@@ -64,14 +65,14 @@ defmodule VirtualStageWeb.AdminLiveTest do
     refute html =~ "Offer a seat"
   end
 
-  test "pricing updates stage fees and the launch offer", %{conn: conn, admin: admin} do
-    {:ok, view, html} = live(sign_in(conn, admin), "/admin/pricing")
+  test "settings updates stage fees and the launch offer", %{conn: conn, admin: admin} do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/settings")
 
-    assert html =~ "Pricing"
-    assert has_element?(view, "#pricing-form")
+    assert html =~ "Stage fees"
+    assert has_element?(view, "#platform-settings-form")
 
     view
-    |> form("#pricing-form", %{
+    |> form("#platform-settings-form", %{
       settings: %{
         traveler_stage_fee_kes: "40",
         driver_stage_fee_kes: "70",
@@ -87,6 +88,27 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert Decimal.equal?(settings.driver_stage_fee_kes, Decimal.new("70.00"))
     assert settings.launch_free_traveler_swipes == 5
     assert settings.launch_free_driver_matches == 4
+  end
+
+  test "payments page shows the stage-fee ledger and its KPIs", %{
+    conn: conn,
+    admin: admin
+  } do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+    trip = Fixtures.trip!(driver, vehicle)
+    traveler = Fixtures.user!(%{wallet_balance_kes: Decimal.new("500.00")})
+    {:ok, _} = Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/payments")
+
+    assert html =~ "Payments"
+    assert has_element?(view, "#admin-payments-table")
+    assert has_element?(view, "#payments-table-search")
+    assert html =~ "Collected"
+    assert html =~ "M-Pesa payments"
+    assert html =~ "Wallet payments"
+    assert html =~ "Free credits used"
+    assert length(Regex.scan(~r/id="admin-payment-/, html)) >= 1
   end
 
   test "settings toggles the AI features switch", %{conn: conn, admin: admin} do
@@ -187,6 +209,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     assert has_element?(view, "a[href='/choose-role']")
     assert has_element?(view, "a[href='/admin/driving']")
+    assert has_element?(view, "a[href='/admin/vehicles']")
     assert has_element?(view, "a[href='/admin/integrations']")
   end
 
@@ -332,7 +355,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Corporate / university ESG"
     assert has_element?(view, "#export-esg-csv")
     assert has_element?(view, "a[href='/choose-role']")
-    assert has_element?(view, "a[href='/admin/pricing']")
+    assert has_element?(view, "a[href='/admin/payments']")
 
     assert {:error, {:redirect, %{to: "/admin/esg_report.csv"}}} =
              render_click(view, "export_esg_csv")
@@ -487,6 +510,8 @@ defmodule VirtualStageWeb.AdminLiveTest do
       assert traveler.full_name =~ "Rider"
     end
 
+    _pending_rider = Fixtures.user!(%{full_name: "Pending Rider", kyc_status: :pending})
+
     {:ok, view, html} = live(sign_in(conn, admin), "/admin/riding")
 
     assert html =~ "Riders"
@@ -496,6 +521,13 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "#add-traveller-button")
     assert has_element?(view, "a[href='/admin/bookings']")
     assert length(Regex.scan(~r/id="admin-rider-/, html)) == 10
+    assert has_element?(view, "button[phx-value-status='verified']")
+    assert has_element?(view, "button[phx-value-status='pending']")
+
+    pending_filter = render_click(view, "rider_filter", %{"status" => "pending"})
+    assert pending_filter =~ "Pending Rider"
+
+    render_click(view, "rider_filter", %{"status" => "all"})
     assert html =~ "Page 1 of 2"
 
     no_riders = render_change(view, "rider_search", %{"query" => "does-not-exist"})
@@ -614,6 +646,31 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Route Ruiru Stage → Afya Centre CBD created."
     assert html =~ "Ruiru Stage"
     refute has_element?(view, "#route-form-modal")
+  end
+
+  test "vehicles page lists linked vehicles with kpis, search and the add form", %{
+    conn: conn,
+    admin: admin
+  } do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/vehicles")
+
+    assert html =~ "Vehicles"
+    assert html =~ "Total vehicles"
+    assert html =~ "AI verified"
+    assert has_element?(view, "#admin-vehicles-table")
+    assert has_element?(view, "#vehicles-table-search")
+    assert has_element?(view, "#add-vehicle-button")
+    assert html =~ driver.full_name
+    assert html =~ vehicle.license_plate
+    assert has_element?(view, "#admin-vehicle-#{vehicle.id}")
+
+    render_click(view, "new_vehicle")
+    assert has_element?(view, "#vehicle-form-modal")
+
+    render_click(view, "close_form")
+    refute has_element?(view, "#vehicle-form-modal")
   end
 
   test "driving page creates a driver only and links a vehicle separately", %{
@@ -799,5 +856,26 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     assert html =~ "No AI API key saved."
     assert html =~ "Not working"
+  end
+
+  test "payments table uses the standard admin toolbar, filters and paging", %{
+    conn: conn,
+    admin: admin,
+    traveler: traveler
+  } do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+    [trip | _] = seed_trips(driver, vehicle, 2)
+    {:ok, _booking} = Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/pricing")
+
+    assert has_element?(view, "#admin-payments-table")
+    assert has_element?(view, "#payments-table-search")
+    assert has_element?(view, "button[phx-value-filter='mpesa']")
+    assert has_element?(view, "#payments-table-pagination")
+    assert html =~ "payment(s)"
+
+    filtered = render_click(view, "payment_filter", %{"filter" => "mpesa"})
+    assert filtered =~ "0 payment(s)"
   end
 end
