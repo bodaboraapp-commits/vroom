@@ -90,11 +90,11 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
         </div>
 
         <div class="mt-3 space-y-2.5">
-          <article
+          <details
             :for={integration <- @integrations}
-            class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100"
+            class="group rounded-2xl bg-app-mist ring-1 ring-slate-100 transition open:bg-white open:ring-slate-200"
           >
-            <div class="flex items-start justify-between gap-3">
+            <summary class="flex cursor-pointer list-none items-start justify-between gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
               <div class="min-w-0">
                 <p class="flex items-center gap-1.5 text-sm font-bold text-brand-slate">
                   {integration.name}
@@ -108,26 +108,31 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                   </span>
                 </p>
                 <p class="mt-0.5 text-[11px] text-muted">{integration.purpose}</p>
-                <p class="mt-1 truncate font-mono text-[10px] text-muted">
-                  {integration.module_label}
-                </p>
+              </div>
+              <.icon
+                name="hero-chevron-down"
+                class="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
+              />
+            </summary>
+
+            <div class="border-t border-slate-100 px-3.5 pt-2.5 pb-3.5">
+              <p class="truncate font-mono text-[10px] text-muted">{integration.module_label}</p>
+
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <span
+                  :for={{env, set?} <- integration.env_status}
+                  class={[
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    (set? && "bg-emerald-50 text-emerald-700") ||
+                      "bg-white text-muted ring-1 ring-slate-200"
+                  ]}
+                >
+                  <.icon name={if(set?, do: "hero-check", else: "hero-minus")} class="size-2.5" />
+                  {env}
+                </span>
               </div>
             </div>
-
-            <div class="mt-2 flex flex-wrap gap-1.5">
-              <span
-                :for={{env, set?} <- integration.env_status}
-                class={[
-                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                  (set? && "bg-emerald-50 text-emerald-700") ||
-                    "bg-white text-muted ring-1 ring-slate-200"
-                ]}
-              >
-                <.icon name={if(set?, do: "hero-check", else: "hero-minus")} class="size-2.5" />
-                {env}
-              </span>
-            </div>
-          </article>
+          </details>
         </div>
 
         <p class="mt-3 rounded-2xl bg-brand-cyan-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-brand-cyan-deep ring-1 ring-brand-cyan/25">
