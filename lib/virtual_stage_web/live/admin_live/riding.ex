@@ -177,29 +177,31 @@ defmodule VirtualStageWeb.AdminLive.Riding do
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-display text-base font-bold text-brand-slate">Riders &amp; bookings</h2>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              :for={{key, label} <- @booking_filters}
+              type="button"
+              phx-click="filter"
+              phx-value-status={key}
+              class={[
+                "min-h-8 rounded-full px-3 text-[11px] font-semibold transition",
+                @booking_filter == key && "bg-brand-slate text-white",
+                @booking_filter != key &&
+                  "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
+              ]}
+            >
+              {label}
+            </button>
+          </div>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <AdminComponents.table_search
             query={@booking_query}
             placeholder="Search rider, phone, route or status…"
             id="riding-table-search"
           />
+          <p class="text-[11px] font-semibold text-muted">{@booking_total} rider(s)</p>
         </div>
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          <button
-            :for={{key, label} <- @booking_filters}
-            type="button"
-            phx-click="filter"
-            phx-value-status={key}
-            class={[
-              "min-h-8 rounded-full px-3 text-[11px] font-semibold transition",
-              @booking_filter == key && "bg-brand-slate text-white",
-              @booking_filter != key &&
-                "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
-            ]}
-          >
-            {label}
-          </button>
-        </div>
-        <p class="mt-1 text-[11px] font-semibold text-muted">{@booking_total} rider(s)</p>
         <div class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
           <table class="w-full min-w-[900px] text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">

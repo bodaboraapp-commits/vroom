@@ -209,29 +209,31 @@ defmodule VirtualStageWeb.AdminLive.Driving do
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-display text-base font-bold text-brand-slate">Latest stages</h2>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              :for={{key, label} <- @trip_filters}
+              type="button"
+              phx-click="filter"
+              phx-value-status={key}
+              class={[
+                "min-h-8 rounded-full px-3 text-[11px] font-semibold transition",
+                @trip_filter == key && "bg-brand-slate text-white",
+                @trip_filter != key &&
+                  "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
+              ]}
+            >
+              {label}
+            </button>
+          </div>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
           <AdminComponents.table_search
             query={@trip_query}
             placeholder="Search driver, route or status…"
             id="driving-table-search"
           />
+          <p class="text-[11px] font-semibold text-muted">{@trip_total} stage(s)</p>
         </div>
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          <button
-            :for={{key, label} <- @trip_filters}
-            type="button"
-            phx-click="filter"
-            phx-value-status={key}
-            class={[
-              "min-h-8 rounded-full px-3 text-[11px] font-semibold transition",
-              @trip_filter == key && "bg-brand-slate text-white",
-              @trip_filter != key &&
-                "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
-            ]}
-          >
-            {label}
-          </button>
-        </div>
-        <p class="mt-1 text-[11px] font-semibold text-muted">{@trip_total} stage(s)</p>
         <div class="mt-3 overflow-hidden rounded-2xl ring-1 ring-slate-100">
           <table class="w-full text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">
