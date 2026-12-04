@@ -544,15 +544,6 @@ defmodule VirtualStageWeb.RideLive.Active do
           aria-live="polite"
         >
           <div class="p-5 text-center">
-            <div class="flex items-center justify-between">
-              <p class="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-brand-cyan-deep uppercase ring-1 ring-brand-cyan/20">
-                <.icon name="hero-bolt" class="size-3.5" /> STK waiting quest
-              </p>
-              <span class="inline-flex items-center gap-1 rounded-full bg-callout-navy px-2.5 py-1 text-[10px] font-bold text-brand-cyan">
-                +30 pts
-              </span>
-            </div>
-
             <div class="relative mx-auto mt-4 grid size-20 place-items-center">
               <span class="absolute size-20 animate-ping rounded-full bg-brand-cyan/25"></span>
               <span class="absolute size-16 rounded-full bg-brand-cyan/15"></span>
