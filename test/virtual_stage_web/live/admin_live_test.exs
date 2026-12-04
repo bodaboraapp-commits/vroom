@@ -872,7 +872,14 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "#admin-payments-table")
     assert has_element?(view, "#payments-table-search")
     assert has_element?(view, "button[phx-value-filter='mpesa']")
+    assert has_element?(view, "#payment-status-filter")
     assert has_element?(view, "#payments-table-pagination")
+
+    status_filtered =
+      render_change(view, "payment_status_filter", %{"status" => "declined"})
+
+    assert status_filtered =~ "No payments match this filter."
+
     filtered = render_click(view, "payment_filter", %{"filter" => "mpesa"})
     assert filtered =~ "No payments match this filter."
   end

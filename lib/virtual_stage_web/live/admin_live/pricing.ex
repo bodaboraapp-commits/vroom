@@ -10,8 +10,18 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
     {:all, "All"},
     {:mpesa, "M-Pesa"},
     {:wallet, "Wallet"},
-    {:credits, "Free credit"},
-    {:pending, "Pending"}
+    {:credits, "Free credit"}
+  ]
+
+  @payment_status_filters [
+    {:all, "All statuses"},
+    {:pending_payment, "Awaiting payment"},
+    {:pending_driver, "Awaiting driver"},
+    {:accepted, "Accepted"},
+    {:in_transit, "In transit"},
+    {:completed, "Completed"},
+    {:declined, "Declined"},
+    {:cancelled, "Cancelled"}
   ]
 
   def mount(_params, _session, socket) do
@@ -27,6 +37,8 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
      |> assign(:payment_query, "")
      |> assign(:payment_filter, :all)
      |> assign(:payment_filters, @payment_filters)
+     |> assign(:payment_status_filter, :all)
+     |> assign(:payment_status_filters, @payment_status_filters)
      |> assign(:payment_page, 1)
      |> assign(:all_payments, payments)
      |> assign(:payment_kpis, payment_kpis(payments))
@@ -82,6 +94,22 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
      |> assign_payments_page()}
   end
 
+  def handle_event("payment_status_filter", %{"status" => status}, socket) do
+    status =
+      case Enum.find(@payment_status_filters, fn {key, _label} ->
+             Atom.to_string(key) == status
+           end) do
+        {key, _label} -> key
+        nil -> :all
+      end
+
+    {:noreply,
+     socket
+     |> assign(:payment_status_filter, status)
+     |> assign(:payment_page, 1)
+     |> assign_payments_page()}
+  end
+
   def handle_event("payment_page", %{"page" => page}, socket) do
     page =
       case Integer.parse(to_string(page)) do
@@ -101,6 +129,7 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
         booking.payment_source not in [nil] or booking.status == :pending_payment
       end)
       |> Enum.filter(&payment_filter_match?(&1, socket.assigns.payment_filter))
+      |> Enum.filter(&payment_status_match?(&1, socket.assigns.payment_status_filter))
       |> Enum.filter(fn booking ->
         AdminComponents.table_match?(query, [
           booking.traveler && booking.traveler.full_name,
@@ -130,7 +159,8 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
   defp payment_filter_match?(payment, :mpesa), do: payment.payment_source == :mpesa_stk
   defp payment_filter_match?(payment, :wallet), do: payment.payment_source == :wallet
   defp payment_filter_match?(payment, :credits), do: payment.payment_source == :free_credit
-  defp payment_filter_match?(payment, :pending), do: payment.status == :pending_payment
+  defp payment_status_match?(_payment, :all), do: true
+  defp payment_status_match?(payment, status), do: payment.status == status
 
   defp payment_kpis(payments) do
     paid = Enum.filter(payments, &(&1.payment_source in [:wallet, :mpesa_stk]))
@@ -224,7 +254,7 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
               event="payment_search"
             />
           </div>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <button
               :for={{key, label} <- @payment_filters}
               type="button"
@@ -239,6 +269,22 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
             >
               {label}
             </button>
+
+            <select
+              id="payment-status-filter"
+              name="status"
+              phx-change="payment_status_filter"
+              aria-label="Filter payments by status"
+              class="min-h-8 rounded-full border-0 bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 focus:border-brand-cyan focus:ring-0"
+            >
+              <option
+                :for={{key, label} <- @payment_status_filters}
+                value={key}
+                selected={@payment_status_filter == key}
+              >
+                {label}
+              </option>
+            </select>
           </div>
         </div>
 
@@ -259,9 +305,14 @@ defmodule VirtualStageWeb.AdminLive.Pricing do
               <tr :if={@payment_rows == []}>
                 <td colspan="7" class="px-3 py-4 text-center text-muted">
                   {cond do
-                    @payment_query != "" -> "No payments match your search."
-                    @payment_filter != :all -> "No payments match this filter."
-                    true -> "No payments yet."
+                    @payment_query != "" ->
+                      "No payments match your search."
+
+                    @payment_filter != :all or @payment_status_filter != :all ->
+                      "No payments match this filter."
+
+                    true ->
+                      "No payments yet."
                   end}
                 </td>
               </tr>
