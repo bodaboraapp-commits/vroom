@@ -902,7 +902,7 @@ defmodule VirtualStageWeb.PreviewComponents do
       </div>
 
       <p class="mt-1 text-center text-xs font-medium text-muted/90">
-        AI layout · {seat_layout_label(@layout)}
+        {seat_layout_label(@layout)}
       </p>
     </div>
     """
