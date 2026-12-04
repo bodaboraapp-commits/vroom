@@ -6,6 +6,15 @@ defmodule VirtualStageWeb.AdminLive.Driving do
   alias VirtualStage.{Admin, Insights}
   alias VirtualStageWeb.{AdminComponents, ViewModels}
 
+  @stage_filters [
+    {:all, "All"},
+    {:open, "Open"},
+    {:full, "Full"},
+    {:in_progress, "In progress"},
+    {:completed, "Completed"},
+    {:cancelled, "Cancelled"}
+  ]
+
   def mount(_params, _session, socket) do
     drivers = Admin.drivers_with_vehicles(20)
 
@@ -13,8 +22,74 @@ defmodule VirtualStageWeb.AdminLive.Driving do
      socket
      |> assign(:page_title, "Driving")
      |> assign(:drivers, drivers)
-     |> assign(:trips, Admin.recent_trips(8))
+     |> assign(:trip_query, "")
+     |> assign(:trip_filter, :all)
+     |> assign(:trip_filters, @stage_filters)
+     |> assign(:stats, Admin.stage_stats())
+     |> assign(:trip_page, 1)
+     |> assign(:all_trips, Admin.recent_trips(50))
+     |> assign_trips_page()
      |> assign(:analytics, Insights.platform_analytics())}
+  end
+
+  def handle_event("filter", %{"status" => status}, socket) do
+    filter =
+      case Enum.find(@stage_filters, fn {key, _label} -> Atom.to_string(key) == status end) do
+        {key, _label} -> key
+        nil -> :all
+      end
+
+    {:noreply,
+     socket |> assign(:trip_filter, filter) |> assign(:trip_page, 1) |> assign_trips_page()}
+  end
+
+  def handle_event("search", %{"query" => query}, socket) do
+    {:noreply,
+     socket
+     |> assign(:trip_query, query)
+     |> assign(:trip_page, 1)
+     |> assign_trips_page()}
+  end
+
+  def handle_event("page", %{"page" => page}, socket) do
+    page =
+      case Integer.parse(to_string(page)) do
+        {value, _} -> value
+        :error -> 1
+      end
+
+    {:noreply, socket |> assign(:trip_page, page) |> assign_trips_page()}
+  end
+
+  defp assign_trips_page(socket) do
+    query = socket.assigns.trip_query
+
+    rows =
+      socket.assigns.all_trips
+      |> Enum.filter(fn trip ->
+        socket.assigns.trip_filter == :all or trip.status == socket.assigns.trip_filter
+      end)
+      |> Enum.filter(fn trip ->
+        AdminComponents.table_match?(query, [
+          trip.driver && trip.driver.full_name,
+          trip.origin_name,
+          trip.destination_name,
+          AdminComponents.status_label(trip.status),
+          trip.id
+        ])
+      end)
+
+    {visible, page, total_pages, total, from, to} =
+      AdminComponents.paginate_table(rows, socket.assigns.trip_page)
+
+    assign(socket,
+      trips: visible,
+      trip_page: page,
+      trip_total_pages: total_pages,
+      trip_total: total,
+      trip_from: from,
+      trip_to: to
+    )
   end
 
   def render(assigns) do
@@ -100,11 +175,63 @@ defmodule VirtualStageWeb.AdminLive.Driving do
         </div>
       </section>
 
-      <section>
-        <div class="flex items-center justify-between">
-          <h2 class="font-display text-base font-bold text-brand-slate">Latest stages</h2>
-          <span class="text-[11px] font-semibold text-muted">{length(@trips)} most recent</span>
+      <section class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
+          <p class="text-[11px] font-semibold text-muted">Total stages</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
+            {@stats.total}
+          </p>
         </div>
+        <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
+          <p class="text-[11px] font-semibold text-muted">Open</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-emerald-600">
+            {@stats.open}
+          </p>
+        </div>
+        <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
+          <p class="text-[11px] font-semibold text-muted">Full</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-amber-600">{@stats.full}</p>
+        </div>
+        <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
+          <p class="text-[11px] font-semibold text-muted">In progress</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-brand-cyan-deep">
+            {@stats.in_progress}
+          </p>
+        </div>
+        <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
+          <p class="text-[11px] font-semibold text-muted">Cancelled</p>
+          <p class="font-display text-xl font-extrabold tabular-nums text-rose-500">
+            {@stats.cancelled}
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-display text-base font-bold text-brand-slate">Latest stages</h2>
+          <AdminComponents.table_search
+            query={@trip_query}
+            placeholder="Search driver, route or status…"
+            id="driving-table-search"
+          />
+        </div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <button
+            :for={{key, label} <- @trip_filters}
+            type="button"
+            phx-click="filter"
+            phx-value-status={key}
+            class={[
+              "min-h-8 rounded-full px-3 text-[11px] font-semibold transition",
+              @trip_filter == key && "bg-brand-slate text-white",
+              @trip_filter != key &&
+                "bg-app-mist text-brand-slate ring-1 ring-slate-200 hover:bg-brand-cyan-soft"
+            ]}
+          >
+            {label}
+          </button>
+        </div>
+        <p class="mt-1 text-[11px] font-semibold text-muted">{@trip_total} stage(s)</p>
         <div class="mt-3 overflow-hidden rounded-2xl ring-1 ring-slate-100">
           <table class="w-full text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">
@@ -118,9 +245,15 @@ defmodule VirtualStageWeb.AdminLive.Driving do
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr :if={@trips == []}>
-                <td colspan="5" class="px-3 py-4 text-center text-muted">No stages yet.</td>
+                <td colspan="5" class="px-3 py-4 text-center text-muted">
+                  {cond do
+                    @trip_query != "" -> "No stages match your search."
+                    @trip_filter != :all -> "No stages match this filter."
+                    true -> "No stages yet."
+                  end}
+                </td>
               </tr>
-              <tr :for={trip <- @trips}>
+              <tr :for={trip <- @trips} id={"admin-driving-trip-#{trip.id}"}>
                 <td class="px-3 py-2 font-semibold text-brand-slate">
                   {trip.driver && trip.driver.full_name}
                 </td>
@@ -142,6 +275,12 @@ defmodule VirtualStageWeb.AdminLive.Driving do
             </tbody>
           </table>
         </div>
+
+        <AdminComponents.table_pagination
+          page={@trip_page}
+          total_pages={@trip_total_pages}
+          total={@trip_total}
+        />
       </section>
     </AdminComponents.shell>
     """

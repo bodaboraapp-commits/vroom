@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias VirtualStage.{Billing, Fixtures}
+  alias VirtualStage.{Billing, Fixtures, Transit}
 
   setup do
     Fixtures.settings!()
@@ -17,6 +17,17 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     traveler = Fixtures.user!(%{full_name: "Wanjiku Kamau", gender: :female})
     %{admin: admin, traveler: traveler}
+  end
+
+  defp seed_trips(driver, vehicle, count) do
+    tomorrow = Date.add(Date.utc_today(), 1)
+    base = DateTime.new!(tomorrow, ~T[04:30:00], "Etc/UTC")
+
+    for index <- 1..count do
+      Fixtures.trip!(driver, vehicle, %{
+        departure_time: DateTime.add(base, index * 10, :minute)
+      })
+    end
   end
 
   defp sign_in(conn, user) do
@@ -362,4 +373,87 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert Cms.content_map()["hero_headline_1"] == "Move together."
   end
 
+  test "routes table pages five records and searches", %{conn: conn, admin: admin} do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+    trips = seed_trips(driver, vehicle, 12)
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/routes")
+
+    assert has_element?(view, "#routes-search")
+    assert html =~ "Total routes"
+    assert length(Regex.scan(~r/id="admin-route-/, html)) == 10
+    assert html =~ "Page 1 of 2"
+    assert Enum.any?(trips, &String.contains?(html, &1.id))
+
+    searched = render_change(view, "search", %{"query" => "does-not-exist"})
+    assert searched =~ "No routes match your search."
+
+    reset = render_change(view, "search", %{"query" => ""})
+    assert length(Regex.scan(~r/id="admin-route-/, reset)) == 10
+
+    second = render_click(view, "page", %{"page" => "2"})
+    assert second =~ "Page 2 of 2"
+    assert length(Regex.scan(~r/id="admin-route-/, second)) == 2
+  end
+
+  test "driving table pages five records and searches", %{conn: conn, admin: admin} do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+    seed_trips(driver, vehicle, 12)
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/driving")
+
+    assert has_element?(view, "#driving-table-search")
+    assert html =~ "Total stages"
+    assert has_element?(view, "button[phx-value-status='open']")
+    assert length(Regex.scan(~r/id="admin-driving-trip-/, html)) == 10
+    assert html =~ "Page 1 of 2"
+
+    searched = render_change(view, "search", %{"query" => "does-not-exist"})
+    assert searched =~ "No stages match your search."
+
+    render_change(view, "search", %{"query" => ""})
+    second = render_click(view, "page", %{"page" => "2"})
+    assert second =~ "Page 2 of 2"
+    assert length(Regex.scan(~r/id="admin-driving-trip-/, second)) == 2
+
+    empty = render_click(view, "filter", %{"status" => "cancelled"})
+    assert empty =~ "No stages match this filter."
+
+    open = render_click(view, "filter", %{"status" => "open"})
+    assert length(Regex.scan(~r/id="admin-driving-trip-/, open)) == 10
+  end
+
+  test "riding table pages five records and searches", %{conn: conn, admin: admin} do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+    trips = seed_trips(driver, vehicle, 12)
+
+    traveler =
+      Fixtures.user!(%{full_name: "Wanjiku Kamau", wallet_balance_kes: Decimal.new("500.00")})
+
+    for trip <- trips do
+      {:ok, _} = Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
+    end
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/riding")
+
+    assert has_element?(view, "#riding-table-search")
+    assert html =~ "Total bookings"
+    assert has_element?(view, "button[phx-value-status='pending_driver']")
+    assert length(Regex.scan(~r/id="admin-riding-booking-/, html)) == 10
+    assert html =~ "Page 1 of 2"
+
+    searched = render_change(view, "search", %{"query" => "does-not-exist"})
+    assert searched =~ "No bookings match your search."
+
+    render_change(view, "search", %{"query" => ""})
+    second = render_click(view, "page", %{"page" => "2"})
+    assert second =~ "Page 2 of 2"
+    assert length(Regex.scan(~r/id="admin-riding-booking-/, second)) == 2
+
+    empty = render_click(view, "filter", %{"status" => "cancelled"})
+    assert empty =~ "No bookings match this filter."
+
+    pending = render_click(view, "filter", %{"status" => "pending_driver"})
+    assert length(Regex.scan(~r/id="admin-riding-booking-/, pending)) == 10
+  end
 end

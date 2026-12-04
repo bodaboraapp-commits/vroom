@@ -74,6 +74,28 @@ defmodule VirtualStage.Admin do
     )
   end
 
+  @doc "Booking counts grouped by status for the admin riding table."
+  def booking_stats do
+    counts =
+      Repo.all(
+        from b in Booking,
+          group_by: b.status,
+          select: {b.status, count(b.id)}
+      )
+      |> Map.new()
+
+    %{
+      total: counts |> Map.values() |> Enum.sum(),
+      pending_payment: Map.get(counts, :pending_payment, 0),
+      pending_driver: Map.get(counts, :pending_driver, 0),
+      accepted: Map.get(counts, :accepted, 0),
+      in_transit: Map.get(counts, :in_transit, 0),
+      declined: Map.get(counts, :declined, 0),
+      completed: Map.get(counts, :completed, 0),
+      cancelled: Map.get(counts, :cancelled, 0)
+    }
+  end
+
   @doc "Drivers on the platform (anyone with a vehicle or a Pochi number)."
   def drivers(limit \\ 20) do
     Repo.all(

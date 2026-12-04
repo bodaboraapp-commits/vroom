@@ -26,7 +26,28 @@ defmodule VirtualStageWeb.AdminLive.Routes do
      |> assign(:stats, Admin.stage_stats())
      |> assign(:filter, :all)
      |> assign(:filters, @filters)
-     |> assign(:routes, Admin.stages(50, :all))}
+     |> assign(:query, "")
+     |> assign(:page, 1)
+     |> assign(:all_routes, Admin.stages(200, :all))
+     |> assign_routes_page()}
+  end
+
+  def handle_event("search", %{"query" => query}, socket) do
+    {:noreply,
+     socket
+     |> assign(:query, query)
+     |> assign(:page, 1)
+     |> assign_routes_page()}
+  end
+
+  def handle_event("page", %{"page" => page}, socket) do
+    page =
+      case Integer.parse(to_string(page)) do
+        {value, _} -> value
+        :error -> 1
+      end
+
+    {:noreply, socket |> assign(:page, page) |> assign_routes_page()}
   end
 
   def handle_event("filter", %{"status" => status}, socket) do
@@ -39,7 +60,36 @@ defmodule VirtualStageWeb.AdminLive.Routes do
     {:noreply,
      socket
      |> assign(:filter, filter)
-     |> assign(:routes, Admin.stages(50, filter))}
+     |> assign(:page, 1)
+     |> assign(:all_routes, Admin.stages(200, filter))
+     |> assign_routes_page()}
+  end
+
+  defp assign_routes_page(socket) do
+    query = socket.assigns.query
+
+    rows =
+      Enum.filter(socket.assigns.all_routes, fn route ->
+        AdminComponents.table_match?(query, [
+          route.driver && route.driver.full_name,
+          route.origin_name,
+          route.destination_name,
+          AdminComponents.status_label(route.status),
+          route.id
+        ])
+      end)
+
+    {visible, page, total_pages, total, from, to} =
+      AdminComponents.paginate_table(rows, socket.assigns.page)
+
+    assign(socket,
+      routes: visible,
+      page: page,
+      total_pages: total_pages,
+      total_routes: total,
+      from: from,
+      to: to
+    )
   end
 
   def render(assigns) do
@@ -120,6 +170,15 @@ defmodule VirtualStageWeb.AdminLive.Routes do
           </div>
         </div>
 
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <AdminComponents.table_search
+            query={@query}
+            placeholder="Search driver, route or status…"
+            id="routes-search"
+          />
+          <p class="text-[11px] font-semibold text-muted">{@total_routes} route(s)</p>
+        </div>
+
         <div id="routes-table" class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
           <table class="w-full min-w-[640px] text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">
@@ -137,7 +196,9 @@ defmodule VirtualStageWeb.AdminLive.Routes do
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr :if={@routes == []}>
                 <td colspan="8" class="px-3 py-6 text-center text-muted">
-                  No routes match this filter yet.
+                  {if @query == "",
+                    do: "No routes match this filter yet.",
+                    else: "No routes match your search."}
                 </td>
               </tr>
               <tr :for={route <- @routes} id={"admin-route-#{route.id}"}>
@@ -183,9 +244,11 @@ defmodule VirtualStageWeb.AdminLive.Routes do
           </table>
         </div>
 
-        <p :if={@routes != []} class="mt-2 text-[11px] text-muted">
-          Showing the latest {length(@routes)} route(s) · new departures appear first.
-        </p>
+        <AdminComponents.table_pagination
+          page={@page}
+          total_pages={@total_pages}
+          total={@total_routes}
+        />
       </section>
     </AdminComponents.shell>
     """

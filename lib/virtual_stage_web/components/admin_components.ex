@@ -7,8 +7,6 @@ defmodule VirtualStageWeb.AdminComponents do
 
   use VirtualStageWeb, :html
 
-  alias VirtualStageWeb.PreviewComponents, as: PC
-
   @sections [
     {:dashboard, "/admin", "hero-home", "Dashboard"},
     {:analytics, "/admin/analytics", "hero-chart-bar", "Analytics"},
@@ -91,7 +89,6 @@ defmodule VirtualStageWeb.AdminComponents do
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
 
       <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
-        <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
@@ -172,4 +169,96 @@ defmodule VirtualStageWeb.AdminComponents do
   def short_time(nil), do: "—"
   def short_time(%DateTime{} = value), do: Calendar.strftime(value, "%d %b · %H:%M")
   def short_time(%NaiveDateTime{} = value), do: Calendar.strftime(value, "%d %b · %H:%M")
+
+  @doc "Search field shared by every admin table."
+  attr :query, :string, default: ""
+  attr :placeholder, :string, default: "Search table…"
+  attr :id, :string, default: "admin-table-search"
+
+  def table_search(assigns) do
+    ~H"""
+    <form id={@id} phx-change="search" phx-submit="search" class="relative w-full sm:w-72">
+      <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+        <.icon name="hero-magnifying-glass" class="size-4" />
+      </span>
+      <input
+        type="search"
+        name="query"
+        value={@query}
+        placeholder={@placeholder}
+        phx-debounce="250"
+        autocomplete="off"
+        aria-label={@placeholder}
+        class="min-h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+    </form>
+    """
+  end
+
+  @doc "Pagination footer shared by every admin table (5 records per page)."
+  attr :page, :integer, required: true
+  attr :total_pages, :integer, required: true
+  attr :total, :integer, required: true
+  attr :page_size, :integer, default: 10
+
+  def table_pagination(assigns) do
+    from = if assigns.total == 0, do: 0, else: (assigns.page - 1) * assigns.page_size + 1
+    to = min(assigns.page * assigns.page_size, assigns.total)
+
+    assigns = assign(assigns, :from, from) |> assign(:to, to)
+
+    ~H"""
+    <div
+      :if={@total > 0}
+      id="admin-table-pagination"
+      class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted"
+    >
+      <p>Showing {@from}–{@to} of {@total}</p>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          phx-click="page"
+          phx-value-page={@page - 1}
+          disabled={@page <= 1}
+          class="min-h-8 rounded-lg bg-app-mist px-3 font-semibold text-brand-slate ring-1 ring-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Previous
+        </button>
+        <span class="px-1 tabular-nums">Page {@page} of {@total_pages}</span>
+        <button
+          type="button"
+          phx-click="page"
+          phx-value-page={@page + 1}
+          disabled={@page >= @total_pages}
+          class="min-h-8 rounded-lg bg-app-mist px-3 font-semibold text-brand-slate ring-1 ring-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Ten rows per page for admin tables. Returns the page slice and counts."
+  def paginate_table(rows, page, page_size \\ 10) do
+    rows = List.wrap(rows)
+    total = length(rows)
+    total_pages = max(div(total + page_size - 1, page_size), 1)
+    page = page |> max(1) |> min(total_pages)
+    from = if total == 0, do: 0, else: (page - 1) * page_size + 1
+    to = min(page * page_size, total)
+
+    {Enum.slice(rows, (page - 1) * page_size, page_size), page, total_pages, total, from, to}
+  end
+
+  @doc "Case-insensitive match across the given fields for admin table search."
+  def table_match?(query, fields) do
+    q = query |> to_string() |> String.trim() |> String.downcase()
+
+    q == "" or
+      Enum.any?(fields, fn field ->
+        field && String.contains?(to_string(field) |> String.downcase(), q)
+      end)
+  end
 end
