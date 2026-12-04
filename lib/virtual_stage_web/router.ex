@@ -20,6 +20,12 @@ defmodule VirtualStageWeb.Router do
     pipe_through :browser
 
     get "/", PageController, :home
+    get "/about", PageController, :about
+    get "/investors", PageController, :investors
+    get "/terms", PageController, :terms
+    get "/privacy", PageController, :privacy
+    get "/community", PageController, :community
+    post "/contact", PageController, :contact
 
     # Early-iteration, self-contained product preview rendered entirely from
     # in-memory fixtures (no database reads). Kept for design review.
@@ -38,40 +44,34 @@ defmodule VirtualStageWeb.Router do
       live "/choose-role", RoleLive.Choose, :index
     end
 
-    # --- shared signed-in screens (both views) ----------------------------
-    live_session :authenticated,
-      on_mount: [{UserAuth, :ensure_authenticated}],
+    # --- unified signed-in app ---------------------------------------------
+    # One live session for every signed-in screen (shared, rider, driver and
+    # admin). Navigation between tabs/screens is then a LiveView live redirect
+    # over the existing websocket instead of a full page reload. `ensure_app`
+    # enforces the same role/admin rules that the old per-role sessions did.
+    live_session :app,
+      on_mount: [{UserAuth, :ensure_app}],
       layout: {VirtualStageWeb.Layouts, :desktop} do
+      # shared screens (both views)
       live "/verify", KycLive.Verify, :index
       live "/onboarding", OnboardingLive.Setup, :index
       live "/wallet", WalletLive.Index, :index
       live "/settings", SettingsLive.Index, :index
-    end
 
-    # --- rider-only modules -----------------------------------------------
-    live_session :traveler,
-      on_mount: [{UserAuth, :ensure_authenticated}, {UserAuth, {:ensure_role, :traveler}}],
-      layout: {VirtualStageWeb.Layouts, :desktop} do
+      # rider modules
       live "/explore", TravelerLive.Explore, :index
       live "/rides/:id", RideLive.Active, :show
-    end
 
-    # --- driver-only modules ----------------------------------------------
-    live_session :driver,
-      on_mount: [{UserAuth, :ensure_authenticated}, {UserAuth, {:ensure_role, :driver}}],
-      layout: {VirtualStageWeb.Layouts, :desktop} do
+      # driver modules
       live "/driver/create", DriverLive.CreateTrip, :new
       live "/driver", DriverLive.Dashboard, :index
-    end
 
-    # --- admin --------------------------------------------------------------
-    live_session :admin,
-      on_mount: [{UserAuth, :ensure_admin}],
-      layout: {VirtualStageWeb.Layouts, :desktop} do
+      # admin modules
       live "/admin", AdminLive.Dashboard, :index
       live "/admin/analytics", AdminLive.Analytics, :index
       live "/admin/co2-reduction", AdminLive.Reduction, :index
       live "/admin/routes", AdminLive.Routes, :index
+      live "/admin/stages", AdminLive.Stages, :index
       live "/admin/driving", AdminLive.Driving, :index
       live "/admin/riding", AdminLive.Riding, :index
       live "/admin/pricing", AdminLive.Pricing, :index

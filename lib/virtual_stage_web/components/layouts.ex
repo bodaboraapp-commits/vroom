@@ -159,6 +159,12 @@ defmodule VirtualStageWeb.Layouts do
               active={@section == :routes}
             />
             <.desktop_nav_link
+              href="/admin/stages"
+              icon="hero-calendar-days"
+              label="Stages"
+              active={@section == :stages}
+            />
+            <.desktop_nav_link
               href="/admin/driving"
               icon="hero-truck"
               label="Driving"
@@ -217,29 +223,14 @@ defmodule VirtualStageWeb.Layouts do
           >
             <.icon name="hero-arrow-path" class="size-3.5" /> {@switch_label}
           </a>
+
           <a
-            href="/"
+            href="/logout"
             class="mt-1.5 flex min-h-9 items-center justify-center gap-1 rounded-xl bg-white/5 text-xs font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10"
           >
-            <.icon name="hero-home" class="size-3.5" /> Landing page
+            <.icon name="hero-arrow-left" class="size-3.5" /> Sign out
           </a>
-          <div class="mt-1.5 grid grid-cols-2 gap-1.5">
-            <a
-              href="/preview"
-              class="flex min-h-9 items-center justify-center gap-1 rounded-xl bg-white/5 text-xs font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10"
-            >
-              <.icon name="hero-eye" class="size-3.5" /> Preview
-            </a>
-            <a
-              href="/logout"
-              class="flex min-h-9 items-center justify-center gap-1 rounded-xl bg-white/5 text-xs font-semibold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10"
-            >
-              <.icon name="hero-arrow-left" class="size-3.5" /> Sign out
-            </a>
-          </div>
         </div>
-
-        <p class="px-5 pb-5 text-xs text-white/25">Phoenix LiveView · PWA ready</p>
       </aside>
 
       <div class="flex min-h-[100dvh] flex-1 flex-col lg:min-w-0 lg:pl-[268px]">
@@ -329,6 +320,7 @@ defmodule VirtualStageWeb.Layouts do
       String.contains?(title, "Platform analytics") -> :analytics
       String.contains?(title, "CO₂ Reduction") -> :reduction
       String.contains?(title, "Routes") -> :routes
+      String.contains?(title, "Stages") -> :stages
       String.contains?(title, "Driving") -> :driving
       String.contains?(title, "Riding") -> :riding
       String.contains?(title, "Pricing") -> :pricing
@@ -443,6 +435,7 @@ defmodule VirtualStageWeb.Layouts do
         <div
           id={"flash-#{kind}-#{:erlang.phash2(message)}"}
           role="status"
+          data-flash-auto-dismiss
           class={[
             "animate-toast pointer-events-auto flex w-full max-w-[390px] items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-float",
             kind == :error && "bg-rose-600 text-white",

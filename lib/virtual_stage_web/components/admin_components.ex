@@ -12,6 +12,7 @@ defmodule VirtualStageWeb.AdminComponents do
     {:analytics, "/admin/analytics", "hero-chart-bar", "Analytics"},
     {:reduction, "/admin/co2-reduction", "hero-leaf", "CO₂ Reduction"},
     {:routes, "/admin/routes", "hero-map-pin", "Routes"},
+    {:stages, "/admin/stages", "hero-calendar-days", "Stages"},
     {:driving, "/admin/driving", "hero-truck", "Driving"},
     {:riding, "/admin/riding", "hero-user-group", "Riding"},
     {:pricing, "/admin/pricing", "hero-banknotes", "Pricing"},

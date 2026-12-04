@@ -48,6 +48,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert has_element?(view, "a[href='/admin/analytics']")
     assert has_element?(view, "a[href='/admin/co2-reduction']")
     assert has_element?(view, "a[href='/admin/routes']")
+    assert has_element?(view, "a[href='/admin/stages']")
     assert has_element?(view, "a[href='/admin/driving']")
     assert has_element?(view, "a[href='/admin/riding']")
     assert has_element?(view, "a[href='/admin/pricing']")
@@ -132,7 +133,40 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Safaricom Daraja"
     assert html =~ "Smile ID KYC"
     assert html =~ "Web Push"
+    assert html =~ "Google Maps / Directions"
+    assert html =~ "AI provider"
+    assert html =~ "Sandbox"
+    refute html =~ "Simulated"
     assert has_element?(view, "a[href='/choose-role']")
+  end
+
+  test "admin saves sandbox/production keys and toggles the active environment", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/integrations")
+
+    render_submit(view, "save_google_maps", %{
+      "integration" => %{
+        "sandbox_key" => "sandbox-maps-key",
+        "production_key" => "production-maps-key",
+        "active_environment" => "sandbox"
+      }
+    })
+
+    status = Integrations.key_status(:google_maps)
+    assert status.sandbox and status.production
+    assert Integrations.active_environment(:google_maps) == :sandbox
+    assert render(view) =~ "Sandbox active"
+
+    view
+    |> element("button[phx-value-provider='google_maps'][phx-value-environment='production']")
+    |> render_click()
+
+    assert Integrations.active_environment(:google_maps) == :production
+    assert Integrations.google_maps_api_key() == "production-maps-key"
+    assert render(view) =~ "Production active"
+    assert render(view) =~ "Google Maps now uses Production credentials."
   end
 
   test "platform analytics shows only the recommended KPIs", %{
@@ -630,5 +664,38 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert html =~ "Admin Added Rider added as a traveller."
     assert html =~ "Admin Added Rider"
     refute has_element?(view, "#traveller-form-modal")
+  end
+
+  test "stage module lists and publishes stages", %{conn: conn, admin: admin} do
+    %{driver: driver} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/stages")
+
+    assert html =~ "Stages"
+    assert has_element?(view, "#stages-table")
+    assert has_element?(view, "#stages-table-search")
+    assert has_element?(view, "#add-stage-button")
+    assert has_element?(view, "a[href='/admin/routes']")
+
+    render_click(view, "new_stage")
+    assert has_element?(view, "#stage-form-modal")
+
+    html =
+      view
+      |> form("#stage-form", %{
+        stage: %{
+          driver_id: driver.id,
+          origin_name: "Ruiru Stage",
+          destination_name: "Afya Centre CBD",
+          departure_time: "#{Date.add(Date.utc_today(), 1)}T09:15",
+          fuel_share_price_kes: "160",
+          open_seats: "3",
+          women_only: "false"
+        }
+      })
+      |> render_submit()
+
+    assert html =~ "Stage Ruiru Stage → Afya Centre CBD published."
+    refute has_element?(view, "#stage-form-modal")
   end
 end

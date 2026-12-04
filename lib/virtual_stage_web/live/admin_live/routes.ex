@@ -279,6 +279,12 @@ defmodule VirtualStageWeb.AdminLive.Routes do
           />
           <div class="flex items-center gap-2">
             <p class="text-[11px] font-semibold text-muted">{@total_routes} route(s)</p>
+            <a
+              href="/admin/stages"
+              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
+            >
+              Stage board
+            </a>
             <button
               type="button"
               id="add-route-button"
