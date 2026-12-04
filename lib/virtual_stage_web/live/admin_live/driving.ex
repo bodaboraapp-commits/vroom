@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.AdminLive.Driving do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Admin, Insights}
+  alias VirtualStage.{Admin, Insights, RouteCatalog}
   alias VirtualStageWeb.{AdminComponents, ViewModels}
 
   @stage_filters [
@@ -29,8 +29,72 @@ defmodule VirtualStageWeb.AdminLive.Driving do
      |> assign(:trip_page, 1)
      |> assign(:all_driver_rows, build_driver_rows(drivers, trips))
      |> assign_driving_page()
+     |> assign_form_defaults()
      |> assign(:analytics, Insights.platform_analytics())}
   end
+
+  def handle_event("new_driver", _params, socket) do
+    {:noreply,
+     assign(socket,
+       form_mode: :driver,
+       form_error: nil,
+       form:
+         to_form(
+           %{
+             "full_name" => "",
+             "phone_number" => "",
+             "pochi_phone_number" => "",
+             "gender" => "male",
+             "make_model" => "",
+             "license_plate" => "",
+             "color" => "",
+             "max_seats" => "4"
+           },
+           as: :driver
+         )
+     )}
+  end
+
+  def handle_event("new_stage", _params, socket) do
+    {:noreply, assign_form(socket, :stage, default_stage_params(socket))}
+  end
+
+  def handle_event("create_driver", %{"driver" => params}, socket) do
+    case Admin.create_driver(params) do
+      {:ok, user, _vehicle} ->
+        {:noreply,
+         socket
+         |> refresh_driving()
+         |> close_form()
+         |> put_flash(:info, "#{user.full_name} added as a driver.")}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(:form, to_form(params, as: :driver))
+         |> assign(:form_error, form_error_message(reason))}
+    end
+  end
+
+  def handle_event("create_stage", %{"stage" => params}, socket) do
+    case Admin.create_stage(params) do
+      {:ok, _trip} ->
+        {:noreply,
+         socket
+         |> refresh_driving()
+         |> close_form()
+         |> put_flash(:info, "Stage published and visible on the platform.")}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(:form, to_form(params, as: :stage))
+         |> assign(:form_error, form_error_message(reason))}
+    end
+  end
+
+  def handle_event("close_form", _params, socket), do: {:noreply, close_form(socket)}
+  def handle_event("noop", _params, socket), do: {:noreply, socket}
 
   def handle_event("filter", %{"status" => status}, socket) do
     filter =
@@ -113,6 +177,95 @@ defmodule VirtualStageWeb.AdminLive.Driving do
       :desc
     )
   end
+
+  defp refresh_driving(socket) do
+    drivers = Admin.drivers_with_vehicles(100)
+    trips = Admin.recent_trips(300)
+
+    socket
+    |> assign(:all_driver_rows, build_driver_rows(drivers, trips))
+    |> assign(:stats, Admin.stage_stats())
+    |> assign(:trip_page, 1)
+    |> assign_form_defaults()
+    |> assign_driving_page()
+    |> assign(:analytics, Insights.platform_analytics())
+  end
+
+  defp close_form(socket) do
+    assign(socket,
+      form_mode: nil,
+      form_error: nil,
+      form: to_form(%{}, as: :stage)
+    )
+  end
+
+  defp assign_form_defaults(socket) do
+    drivers =
+      Admin.drivers_with_vehicles(100)
+      |> Enum.filter(fn {driver, vehicle} ->
+        vehicle && driver.pochi_phone_number && driver.kyc_status == :verified
+      end)
+      |> Enum.map(fn {driver, vehicle} ->
+        {"#{driver.full_name} · #{vehicle.make_model} · #{vehicle.license_plate}", driver.id}
+      end)
+
+    stages = RouteCatalog.stage_names() |> Enum.map(&{&1, &1})
+
+    assign(socket,
+      stage_drivers: drivers,
+      stage_names: stages,
+      form_mode: Map.get(socket.assigns, :form_mode),
+      form_error: Map.get(socket.assigns, :form_error),
+      form: Map.get(socket.assigns, :form) || to_form(%{}, as: :stage)
+    )
+  end
+
+  defp assign_form(socket, mode, params) do
+    assign(socket, form_mode: mode, form_error: nil, form: to_form(params, as: :stage))
+  end
+
+  defp default_stage_params(socket) do
+    first_driver =
+      case socket.assigns.stage_drivers do
+        [{_label, id} | _] -> id
+        [] -> ""
+      end
+
+    %{
+      "driver_id" => first_driver,
+      "origin_name" => "Ruiru Stage",
+      "destination_name" => "Afya Centre CBD",
+      "departure_time" =>
+        Date.add(Date.utc_today(), 1) |> Date.to_string() |> Kernel.<>("T07:00"),
+      "fuel_share_price_kes" => "150",
+      "open_seats" => "3",
+      "women_only" => "false"
+    }
+  end
+
+  defp form_error_message(:invalid_phone), do: "Enter a valid Kenyan phone number."
+  defp form_error_message(:phone_taken), do: "That phone number already has an account."
+  defp form_error_message(:invalid_departure), do: "Choose a valid departure date and time."
+  defp form_error_message(:invalid_price), do: "Enter a valid fuel share price."
+  defp form_error_message(:invalid_seats), do: "Choose between 1 and 7 open seats."
+  defp form_error_message(:too_many_seats), do: "That vehicle does not have that many seats."
+  defp form_error_message(:same_stage), do: "Pick two different stages."
+  defp form_error_message(:unknown_stage), do: "Choose a valid stage."
+  defp form_error_message(:unknown_driver), do: "Choose a valid driver."
+  defp form_error_message(:no_vehicle), do: "That driver has no vehicle yet."
+  defp form_error_message(:driver_required), do: "Choose a driver."
+  defp form_error_message(:kyc_required), do: "That driver's KYC is not verified."
+  defp form_error_message(:pochi_required), do: "That driver has no Pochi number yet."
+
+  defp form_error_message(%Ecto.Changeset{} = changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(fn {message, _opts} -> message end)
+    |> Enum.map(fn {field, messages} -> "#{field} #{Enum.join(messages, ", ")}" end)
+    |> Enum.take(2)
+    |> Enum.join(". ")
+  end
+
+  defp form_error_message(_reason), do: "Check the fields and try again."
 
   def render(assigns) do
     ~H"""
@@ -200,7 +353,25 @@ defmodule VirtualStageWeb.AdminLive.Driving do
             placeholder="Search driver, vehicle, route or status…"
             id="driving-table-search"
           />
-          <p class="text-[11px] font-semibold text-muted">{@trip_total} driver(s)</p>
+          <div class="flex items-center gap-2">
+            <p class="text-[11px] font-semibold text-muted">{@trip_total} driver(s)</p>
+            <button
+              type="button"
+              id="add-driver-button"
+              phx-click="new_driver"
+              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add driver
+            </button>
+            <button
+              type="button"
+              id="add-stage-button"
+              phx-click="new_stage"
+              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add stage
+            </button>
+          </div>
         </div>
 
         <div class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
@@ -302,6 +473,87 @@ defmodule VirtualStageWeb.AdminLive.Driving do
           total={@trip_total}
         />
       </section>
+
+      <%= cond do %>
+        <% @form_mode == :driver -> %>
+          <AdminComponents.crud_modal
+            id="driver-form-modal"
+            title="Add driver"
+            subtitle="Create a verified driver account and their first vehicle."
+            wide
+          >
+            <.form for={@form} id="driver-form" phx-submit="create_driver" class="space-y-3">
+              <p
+                :if={@form_error}
+                class="rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+              >
+                {@form_error}
+              </p>
+              <AdminComponents.driver_form_fields form={@form} />
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  phx-click="close_form"
+                  class="min-h-10 rounded-xl bg-app-mist px-4 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  phx-disable-with="Adding…"
+                  class="min-h-10 rounded-xl bg-brand-slate px-4 text-xs font-semibold text-white"
+                >
+                  Add driver
+                </button>
+              </div>
+            </.form>
+          </AdminComponents.crud_modal>
+        <% @form_mode == :stage -> %>
+          <AdminComponents.crud_modal
+            id="stage-form-modal"
+            title="Add stage"
+            subtitle="Publish a new stage listing for a verified driver."
+            wide
+          >
+            <.form for={@form} id="stage-form" phx-submit="create_stage" class="space-y-3">
+              <p
+                :if={@form_error}
+                class="rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+              >
+                {@form_error}
+              </p>
+              <p
+                :if={@stage_drivers == []}
+                class="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-700"
+              >
+                Add a verified driver with a vehicle and Pochi number before publishing a stage.
+              </p>
+              <AdminComponents.stage_form_fields
+                form={@form}
+                drivers={@stage_drivers}
+                stages={@stage_names}
+              />
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  phx-click="close_form"
+                  class="min-h-10 rounded-xl bg-app-mist px-4 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  phx-disable-with="Publishing…"
+                  disabled={@stage_drivers == []}
+                  class="min-h-10 rounded-xl bg-brand-slate px-4 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  Publish stage
+                </button>
+              </div>
+            </.form>
+          </AdminComponents.crud_modal>
+        <% true -> %>
+      <% end %>
     </AdminComponents.shell>
     """
   end

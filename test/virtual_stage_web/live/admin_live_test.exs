@@ -519,4 +519,116 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert {:ok, decrypted} = Crypto.decrypt(setting.service_account_encrypted)
     assert decrypted == service_account
   end
+
+  test "routes page creates a route from the add form", %{conn: conn, admin: admin} do
+    %{driver: driver} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/routes")
+
+    render_click(view, "new_route")
+    assert has_element?(view, "#route-form-modal")
+    assert has_element?(view, "#route-form")
+
+    html =
+      view
+      |> form("#route-form", %{
+        stage: %{
+          driver_id: driver.id,
+          origin_name: "Ruiru Stage",
+          destination_name: "Afya Centre CBD",
+          departure_time: "#{Date.add(Date.utc_today(), 1)}T07:30",
+          fuel_share_price_kes: "180",
+          open_seats: "3",
+          women_only: "false"
+        }
+      })
+      |> render_submit()
+
+    assert html =~ "Route Ruiru Stage → Afya Centre CBD created."
+    assert html =~ "Ruiru Stage"
+    refute has_element?(view, "#route-form-modal")
+  end
+
+  test "driving page creates a driver and vehicle from the add form", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/driving")
+
+    phone = "+2547" <> String.pad_leading(to_string(:rand.uniform(99_999_999)), 8, "0")
+
+    render_click(view, "new_driver")
+    assert has_element?(view, "#driver-form-modal")
+
+    html =
+      view
+      |> form("#driver-form", %{
+        driver: %{
+          full_name: "Admin Added Driver",
+          phone_number: phone,
+          pochi_phone_number: "",
+          gender: "male",
+          make_model: "Toyota Fielder",
+          license_plate: "KDA 456X",
+          color: "White",
+          max_seats: "4"
+        }
+      })
+      |> render_submit()
+
+    assert html =~ "Admin Added Driver added as a driver."
+    assert html =~ "Toyota Fielder"
+    refute has_element?(view, "#driver-form-modal")
+  end
+
+  test "driving page publishes a stage from the add form", %{conn: conn, admin: admin} do
+    %{driver: driver} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
+
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/driving")
+
+    render_click(view, "new_stage")
+    assert has_element?(view, "#stage-form-modal")
+
+    html =
+      view
+      |> form("#stage-form", %{
+        stage: %{
+          driver_id: driver.id,
+          origin_name: "Ruiru Stage",
+          destination_name: "Afya Centre CBD",
+          departure_time: "#{Date.add(Date.utc_today(), 1)}T08:10",
+          fuel_share_price_kes: "170",
+          open_seats: "3",
+          women_only: "false"
+        }
+      })
+      |> render_submit()
+
+    assert html =~ "Stage published and visible on the platform."
+    refute has_element?(view, "#stage-form-modal")
+  end
+
+  test "riding page creates a traveller from the add form", %{conn: conn, admin: admin} do
+    {:ok, view, _html} = live(sign_in(conn, admin), "/admin/riding")
+
+    phone = "+2547" <> String.pad_leading(to_string(:rand.uniform(99_999_999)), 8, "0")
+
+    render_click(view, "new_traveller")
+    assert has_element?(view, "#traveller-form-modal")
+
+    html =
+      view
+      |> form("#traveller-form", %{
+        traveller: %{
+          full_name: "Admin Added Rider",
+          phone_number: phone,
+          gender: "female"
+        }
+      })
+      |> render_submit()
+
+    assert html =~ "Admin Added Rider added as a traveller."
+    assert html =~ "Admin Added Rider"
+    refute has_element?(view, "#traveller-form-modal")
+  end
 end

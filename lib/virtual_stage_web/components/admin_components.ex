@@ -174,10 +174,11 @@ defmodule VirtualStageWeb.AdminComponents do
   attr :query, :string, default: ""
   attr :placeholder, :string, default: "Search table…"
   attr :id, :string, default: "admin-table-search"
+  attr :event, :string, default: "search"
 
   def table_search(assigns) do
     ~H"""
-    <form id={@id} phx-change="search" phx-submit="search" class="relative w-full sm:w-72">
+    <form id={@id} phx-change={@event} phx-submit={@event} class="relative w-full sm:w-72">
       <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
         <.icon name="hero-magnifying-glass" class="size-4" />
       </span>
@@ -200,6 +201,8 @@ defmodule VirtualStageWeb.AdminComponents do
   attr :total_pages, :integer, required: true
   attr :total, :integer, required: true
   attr :page_size, :integer, default: 10
+  attr :id, :string, default: "admin-table-pagination"
+  attr :event, :string, default: "page"
 
   def table_pagination(assigns) do
     from = if assigns.total == 0, do: 0, else: (assigns.page - 1) * assigns.page_size + 1
@@ -210,7 +213,7 @@ defmodule VirtualStageWeb.AdminComponents do
     ~H"""
     <div
       :if={@total > 0}
-      id="admin-table-pagination"
+      id={@id}
       class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted"
     >
       <p>Showing {@from}–{@to} of {@total}</p>
@@ -218,7 +221,7 @@ defmodule VirtualStageWeb.AdminComponents do
       <div class="flex items-center gap-1.5">
         <button
           type="button"
-          phx-click="page"
+          phx-click={@event}
           phx-value-page={@page - 1}
           disabled={@page <= 1}
           class="min-h-8 rounded-lg bg-app-mist px-3 font-semibold text-brand-slate ring-1 ring-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
@@ -228,7 +231,7 @@ defmodule VirtualStageWeb.AdminComponents do
         <span class="px-1 tabular-nums">Page {@page} of {@total_pages}</span>
         <button
           type="button"
-          phx-click="page"
+          phx-click={@event}
           phx-value-page={@page + 1}
           disabled={@page >= @total_pages}
           class="min-h-8 rounded-lg bg-app-mist px-3 font-semibold text-brand-slate ring-1 ring-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
@@ -260,5 +263,207 @@ defmodule VirtualStageWeb.AdminComponents do
       Enum.any?(fields, fn field ->
         field && String.contains?(to_string(field) |> String.downcase(), q)
       end)
+  end
+
+  @doc "Modal shell used by the admin add-driver/traveller/route/stage forms."
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :subtitle, :string, default: nil
+  attr :wide, :boolean, default: false
+  slot :inner_block, required: true
+
+  def crud_modal(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class="fixed inset-0 z-50 flex items-end justify-center bg-brand-slate/45 p-3 backdrop-blur-[2px] sm:items-center sm:p-6"
+      phx-click="close_form"
+    >
+      <div
+        class={[
+          "max-h-[92vh] w-full overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200",
+          @wide && "sm:max-w-2xl",
+          !@wide && "sm:max-w-lg"
+        ]}
+        phx-click="noop"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="font-display text-lg font-bold text-brand-slate">{@title}</h2>
+            <p :if={@subtitle} class="mt-0.5 text-[11px] text-muted">{@subtitle}</p>
+          </div>
+          <button
+            type="button"
+            phx-click="close_form"
+            aria-label="Close form"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-app-mist text-muted ring-1 ring-slate-200 transition hover:text-brand-slate"
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
+        </div>
+
+        <div class="mt-4">{render_slot(@inner_block)}</div>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Shared fields for creating a stage/route listing."
+  attr :form, :any, required: true
+  attr :drivers, :list, required: true
+  attr :stages, :list, required: true
+
+  def stage_form_fields(assigns) do
+    ~H"""
+    <div class="grid gap-3 sm:grid-cols-2">
+      <.input
+        field={@form[:driver_id]}
+        type="select"
+        label="Driver"
+        prompt="Choose a driver"
+        options={@drivers}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:origin_name]}
+        type="select"
+        label="From stage"
+        prompt="Choose a stage"
+        options={@stages}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:destination_name]}
+        type="select"
+        label="To stage"
+        prompt="Choose a stage"
+        options={@stages}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:departure_time]}
+        type="datetime-local"
+        label="Departure"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:fuel_share_price_kes]}
+        type="number"
+        label="Fuel share (KES)"
+        step="10"
+        min="0"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:open_seats]}
+        type="select"
+        label="Open seats"
+        options={Enum.map(1..4, &{"#{&1} seat(s)", &1})}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+    </div>
+
+    <label class="mt-3 flex items-center gap-2 text-xs font-medium text-brand-slate">
+      <.input
+        field={@form[:women_only]}
+        type="checkbox"
+        label=""
+        class="size-4 rounded border-slate-300 text-brand-cyan focus:ring-0"
+      /> Women-only stage
+    </label>
+    """
+  end
+
+  @doc "Shared fields for creating a driver and first vehicle."
+  attr :form, :any, required: true
+
+  def driver_form_fields(assigns) do
+    ~H"""
+    <div class="grid gap-3 sm:grid-cols-2">
+      <.input
+        field={@form[:full_name]}
+        label="Full name"
+        placeholder="Brian Mwangi"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:phone_number]}
+        label="Phone number"
+        placeholder="+254712345678"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:pochi_phone_number]}
+        label="Pochi number (optional)"
+        placeholder="+254712345678"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:gender]}
+        type="select"
+        label="Gender"
+        options={[{"Male", "male"}, {"Female", "female"}, {"Other", "other"}]}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+    </div>
+
+    <p class="mt-4 text-[11px] font-bold tracking-wide text-muted uppercase">First vehicle</p>
+    <div class="mt-2 grid gap-3 sm:grid-cols-2">
+      <.input
+        field={@form[:make_model]}
+        label="Make and model"
+        placeholder="Toyota Axio"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:license_plate]}
+        label="Number plate"
+        placeholder="KDA 123X"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 uppercase focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:color]}
+        label="Colour"
+        placeholder="Silver"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:max_seats]}
+        type="select"
+        label="Seats"
+        options={Enum.map(1..7, &{"#{&1}", &1})}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+    </div>
+    """
+  end
+
+  @doc "Shared fields for creating a traveller."
+  attr :form, :any, required: true
+
+  def traveller_form_fields(assigns) do
+    ~H"""
+    <div class="grid gap-3 sm:grid-cols-2">
+      <.input
+        field={@form[:full_name]}
+        label="Full name"
+        placeholder="Wanjiku Kamau"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:phone_number]}
+        label="Phone number"
+        placeholder="+254712345678"
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+      />
+      <.input
+        field={@form[:gender]}
+        type="select"
+        label="Gender"
+        options={[{"Male", "male"}, {"Female", "female"}, {"Other", "other"}]}
+        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-brand-slate focus:border-brand-cyan focus:ring-0"
+      />
+    </div>
+    """
   end
 end

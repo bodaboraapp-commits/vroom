@@ -31,8 +31,50 @@ defmodule VirtualStageWeb.AdminLive.Riding do
      |> assign(:booking_page, 1)
      |> assign(:all_riding_rows, build_riding_rows(riders, bookings))
      |> assign_riding_page()
+     |> assign_traveller_form()
      |> assign(:analytics, Insights.platform_analytics())}
   end
+
+  def handle_event("new_traveller", _params, socket) do
+    {:noreply,
+     assign(socket,
+       form_mode: :traveller,
+       form_error: nil,
+       form:
+         to_form(
+           %{"full_name" => "", "phone_number" => "", "gender" => "male"},
+           as: :traveller
+         )
+     )}
+  end
+
+  def handle_event("create_traveller", %{"traveller" => params}, socket) do
+    case Admin.create_traveller(params) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> refresh_riding()
+         |> assign(form_mode: nil, form_error: nil, form: to_form(%{}, as: :traveller))
+         |> put_flash(:info, "#{user.full_name} added as a traveller.")}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(:form, to_form(params, as: :traveller))
+         |> assign(:form_error, form_error_message(reason))}
+    end
+  end
+
+  def handle_event("close_form", _params, socket) do
+    {:noreply,
+     assign(socket,
+       form_mode: nil,
+       form_error: nil,
+       form: to_form(%{}, as: :traveller)
+     )}
+  end
+
+  def handle_event("noop", _params, socket), do: {:noreply, socket}
 
   def handle_event("filter", %{"status" => status}, socket) do
     filter =
@@ -112,6 +154,40 @@ defmodule VirtualStageWeb.AdminLive.Riding do
       :desc
     )
   end
+
+  defp refresh_riding(socket) do
+    riders = Admin.riders(100)
+    bookings = Admin.recent_bookings(300)
+
+    socket
+    |> assign(:all_riding_rows, build_riding_rows(riders, bookings))
+    |> assign(:stats, Admin.booking_stats())
+    |> assign(:booking_page, 1)
+    |> assign_riding_page()
+    |> assign_traveller_form()
+    |> assign(:analytics, Insights.platform_analytics())
+  end
+
+  defp assign_traveller_form(socket) do
+    assign(socket,
+      form_mode: Map.get(socket.assigns, :form_mode),
+      form_error: Map.get(socket.assigns, :form_error),
+      form: Map.get(socket.assigns, :form) || to_form(%{}, as: :traveller)
+    )
+  end
+
+  defp form_error_message(:invalid_phone), do: "Enter a valid Kenyan phone number."
+  defp form_error_message(:phone_taken), do: "That phone number already has an account."
+
+  defp form_error_message(%Ecto.Changeset{} = changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(fn {message, _opts} -> message end)
+    |> Enum.map(fn {field, messages} -> "#{field} #{Enum.join(messages, ", ")}" end)
+    |> Enum.take(2)
+    |> Enum.join(". ")
+  end
+
+  defp form_error_message(_reason), do: "Check the fields and try again."
 
   def render(assigns) do
     ~H"""
@@ -200,7 +276,17 @@ defmodule VirtualStageWeb.AdminLive.Riding do
             placeholder="Search rider, phone, route or status…"
             id="riding-table-search"
           />
-          <p class="text-[11px] font-semibold text-muted">{@booking_total} rider(s)</p>
+          <div class="flex items-center gap-2">
+            <p class="text-[11px] font-semibold text-muted">{@booking_total} rider(s)</p>
+            <button
+              type="button"
+              id="add-traveller-button"
+              phx-click="new_traveller"
+              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add traveller
+            </button>
+          </div>
         </div>
         <div class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
           <table class="w-full min-w-[900px] text-left text-xs">
@@ -280,6 +366,40 @@ defmodule VirtualStageWeb.AdminLive.Riding do
           total={@booking_total}
         />
       </section>
+
+      <%= if @form_mode == :traveller do %>
+        <AdminComponents.crud_modal
+          id="traveller-form-modal"
+          title="Add traveller"
+          subtitle="Create a rider account by phone number."
+        >
+          <.form for={@form} id="traveller-form" phx-submit="create_traveller" class="space-y-3">
+            <p
+              :if={@form_error}
+              class="rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+            >
+              {@form_error}
+            </p>
+            <AdminComponents.traveller_form_fields form={@form} />
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                phx-click="close_form"
+                class="min-h-10 rounded-xl bg-app-mist px-4 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                phx-disable-with="Adding…"
+                class="min-h-10 rounded-xl bg-brand-slate px-4 text-xs font-semibold text-white"
+              >
+                Add traveller
+              </button>
+            </div>
+          </.form>
+        </AdminComponents.crud_modal>
+      <% end %>
     </AdminComponents.shell>
     """
   end

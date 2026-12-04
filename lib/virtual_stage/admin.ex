@@ -9,6 +9,7 @@ defmodule VirtualStage.Admin do
   import Ecto.Query, warn: false
 
   alias VirtualStage.Accounts.User
+  alias VirtualStage.{Accounts, RouteCatalog, Transit}
   alias VirtualStage.Repo
   alias VirtualStage.Transit.{Booking, Trip, Vehicle}
 
@@ -367,4 +368,196 @@ defmodule VirtualStage.Admin do
       value
     end
   end
+
+  ## Admin-created accounts and supply
+
+  @doc "Creates a traveller account from the admin Riding form."
+  def create_traveller(attrs) do
+    with {:ok, phone} <- admin_phone(attrs["phone_number"]),
+         :ok <- ensure_phone_available(phone) do
+      insert_managed_user(attrs, phone, :unverified)
+    end
+  end
+
+  @doc "Creates a verified driver and their first vehicle."
+  def create_driver(attrs) do
+    parsed_pochi = admin_pochi(attrs["pochi_phone_number"])
+
+    Repo.transaction(fn ->
+      with {:ok, phone} <- admin_phone(attrs["phone_number"]),
+           :ok <- ensure_phone_available(phone),
+           {:ok, user} <-
+             insert_managed_user(
+               Map.put(attrs, "pochi_phone_number", parsed_pochi),
+               phone,
+               :verified
+             ),
+           {:ok, vehicle} <- Transit.create_vehicle(user, vehicle_attrs(attrs)) do
+        {user, vehicle}
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+    |> case do
+      {:ok, {user, vehicle}} -> {:ok, user, vehicle}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc "Creates a stage/route listing for a verified driver with a vehicle."
+  def create_stage(attrs) do
+    with {:ok, driver} <- admin_driver(attrs["driver_id"]),
+         %Vehicle{} = vehicle <- Transit.get_vehicle_for(driver) || {:error, :no_vehicle},
+         {:ok, origin} <- admin_stage(attrs["origin_name"]),
+         {:ok, destination} <- admin_stage(attrs["destination_name"]),
+         :ok <- ensure_different_stages(origin, destination),
+         {:ok, departure_time} <- admin_departure(attrs["departure_time"]),
+         {:ok, price} <- admin_price(attrs["fuel_share_price_kes"]),
+         {:ok, seats} <- admin_seats(attrs["open_seats"]),
+         true <- seats <= vehicle.max_seats || {:error, :too_many_seats},
+         {:ok, trip} <-
+           Transit.create_trip(driver, %{
+             vehicle_id: vehicle.id,
+             origin_name: origin.name,
+             origin_point: RouteCatalog.to_point(origin),
+             destination_name: destination.name,
+             destination_point: RouteCatalog.to_point(destination),
+             departure_time: departure_time,
+             fuel_share_price_kes: price,
+             open_seat_positions: Enum.take(Trip.seat_positions(), seats),
+             women_only: attrs["women_only"] in ["true", "on", "1"]
+           }) do
+      {:ok, trip}
+    else
+      {:error, reason} -> {:error, reason}
+      false -> {:error, :too_many_seats}
+      _ -> {:error, :invalid_stage}
+    end
+  end
+
+  defp insert_managed_user(attrs, phone, kyc_status) do
+    changes =
+      %{
+        role: :user,
+        kyc_status: kyc_status,
+        gender: admin_gender(attrs["gender"])
+      }
+      |> maybe_put(:pochi_phone_number, blank_to_nil(attrs["pochi_phone_number"]))
+
+    User.registration_changeset(phone, %{full_name: attrs["full_name"]})
+    |> Ecto.Changeset.change(changes)
+    |> Repo.insert()
+  end
+
+  defp vehicle_attrs(attrs) do
+    %{
+      make_model: attrs["make_model"],
+      color: attrs["color"],
+      license_plate: attrs["license_plate"],
+      car_photo_url: "/images/logo.svg",
+      ai_verified_plate: true,
+      max_seats: parse_integer(attrs["max_seats"], 4)
+    }
+  end
+
+  defp admin_phone(value) do
+    case Accounts.normalize_phone(value) do
+      phone when is_binary(phone) ->
+        if Accounts.valid_phone?(phone), do: {:ok, phone}, else: {:error, :invalid_phone}
+
+      _ ->
+        {:error, :invalid_phone}
+    end
+  end
+
+  defp admin_pochi(nil), do: nil
+  defp admin_pochi(""), do: nil
+
+  defp admin_pochi(value) do
+    case Accounts.normalize_phone(value) do
+      phone when is_binary(phone) ->
+        if Accounts.valid_phone?(phone), do: phone, else: nil
+
+      _ ->
+        nil
+    end
+  end
+
+  defp ensure_phone_available(phone) do
+    if Repo.get_by(User, phone_number: phone), do: {:error, :phone_taken}, else: :ok
+  end
+
+  defp admin_driver(nil), do: {:error, :driver_required}
+
+  defp admin_driver(driver_id) do
+    case Repo.get(User, driver_id) do
+      %User{} = driver -> {:ok, driver}
+      _ -> {:error, :unknown_driver}
+    end
+  end
+
+  defp admin_stage(name) when is_binary(name) do
+    case RouteCatalog.find_stage(name) do
+      nil -> {:error, :unknown_stage}
+      stage -> {:ok, stage}
+    end
+  end
+
+  defp admin_stage(_name), do: {:error, :unknown_stage}
+
+  defp ensure_different_stages(%{name: name}, %{name: name}), do: {:error, :same_stage}
+  defp ensure_different_stages(_origin, _destination), do: :ok
+
+  defp admin_departure(value) when is_binary(value) do
+    value = String.replace(value, " ", "T")
+
+    value =
+      if Regex.match?(~r/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, value), do: value <> ":00", else: value
+
+    case NaiveDateTime.from_iso8601(value) do
+      {:ok, naive} -> {:ok, DateTime.from_naive!(naive, "Etc/UTC")}
+      _ -> {:error, :invalid_departure}
+    end
+  end
+
+  defp admin_departure(_value), do: {:error, :invalid_departure}
+
+  defp admin_price(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {price, ""} ->
+        if Decimal.compare(price, 0) == :gt, do: {:ok, price}, else: {:error, :invalid_price}
+
+      _ ->
+        {:error, :invalid_price}
+    end
+  end
+
+  defp admin_price(value) when is_integer(value) and value > 0, do: {:ok, Decimal.new(value)}
+  defp admin_price(_value), do: {:error, :invalid_price}
+
+  defp admin_seats(value) do
+    case parse_integer(value, 0) do
+      seats when seats in 1..7 -> {:ok, seats}
+      _ -> {:error, :invalid_seats}
+    end
+  end
+
+  defp admin_gender(value) when value in ["male", "female", "other"],
+    do: String.to_existing_atom(value)
+
+  defp admin_gender(_value), do: nil
+
+  defp parse_integer(value, default) do
+    case Integer.parse(to_string(value || "")) do
+      {integer, ""} -> integer
+      _ -> default
+    end
+  end
+
+  defp blank_to_nil(nil), do: nil
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(value), do: value
+
+  defp maybe_put(map, _key, nil), do: map
+  defp maybe_put(map, key, value), do: Map.put(map, key, value)
 end
