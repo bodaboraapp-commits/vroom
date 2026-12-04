@@ -104,6 +104,36 @@ defmodule VirtualStage.TransitTest do
       assert Enum.any?(matches, &(&1.id == trip.id))
     end
 
+    test "today's search excludes stages that have already departed", context do
+      now = DateTime.utc_now()
+
+      future_trip =
+        Fixtures.trip!(context.driver, context.vehicle, %{
+          departure_time: DateTime.add(now, 15, :minute)
+        })
+
+      past_trip =
+        Fixtures.trip!(context.driver, context.vehicle, %{
+          departure_time: DateTime.add(now, 30, :minute)
+        })
+        |> Ecto.Changeset.change(
+          departure_time: DateTime.new!(Date.utc_today(), ~T[00:01:00.000000], "Etc/UTC")
+        )
+        |> Repo.update!()
+
+      matches =
+        Transit.match_trips(%{
+          pickup: Fixtures.stage_point("Ruiru Stage"),
+          dropoff: Fixtures.stage_point("Afya Centre CBD"),
+          date: Date.utc_today(),
+          seats_needed: 1,
+          traveler: context.traveler
+        })
+
+      assert Enum.any?(matches, &(&1.id == future_trip.id))
+      refute Enum.any?(matches, &(&1.id == past_trip.id))
+    end
+
     test "rejects when the pickup is far from the route", context do
       _trip = Fixtures.trip!(context.driver, context.vehicle)
       tomorrow = Date.add(Date.utc_today(), 1)

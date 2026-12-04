@@ -186,6 +186,7 @@ defmodule VirtualStage.Transit do
             ^dropoff_lat
           ),
         order_by: [asc: t.departure_time],
+        limit: 30,
         preload: [driver: d, vehicle: v]
 
     query =
@@ -221,7 +222,19 @@ defmodule VirtualStage.Transit do
 
   defp day_window(%Date{} = date) do
     start_dt = DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
-    {start_dt, DateTime.add(start_dt, 1, :day)}
+    end_dt = DateTime.add(start_dt, 1, :day)
+    now = DateTime.utc_now()
+
+    # Today's search only returns stages that have not already departed.
+    start_dt =
+      if Date.compare(date, DateTime.to_date(now)) == :eq and
+           DateTime.compare(start_dt, now) == :lt do
+        now
+      else
+        start_dt
+      end
+
+    {start_dt, end_dt}
   end
 
   def list_trips_for_driver(%User{id: driver_id}) do
@@ -244,16 +257,42 @@ defmodule VirtualStage.Transit do
   end
 
   def seats_state(%Trip{} = trip) do
+    case Map.get(seats_state_for([trip]), trip.id) do
+      nil -> %{open: MapSet.new(trip.open_seat_positions), booked: MapSet.new()}
+      state -> state
+    end
+  end
+
+  @doc """
+  Batch seat state for a whole deck.
+
+  One bookings query for every trip instead of one query per card — this is the
+  hot path when the rider opens/refreshes Explore.
+  """
+  def seats_state_for([]), do: %{}
+
+  def seats_state_for(trips) when is_list(trips) do
+    trip_ids = Enum.map(trips, & &1.id)
+
     booked =
       Repo.all(
         from b in Booking,
-          where: b.trip_id == ^trip.id and b.status in [:accepted, :in_transit, :completed],
-          select: b.selected_seats
+          where: b.trip_id in ^trip_ids and b.status in [:accepted, :in_transit, :completed],
+          select: {b.trip_id, b.selected_seats}
       )
-      |> List.flatten()
-      |> MapSet.new()
+      |> Enum.reduce(%{}, fn {trip_id, seats}, acc ->
+        Map.update(acc, trip_id, MapSet.new(seats || []), fn existing ->
+          MapSet.union(existing, MapSet.new(seats || []))
+        end)
+      end)
 
-    %{open: MapSet.new(trip.open_seat_positions), booked: booked}
+    Map.new(trips, fn trip ->
+      {trip.id,
+       %{
+         open: MapSet.new(trip.open_seat_positions),
+         booked: Map.get(booked, trip.id, MapSet.new())
+       }}
+    end)
   end
 
   ## Route alerts ("Notify Me")
