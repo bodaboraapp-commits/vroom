@@ -423,14 +423,22 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert length(Regex.scan(~r/id="admin-driving-trip-/, open)) == 10
   end
 
-  test "riding table pages five records and searches", %{conn: conn, admin: admin} do
+  test "riding table merges riders and bookings with paging and search", %{
+    conn: conn,
+    admin: admin
+  } do
     %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
     trips = seed_trips(driver, vehicle, 12)
 
-    traveler =
-      Fixtures.user!(%{full_name: "Wanjiku Kamau", wallet_balance_kes: Decimal.new("500.00")})
+    travelers =
+      for index <- 1..12 do
+        Fixtures.user!(%{
+          full_name: "Rider #{index}",
+          wallet_balance_kes: Decimal.new("500.00")
+        })
+      end
 
-    for trip <- trips do
+    for {trip, traveler} <- Enum.zip(trips, travelers) do
       {:ok, _} = Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
     end
 
@@ -438,22 +446,23 @@ defmodule VirtualStageWeb.AdminLiveTest do
 
     assert has_element?(view, "#riding-table-search")
     assert html =~ "Total bookings"
+    assert html =~ "Riders &amp; bookings" or html =~ "Riders & bookings"
     assert has_element?(view, "button[phx-value-status='pending_driver']")
-    assert length(Regex.scan(~r/id="admin-riding-booking-/, html)) == 10
+    assert length(Regex.scan(~r/id="admin-rider-/, html)) == 10
     assert html =~ "Page 1 of 2"
 
     searched = render_change(view, "search", %{"query" => "does-not-exist"})
-    assert searched =~ "No bookings match your search."
+    assert searched =~ "No riders match your search."
 
     render_change(view, "search", %{"query" => ""})
     second = render_click(view, "page", %{"page" => "2"})
     assert second =~ "Page 2 of 2"
-    assert length(Regex.scan(~r/id="admin-riding-booking-/, second)) == 2
+    assert length(Regex.scan(~r/id="admin-rider-/, second)) == 4
 
     empty = render_click(view, "filter", %{"status" => "cancelled"})
-    assert empty =~ "No bookings match this filter."
+    assert empty =~ "No riders match this filter."
 
     pending = render_click(view, "filter", %{"status" => "pending_driver"})
-    assert length(Regex.scan(~r/id="admin-riding-booking-/, pending)) == 10
+    assert length(Regex.scan(~r/id="admin-rider-/, pending)) == 10
   end
 end

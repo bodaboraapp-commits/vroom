@@ -4,7 +4,7 @@ defmodule VirtualStageWeb.AdminLive.Riding do
   use VirtualStageWeb, :live_view
 
   alias VirtualStage.{Admin, Insights}
-  alias VirtualStageWeb.{AdminComponents, ViewModels}
+  alias VirtualStageWeb.AdminComponents
 
   @booking_filters [
     {:all, "All"},
@@ -18,17 +18,19 @@ defmodule VirtualStageWeb.AdminLive.Riding do
   ]
 
   def mount(_params, _session, socket) do
+    riders = Admin.riders(100)
+    bookings = Admin.recent_bookings(300)
+
     {:ok,
      socket
      |> assign(:page_title, "Riding")
-     |> assign(:riders, Admin.riders(15))
      |> assign(:booking_query, "")
      |> assign(:booking_filter, :all)
      |> assign(:booking_filters, @booking_filters)
      |> assign(:stats, Admin.booking_stats())
      |> assign(:booking_page, 1)
-     |> assign(:all_bookings, Admin.recent_bookings(50))
-     |> assign_bookings_page()
+     |> assign(:all_riding_rows, build_riding_rows(riders, bookings))
+     |> assign_riding_page()
      |> assign(:analytics, Insights.platform_analytics())}
   end
 
@@ -43,7 +45,7 @@ defmodule VirtualStageWeb.AdminLive.Riding do
      socket
      |> assign(:booking_filter, filter)
      |> assign(:booking_page, 1)
-     |> assign_bookings_page()}
+     |> assign_riding_page()}
   end
 
   def handle_event("search", %{"query" => query}, socket) do
@@ -51,7 +53,7 @@ defmodule VirtualStageWeb.AdminLive.Riding do
      socket
      |> assign(:booking_query, query)
      |> assign(:booking_page, 1)
-     |> assign_bookings_page()}
+     |> assign_riding_page()}
   end
 
   def handle_event("page", %{"page" => page}, socket) do
@@ -61,25 +63,27 @@ defmodule VirtualStageWeb.AdminLive.Riding do
         :error -> 1
       end
 
-    {:noreply, socket |> assign(:booking_page, page) |> assign_bookings_page()}
+    {:noreply, socket |> assign(:booking_page, page) |> assign_riding_page()}
   end
 
-  defp assign_bookings_page(socket) do
+  defp assign_riding_page(socket) do
     query = socket.assigns.booking_query
 
     rows =
-      socket.assigns.all_bookings
-      |> Enum.filter(fn booking ->
+      socket.assigns.all_riding_rows
+      |> Enum.filter(fn row ->
         socket.assigns.booking_filter == :all or
-          booking.status == socket.assigns.booking_filter
+          (row.booking && row.booking.status == socket.assigns.booking_filter)
       end)
-      |> Enum.filter(fn booking ->
+      |> Enum.filter(fn row ->
         AdminComponents.table_match?(query, [
-          booking.traveler && booking.traveler.full_name,
-          booking.trip && booking.trip.origin_name,
-          booking.trip && booking.trip.destination_name,
-          AdminComponents.status_label(booking.status),
-          booking.id
+          row.rider.full_name,
+          row.rider.phone_number,
+          row.booking && row.booking.trip && row.booking.trip.origin_name,
+          row.booking && row.booking.trip && row.booking.trip.destination_name,
+          row.booking && AdminComponents.status_label(row.booking.status),
+          row.booking && row.booking.id,
+          row.rider.id
         ])
       end)
 
@@ -87,12 +91,25 @@ defmodule VirtualStageWeb.AdminLive.Riding do
       AdminComponents.paginate_table(rows, socket.assigns.booking_page)
 
     assign(socket,
-      bookings: visible,
+      riding_rows: visible,
       booking_page: page,
       booking_total_pages: total_pages,
       booking_total: total,
       booking_from: from,
       booking_to: to
+    )
+  end
+
+  defp build_riding_rows(riders, bookings) do
+    bookings_by_traveler = Enum.group_by(bookings, & &1.traveler_id)
+
+    riders
+    |> Enum.map(fn rider ->
+      %{rider: rider, booking: List.first(Map.get(bookings_by_traveler, rider.id, []))}
+    end)
+    |> Enum.sort_by(
+      fn row -> if row.booking, do: DateTime.to_unix(row.booking.inserted_at), else: 0 end,
+      :desc
     )
   end
 
@@ -123,40 +140,6 @@ defmodule VirtualStageWeb.AdminLive.Riding do
           </div>
         </div>
       </:aside>
-
-      <section>
-        <div class="flex items-center justify-between">
-          <h2 class="font-display text-base font-bold text-brand-slate">Riders</h2>
-          <span class="text-[11px] font-semibold text-muted">Latest {length(@riders)}</span>
-        </div>
-
-        <p :if={@riders == []} class="mt-3 rounded-2xl bg-app-mist px-4 py-3 text-sm text-muted">
-          No riders have signed up yet.
-        </p>
-
-        <div class="mt-3 grid gap-2 sm:grid-cols-2">
-          <article
-            :for={rider <- @riders}
-            class="flex items-center justify-between gap-3 rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100"
-          >
-            <div class="flex min-w-0 items-center gap-2.5">
-              <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-cyan font-display text-xs font-bold text-brand-slate">
-                {ViewModels.initials(rider.full_name)}
-              </span>
-              <div class="min-w-0">
-                <p class="truncate text-sm font-bold text-brand-slate">{rider.full_name}</p>
-                <p class="truncate text-[11px] text-muted">{rider.phone_number}</p>
-              </div>
-            </div>
-            <div class="shrink-0 text-right text-[11px]">
-              <p class="font-semibold text-brand-slate tabular-nums">
-                {AdminComponents.money(rider.wallet_balance_kes)}
-              </p>
-              <p class="text-muted">{rider.free_traveler_credits} free swipes</p>
-            </div>
-          </article>
-        </div>
-      </section>
 
       <section class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         <div class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
@@ -193,10 +176,10 @@ defmodule VirtualStageWeb.AdminLive.Riding do
 
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-display text-base font-bold text-brand-slate">Latest bookings</h2>
+          <h2 class="font-display text-base font-bold text-brand-slate">Riders &amp; bookings</h2>
           <AdminComponents.table_search
             query={@booking_query}
-            placeholder="Search rider, route or status…"
+            placeholder="Search rider, phone, route or status…"
             id="riding-table-search"
           />
         </div>
@@ -216,12 +199,13 @@ defmodule VirtualStageWeb.AdminLive.Riding do
             {label}
           </button>
         </div>
-        <p class="mt-1 text-[11px] font-semibold text-muted">{@booking_total} booking(s)</p>
-        <div class="mt-3 overflow-hidden rounded-2xl ring-1 ring-slate-100">
-          <table class="w-full text-left text-xs">
+        <p class="mt-1 text-[11px] font-semibold text-muted">{@booking_total} rider(s)</p>
+        <div class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
+          <table class="w-full min-w-[900px] text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">
               <tr>
                 <th scope="col" class="px-3 py-2 font-semibold">Rider</th>
+                <th scope="col" class="px-3 py-2 font-semibold">Wallet</th>
                 <th scope="col" class="px-3 py-2 font-semibold">Route</th>
                 <th scope="col" class="px-3 py-2 font-semibold">Seats</th>
                 <th scope="col" class="px-3 py-2 font-semibold">Fee</th>
@@ -230,32 +214,57 @@ defmodule VirtualStageWeb.AdminLive.Riding do
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
-              <tr :if={@bookings == []}>
-                <td colspan="6" class="px-3 py-4 text-center text-muted">
+              <tr :if={@riding_rows == []}>
+                <td colspan="7" class="px-3 py-4 text-center text-muted">
                   {cond do
-                    @booking_query != "" -> "No bookings match your search."
-                    @booking_filter != :all -> "No bookings match this filter."
-                    true -> "No bookings yet."
+                    @booking_query != "" -> "No riders match your search."
+                    @booking_filter != :all -> "No riders match this filter."
+                    true -> "No riders have signed up yet."
                   end}
                 </td>
               </tr>
-              <tr :for={booking <- @bookings} id={"admin-riding-booking-#{booking.id}"}>
-                <td class="px-3 py-2 font-semibold text-brand-slate">
-                  {booking.traveler && booking.traveler.full_name}
+              <tr :for={row <- @riding_rows} id={"admin-rider-#{row.rider.id}"}>
+                <td class="px-3 py-2">
+                  <p class="font-semibold text-brand-slate">{row.rider.full_name}</p>
+                  <p class="text-[10px] text-muted">{row.rider.phone_number}</p>
+                </td>
+                <td class="px-3 py-2 text-brand-slate">
+                  <p class="tabular-nums">{AdminComponents.money(row.rider.wallet_balance_kes)}</p>
+                  <p class="text-[10px] text-muted">{row.rider.free_traveler_credits} free swipes</p>
                 </td>
                 <td class="px-3 py-2 text-muted">
-                  {booking.trip && "#{booking.trip.origin_name} → #{booking.trip.destination_name}"}
+                  {if row.booking && row.booking.trip do
+                    "#{row.booking.trip.origin_name} → #{row.booking.trip.destination_name}"
+                  else
+                    "—"
+                  end}
                 </td>
-                <td class="px-3 py-2 tabular-nums text-brand-slate">{booking.seats_booked}</td>
                 <td class="px-3 py-2 tabular-nums text-brand-slate">
-                  {AdminComponents.money(booking.traveler_fee_paid_kes)}
+                  {if row.booking, do: row.booking.seats_booked, else: "—"}
+                </td>
+                <td class="px-3 py-2 tabular-nums text-brand-slate">
+                  {if row.booking,
+                    do: AdminComponents.money(row.booking.traveler_fee_paid_kes),
+                    else: "—"}
                 </td>
                 <td class="px-3 py-2 text-muted">
-                  {if booking.pin_verified_at, do: "verified", else: "#{booking.pin_attempts} tries"}
+                  {if row.booking do
+                    if row.booking.pin_verified_at,
+                      do: "verified",
+                      else: "#{row.booking.pin_attempts} tries"
+                  else
+                    "—"
+                  end}
                 </td>
                 <td class="px-3 py-2">
-                  <span class={AdminComponents.status_class(booking.status)}>
-                    {AdminComponents.status_label(booking.status)}
+                  <span :if={row.booking} class={AdminComponents.status_class(row.booking.status)}>
+                    {AdminComponents.status_label(row.booking.status)}
+                  </span>
+                  <span
+                    :if={!row.booking}
+                    class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500"
+                  >
+                    No booking
                   </span>
                 </td>
               </tr>
