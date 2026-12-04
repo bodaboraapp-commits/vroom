@@ -114,6 +114,8 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert driving_html =~ "Driving"
     assert driving_html =~ "Brian Mwangi"
     assert driving_html =~ "Toyota Axio"
+    assert has_element?(driving_view, "#driving-table-search")
+    assert driving_html =~ "admin-driver-"
     assert has_element?(driving_view, "a[href='/choose-role']")
 
     {:ok, riding_view, riding_html} = live(sign_in(conn, admin), "/admin/riding")
@@ -396,31 +398,41 @@ defmodule VirtualStageWeb.AdminLiveTest do
     assert length(Regex.scan(~r/id="admin-route-/, second)) == 2
   end
 
-  test "driving table pages five records and searches", %{conn: conn, admin: admin} do
-    %{driver: driver, vehicle: vehicle} = Fixtures.driver!(%{full_name: "Brian Mwangi"})
-    seed_trips(driver, vehicle, 12)
+  test "driving table merges drivers and their latest stage with paging and search", %{
+    conn: conn,
+    admin: admin
+  } do
+    # The setup's verified traveler is also included by the admin driver query,
+    # so 11 fixture drivers make 12 rows in total (10 + 2 across two pages).
+    for index <- 1..11 do
+      %{driver: driver, vehicle: vehicle} =
+        Fixtures.driver!(%{full_name: "Driver #{index}"})
+
+      Fixtures.trip!(driver, vehicle)
+    end
 
     {:ok, view, html} = live(sign_in(conn, admin), "/admin/driving")
 
     assert has_element?(view, "#driving-table-search")
+    assert html =~ "Drivers &amp; stages"
     assert html =~ "Total stages"
     assert has_element?(view, "button[phx-value-status='open']")
-    assert length(Regex.scan(~r/id="admin-driving-trip-/, html)) == 10
+    assert length(Regex.scan(~r/id="admin-driver-/, html)) == 10
     assert html =~ "Page 1 of 2"
 
     searched = render_change(view, "search", %{"query" => "does-not-exist"})
-    assert searched =~ "No stages match your search."
+    assert searched =~ "No drivers match your search."
 
     render_change(view, "search", %{"query" => ""})
     second = render_click(view, "page", %{"page" => "2"})
     assert second =~ "Page 2 of 2"
-    assert length(Regex.scan(~r/id="admin-driving-trip-/, second)) == 2
+    assert length(Regex.scan(~r/id="admin-driver-/, second)) == 2
 
     empty = render_click(view, "filter", %{"status" => "cancelled"})
-    assert empty =~ "No stages match this filter."
+    assert empty =~ "No drivers match this filter."
 
     open = render_click(view, "filter", %{"status" => "open"})
-    assert length(Regex.scan(~r/id="admin-driving-trip-/, open)) == 10
+    assert length(Regex.scan(~r/id="admin-driver-/, open)) == 10
   end
 
   test "riding table merges riders and bookings with paging and search", %{
