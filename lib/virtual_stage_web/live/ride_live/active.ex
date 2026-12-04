@@ -571,15 +571,6 @@ defmodule VirtualStageWeb.RideLive.Active do
               stage fee.
             </p>
 
-            <div class="mt-4 h-2 overflow-hidden rounded-full bg-white/70 ring-1 ring-brand-cyan/15">
-              <div class="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-r from-brand-cyan to-callout-navy">
-              </div>
-            </div>
-            <div class="mt-1.5 flex items-center justify-between text-[10px] font-semibold text-brand-cyan-deep">
-              <span>STK sent</span>
-              <span>Confirming…</span>
-            </div>
-
             <div class="mt-4 space-y-2 text-left">
               <div class="flex items-center justify-between gap-2 rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-brand-cyan/20">
                 <span class="flex items-center gap-2.5 text-xs font-semibold text-slate-900">
