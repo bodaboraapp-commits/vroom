@@ -627,9 +627,6 @@ defmodule VirtualStageWeb.RideLive.Active do
             >
               {@payment_check_message}
             </p>
-            <p :if={@payment_demo} class="mt-1.5 text-center text-[10px] text-slate-500">
-              This screen polls automatically; the simulator is development-only.
-            </p>
             <p :if={!@payment_demo} class="mt-1.5 text-center text-[10px] text-slate-500">
               This screen updates automatically when Safaricom confirms the payment.
             </p>
