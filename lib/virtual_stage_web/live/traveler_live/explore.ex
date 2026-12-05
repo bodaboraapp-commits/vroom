@@ -6,6 +6,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   use VirtualStageWeb, :live_view
 
+  require Logger
+
   alias VirtualStage.{Accounts, Billing, Integrations, RouteCatalog, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
   alias VirtualStageWeb.TravelerLive.SeatSelectorComponent
@@ -325,7 +327,9 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
            })}
 
         true ->
-          case Transit.request_booking(socket.assigns.user, payment.trip_id, params) do
+          Logger.info("[PAY] stage fee requested source=#{source}")
+
+          case safe_request_booking(socket.assigns.user, payment.trip_id, params) do
             {:ok, {:pending_driver, booking}} ->
               {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
 
@@ -358,6 +362,13 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                  socket.assigns.payment
                  | error:
                      "M-Pesa is not configured on this deployment. Choose Vroom coins or pay from your wallet."
+               })}
+
+            {:error, :payment_request_failed} ->
+              {:noreply,
+               assign(socket, :payment, %{
+                 socket.assigns.payment
+                 | error: "Could not start M-Pesa payment. Check your connection and try again."
                })}
 
             {:error, _reason} ->
@@ -405,6 +416,23 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   def handle_event("goto", %{"screen" => screen}, socket) do
     {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  end
+
+  defp safe_request_booking(user, trip_id, params) do
+    try do
+      Transit.request_booking(user, trip_id, params)
+    rescue
+      error ->
+        Logger.error(
+          "[PAY] stage fee crashed: #{Exception.format(:error, error, __STACKTRACE__)}"
+        )
+
+        {:error, :payment_request_failed}
+    catch
+      kind, reason ->
+        Logger.error("[PAY] stage fee failed: #{inspect({kind, reason})}")
+        {:error, :payment_request_failed}
+    end
   end
 
   defp nav_path("explore", _), do: "/explore"

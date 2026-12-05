@@ -110,6 +110,20 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert booking.payment_source == :mpesa_stk
   end
 
+  test "clicking Lipa Na M-Pesa goes to the ride screen",
+       %{conn: conn, traveler: traveler, trip: trip} do
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    render_click(view, "match")
+    render_click(view, "select_seat", %{"seat" => "front_left"})
+    render_click(view, "confirm_seats")
+
+    assert {:error, {:live_redirect, %{to: "/rides/" <> _}}} =
+             view
+             |> element("#pay-stage-fee-button")
+             |> render_click()
+  end
+
   test "wallet and Vroom coins stay available with zero balance",
        %{conn: conn, trip: trip} do
     traveler =
