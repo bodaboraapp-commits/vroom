@@ -65,6 +65,12 @@ defmodule VirtualStageWeb.AuthLiveTest do
     assert has_element?(view, "#firebase-rider-login [data-firebase-phone]")
     assert html =~ "Continue with your phone"
     refute has_element?(view, "#phone-form")
+    assert has_element?(view, "#firebase-rider-login [data-firebase-agree][required]")
+
+    assert has_element?(
+             view,
+             "#firebase-rider-login [data-firebase-step='phone'] [data-firebase-agree]"
+           )
   end
 
   test "Firebase can fall back to an SMS code for the typed number", %{conn: conn} do

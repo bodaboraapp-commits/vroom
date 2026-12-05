@@ -53,7 +53,9 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ driver.full_name
     assert html =~ vehicle.make_model
     assert html =~ vehicle.license_plate
-    assert html =~ "Full contact details unlock"
+    assert html =~ "Stage fee received"
+    assert html =~ "Call driver"
+    assert html =~ driver.phone_number
   end
 
   test "a pending M-Pesa payment shows the animated STK waiting state", %{conn: conn} do

@@ -415,7 +415,7 @@ defmodule VirtualStageWeb.RideLive.Active do
   # and is encouraged to agree the fuel share directly with them. The platform
   # fee is already paid; off-platform arrangements are the users' responsibility.
   defp driver_contact(booking, :traveler)
-       when booking.status in [:accepted, :in_transit, :completed] do
+       when booking.status in [:pending_driver, :accepted, :in_transit, :completed] do
     driver = booking.trip.driver
     vehicle = booking.trip.vehicle
 
@@ -613,7 +613,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
           <div
             :if={@role == :traveler}
-            class="mt-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200"
+            class="mt-4 border-t border-slate-200 pt-4"
           >
             <div class="flex items-center justify-between gap-2">
               <p class="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
@@ -662,10 +662,32 @@ defmodule VirtualStageWeb.RideLive.Active do
               </div>
             </div>
 
-            <p class="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
-              <.icon name="hero-lock-closed" class="mt-0.5 size-3.5 shrink-0" />
-              Full contact details unlock when the driver accepts your booking.
+            <p class="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-emerald-700">
+              <.icon name="hero-check-circle" class="mt-0.5 size-3.5 shrink-0" />
+              Stage fee received. Contact the driver to agree your pickup while you wait.
             </p>
+
+            <div :if={@driver_contact} class="mt-3 space-y-2">
+              <a
+                href={"tel:" <> @driver_contact.phone}
+                class="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-slate-50"
+              >
+                <span class="flex items-center gap-2">
+                  <.icon name="hero-phone" class="size-4 text-brand-cyan" /> Call driver
+                </span>
+                <span class="tabular-nums text-muted">{@driver_contact.phone}</span>
+              </a>
+              <a
+                :if={@driver_contact.pochi_phone}
+                href={"tel:" <> @driver_contact.pochi_phone}
+                class="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-slate-50"
+              >
+                <span class="flex items-center gap-2">
+                  <.icon name="hero-banknotes" class="size-4 text-brand-cyan" /> Lipa na Pochi
+                </span>
+                <span class="tabular-nums text-muted">{@driver_contact.pochi_phone}</span>
+              </a>
+            </div>
           </div>
         </div>
 
@@ -689,7 +711,7 @@ defmodule VirtualStageWeb.RideLive.Active do
           <div class="p-5">
             <div class="flex items-center justify-between gap-3">
               <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
-                Driver confirmed
+                {if @booking.status == :pending_driver, do: "Driver contact", else: "Driver confirmed"}
               </p>
               <span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/25">
                 Accepted

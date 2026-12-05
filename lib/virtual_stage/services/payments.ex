@@ -89,7 +89,8 @@ defmodule VirtualStage.Services.Payments.Daraja do
        %{
          checkout_request_id: body["CheckoutRequestID"],
          merchant_request_id: body["MerchantRequestID"],
-         customer_message: body["CustomerMessage"]
+         customer_message: body["CustomerMessage"],
+         response_payload: body
        }}
     end
   end
@@ -205,16 +206,39 @@ defmodule VirtualStage.Services.Payments.Daraja do
       {:ok, %{status: 200, body: %{"ResponseCode" => "0"} = body}} ->
         {:ok, body}
 
-      {:ok, %{status: 200, body: body}} ->
-        Logger.error("[M-PESA] STK rejected: #{inspect(body)}")
-        {:error, {:stk_rejected, body["errorMessage"] || body["ResponseDescription"]}}
+      {:ok, %{status: status, body: body}} when is_map(body) ->
+        Logger.error("[M-PESA] STK rejected (#{status}): #{inspect(body)}")
 
-      {:ok, other} ->
-        Logger.error("[M-PESA] STK request failed: #{inspect(other)}")
-        {:error, :stk_failed}
+        {:error,
+         {:stk_rejected,
+          %{
+            http_status: status,
+            error_code: body["errorCode"] || body["ResponseCode"] || to_string(status),
+            error_message: body["errorMessage"] || body["ResponseDescription"] || "STK rejected",
+            request_id: body["requestId"] || body["MerchantRequestID"],
+            response_payload: body
+          }}}
+
+      {:ok, %{status: status, body: body}} ->
+        Logger.error("[M-PESA] STK request failed (#{status}): #{inspect(body)}")
+
+        {:error,
+         {:stk_failed,
+          %{
+            http_status: status,
+            error_code: to_string(status),
+            error_message: to_string(body)
+          }}}
 
       {:error, reason} ->
-        {:error, reason}
+        Logger.error("[M-PESA] STK request error: #{inspect(reason)}")
+
+        {:error,
+         {:stk_failed,
+          %{
+            error_code: "transport",
+            error_message: inspect(reason)
+          }}}
     end
   end
 end

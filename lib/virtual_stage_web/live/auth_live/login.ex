@@ -175,6 +175,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
             <PC.brand_mark class="size-11 text-brand-cyan-deep lg:size-14" />
             <VirtualStageWeb.BrandComponents.wordmark class="text-xl text-white lg:text-2xl" />
           </div>
+
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             Kenya · commuter rider share
           </span>
@@ -183,6 +184,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
         <h1 class="mt-6 font-display text-3xl leading-tight font-extrabold tracking-tight text-white lg:mt-10 lg:max-w-[520px] lg:text-5xl">
           Split the fuel.<br />Keep the good company.
         </h1>
+
         <p class="mt-2 max-w-[300px] text-sm leading-snug text-white/85 lg:mt-5 lg:max-w-[440px] lg:text-base lg:leading-relaxed">
           Swipe through verified drivers on your route, pick your exact seat
           and pay the driver directly at the stage.
@@ -195,12 +197,14 @@ defmodule VirtualStageWeb.AuthLive.Login do
             </span>
             Smile ID selfie verification and 4-digit handshake PINs.
           </li>
+
           <li class="flex items-start gap-3">
             <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/20">
               <.icon name="hero-map" class="size-3.5" />
             </span>
             PostGIS route matching across 19 Nairobi stages.
           </li>
+
           <li class="flex items-start gap-3">
             <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/20">
               <.icon name="hero-lock-closed" class="size-3.5" />
@@ -223,9 +227,11 @@ defmodule VirtualStageWeb.AuthLive.Login do
               <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                 Step 1 of 2
               </p>
+
               <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
                 Enter your phone number
               </h2>
+
               <p class="mt-1 text-sm text-muted">
                 We will text you a 6 digit code. Your number is only shared with a
                 driver after a confirmed match.
@@ -240,6 +246,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
                     <span class="grid h-6 w-7 place-items-center rounded-md bg-brand-cyan-soft text-[10px] font-extrabold tracking-[0.06em] text-brand-cyan-deep">
                       KE
                     </span>
+
                     <span class="font-display text-sm font-bold tabular-nums text-brand-slate">
                       +254
                     </span>
@@ -269,18 +276,6 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 Send me a code
               </button>
             </form>
-
-            <label class="mt-4 flex items-start justify-center gap-2 text-center text-xs leading-relaxed text-muted">
-              <input
-                type="checkbox"
-                class="mt-0.5 size-3.5 shrink-0 rounded border-slate-300 text-brand-slate focus:ring-2 focus:ring-brand-cyan/30"
-                aria-label="Agree to travel safely and pay the driver directly"
-              />
-              <span>
-                By continuing you agree to travel safely, verify the number plate at
-                the stage and pay fuel share directly to the Driver.
-              </span>
-            </label>
           </div>
 
           <div :if={@auth_mode == :otp and @step == :otp} class="space-y-5">
@@ -288,9 +283,11 @@ defmodule VirtualStageWeb.AuthLive.Login do
               <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                 Step 2 of 2
               </p>
+
               <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
                 Enter the 6 digit code
               </h2>
+
               <p class="mt-1 text-sm text-muted">
                 Sent to <span class="font-semibold text-brand-slate">{@phone}</span>.
               </p>
@@ -317,7 +314,6 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 class="min-h-16 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-center font-display text-2xl font-bold tracking-[0.4em] text-brand-slate placeholder:tracking-[0.4em] focus:border-brand-cyan focus:ring-0"
                 required
               />
-
               <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
 
               <button
@@ -337,6 +333,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
               >
                 Use another number
               </button>
+
               <button
                 type="button"
                 phx-click="resend"
@@ -358,12 +355,13 @@ defmodule VirtualStageWeb.AuthLive.Login do
               <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                 Secure rider sign in
               </p>
+
               <h2 class="mt-1 font-display text-xl font-bold text-brand-slate">
                 Continue with your phone
               </h2>
+
               <p class="mt-1 text-sm text-muted">
-                We verify your number with Firebase. Your number is only shared with a
-                driver after a confirmed match.
+                Your number is only shared with a driver after a confirmed match.
               </p>
             </div>
 
@@ -375,6 +373,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
                     <span class="grid h-6 w-7 place-items-center rounded-md bg-brand-cyan-soft text-[10px] font-extrabold tracking-[0.06em] text-brand-cyan-deep">
                       KE
                     </span>
+
                     <span class="font-display text-sm font-bold tabular-nums text-brand-slate">
                       +254
                     </span>
@@ -392,11 +391,30 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 </div>
               </label>
 
+              <label
+                data-firebase-agree-wrap
+                class="flex items-start gap-2.5 rounded-2xl bg-app-mist p-3 text-xs leading-relaxed text-muted ring-1 ring-slate-200"
+              >
+                <input
+                  type="checkbox"
+                  data-firebase-agree
+                  required
+                  aria-required="true"
+                  aria-label="Agree to travel safely and pay the driver directly"
+                  class="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-brand-slate focus:ring-2 focus:ring-brand-cyan/30"
+                />
+                <span>
+                  By continuing you agree to travel safely, verify the number plate at
+                  the stage and pay fuel share directly to the Driver.
+                </span>
+              </label>
+
               <p data-firebase-error class="hidden text-sm font-medium text-rose-600"></p>
 
               <button
                 type="button"
                 data-firebase-send
+                disabled
                 class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98] disabled:opacity-50"
               >
                 Send me a verification code
@@ -408,9 +426,11 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                   Step 2 of 2
                 </p>
+
                 <h3 class="mt-1 font-display text-lg font-bold text-brand-slate">
                   Enter the 6 digit code
                 </h3>
+
                 <p class="mt-1 text-sm text-muted">
                   Sent to <span data-firebase-phone-label class="font-semibold text-brand-slate">your number</span>.
                 </p>
@@ -427,7 +447,6 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 aria-label="Verification code"
                 class="min-h-16 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-center font-display text-2xl font-bold tracking-[0.4em] text-brand-slate placeholder:tracking-[0.4em] focus:border-brand-cyan focus:ring-0"
               />
-
               <p data-firebase-error class="hidden text-sm font-medium text-rose-600"></p>
 
               <button
@@ -447,28 +466,9 @@ defmodule VirtualStageWeb.AuthLive.Login do
               </button>
             </div>
 
-            <button
-              type="button"
-              data-firebase-sms
-              class="min-h-11 w-full rounded-full text-sm font-semibold text-brand-cyan-deep underline decoration-brand-cyan/40 underline-offset-4"
-            >
-              Trouble with Firebase? Use an SMS code instead
-            </button>
-
             <p data-firebase-status class="text-center text-xs font-medium text-muted"></p>
-            <div data-recaptcha-container class="mt-3 flex justify-center"></div>
 
-            <label class="mt-4 flex items-start justify-center gap-2 text-center text-xs leading-relaxed text-muted">
-              <input
-                type="checkbox"
-                class="mt-0.5 size-3.5 shrink-0 rounded border-slate-300 text-brand-slate focus:ring-2 focus:ring-brand-cyan/30"
-                aria-label="Agree to travel safely and pay the driver directly"
-              />
-              <span>
-                By continuing you agree to travel safely, verify the number plate at
-                the stage and pay fuel share directly to the Driver.
-              </span>
-            </label>
+            <div data-recaptcha-container class="mt-3 flex justify-center"></div>
           </div>
 
           <div class="mt-6 flex items-center justify-center gap-2 text-xs text-muted">

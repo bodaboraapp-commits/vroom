@@ -146,7 +146,7 @@ defmodule VirtualStageWeb.WebhookController do
             |> json(%{ResultCode: 1, ResultDesc: "Retry"})
         end
       else
-        Billing.fail_checkout(checkout_request_id)
+        Billing.fail_checkout(checkout_request_id, callback)
         json(conn, %{ResultCode: 0, ResultDesc: "Failed checkout recorded"})
       end
     end
