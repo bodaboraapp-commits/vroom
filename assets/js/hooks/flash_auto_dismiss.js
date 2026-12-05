@@ -1,8 +1,7 @@
-// Auto-dismiss flash toasts after 3 seconds. LiveView can re-render the toast
-// without remounting it, so only restart the timer when the message itself
-// changes — a generic parent update must not keep the toast alive forever.
+// LiveView flash toasts drop down from the top notification area, stay for
+// 3 seconds, then retract up before the server flash is cleared.
 const DISMISS_AFTER_MS = 3000
-const FADE_MS = 200
+const RETRACT_MS = 320
 
 const FlashAutoDismiss = {
   mounted() {
@@ -16,7 +15,7 @@ const FlashAutoDismiss = {
     if (message !== this.message) {
       this.message = message
       this.clearTimers()
-      this.show()
+      this.replay()
       this.scheduleDismiss()
     }
   },
@@ -34,23 +33,22 @@ const FlashAutoDismiss = {
     window.clearTimeout(this.clearTimer)
   },
 
-  show() {
-    this.el.style.transition = "none"
-    this.el.style.opacity = "1"
-    this.el.style.transform = "translateY(0)"
+  replay() {
+    this.el.classList.remove("flash-out")
+    this.el.style.animation = "none"
+    void this.el.offsetWidth
+    this.el.style.animation = ""
   },
 
   scheduleDismiss() {
     this.hideTimer = window.setTimeout(() => {
-      this.el.style.transition = `opacity ${FADE_MS}ms ease, transform ${FADE_MS}ms ease`
-      this.el.style.opacity = "0"
-      this.el.style.transform = "translateY(-4px)"
+      this.el.classList.add("flash-out")
 
       this.clearTimer = window.setTimeout(() => {
         if (this.el.isConnected) {
           this.pushEvent("lv:clear-flash", {key: this.el.dataset.flashKind})
         }
-      }, FADE_MS)
+      }, RETRACT_MS)
     }, DISMISS_AFTER_MS)
   },
 }

@@ -481,7 +481,7 @@ defmodule VirtualStageWeb.Layouts do
           role="status"
           data-flash-auto-dismiss
           class={[
-            "animate-toast pointer-events-auto flex w-full max-w-[390px] items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-float",
+            "flash-toast pointer-events-auto flex w-full max-w-[390px] items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-float",
             kind == :error && "bg-rose-600 text-white",
             kind == :info && "bg-callout-navy text-white"
           ]}

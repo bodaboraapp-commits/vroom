@@ -25,7 +25,7 @@ defmodule VirtualStageWeb.UiFlash do
         phx-hook="FlashAutoDismiss"
         data-flash-kind={kind}
         class={[
-          "pointer-events-auto rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg transition",
+          "flash-toast pointer-events-auto rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg",
           kind == :info && "bg-brand-slate text-white",
           kind == :error && "bg-rose-600 text-white"
         ]}

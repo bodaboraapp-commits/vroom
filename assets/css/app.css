@@ -183,6 +183,56 @@
   }
 }
 
+/* Top notification dropdown: slide down, hold for 3 seconds (JS timer), then
+   retract back up. CSS animations run even before the LiveView hook attaches. */
+@keyframes flash-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-130%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes flash-retract {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-130%);
+  }
+}
+
+.flash-toast {
+  animation: flash-drop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.flash-toast.flash-out {
+  animation: flash-retract 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-toast,
+  .flash-toast.flash-out {
+    animation: none;
+  }
+
+  .flash-toast {
+    opacity: 1;
+    transform: none;
+  }
+
+  .flash-toast.flash-out {
+    opacity: 0;
+    transform: none;
+  }
+}
+
 @keyframes drift {
   0%,
   100% {
@@ -486,4 +536,120 @@ input.phx-click-loading {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * PWA environment adaptations
+ *
+ * The installed app is the same full-feature web app. These rules only remove
+ * decorative cost on slow connections / low-spec phones; no route, form,
+ * LiveView, payment or permission flow is hidden by them.
+ * ------------------------------------------------------------------------- */
+
+.pwa-connection-banner {
+  position: fixed;
+  top: max(env(safe-area-inset-top), 0.75rem);
+  left: 50%;
+  z-index: 120;
+  display: flex;
+  width: min(calc(100% - 1.5rem), 26rem);
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.55rem 0.65rem 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-brand-cyan) 24%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, white 94%, transparent);
+  box-shadow: 0 14px 40px -18px rgba(15, 23, 42, 0.4);
+  color: var(--color-brand-slate);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+}
+
+.pwa-connection-banner[hidden] {
+  display: none !important;
+}
+
+.pwa-connection-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-brand-cyan);
+}
+
+.pwa-connection-banner[data-tone="offline"] .pwa-connection-dot {
+  background: #e11d48;
+}
+
+.pwa-connection-banner[data-tone="slow"] .pwa-connection-dot {
+  background: #d97706;
+  animation: pwa-banner-pulse 1.8s ease-in-out infinite;
+}
+
+.pwa-connection-banner[data-tone="online"] .pwa-connection-dot {
+  background: #059669;
+}
+
+.pwa-connection-message {
+  min-width: 0;
+  flex: 1;
+}
+
+.pwa-connection-retry {
+  min-height: 2rem;
+  flex: none;
+  border-radius: 999px;
+  padding: 0 0.75rem;
+  background: var(--color-brand-cyan);
+  color: white;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.pwa-connection-banner[data-tone="online"] .pwa-connection-retry,
+.pwa-connection-banner[data-tone="slow"] .pwa-connection-retry {
+  display: none;
+}
+
+@keyframes pwa-banner-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Low-spec phones keep the layout, but drop expensive paint effects. */
+html[data-device="low-end"] .animate-ping,
+html[data-device="low-end"] .animate-spin,
+html[data-device="low-end"] .animate-pulse {
+  animation: none !important;
+}
+
+html[data-device="low-end"] .backdrop-blur,
+html[data-device="low-end"] .backdrop-blur-sm,
+html[data-device="low-end"] .backdrop-blur-md,
+html[data-device="low-end"] .backdrop-blur-lg,
+html[data-device="low-end"] .backdrop-blur-xl,
+html[data-device="low-end"] .pwa-connection-banner {
+  backdrop-filter: none;
+}
+
+html[data-device="low-end"] .shadow-2xl,
+html[data-device="low-end"] .shadow-xl,
+html[data-device="low-end"] .shadow-lg {
+  box-shadow: 0 8px 22px -18px rgba(15, 23, 42, 0.35);
+}
+
+/* Data-saver connections: decorative-only blocks opt out; functional UI stays. */
+html[data-network="slow"] [data-pwa-heavy],
+html[data-save-data="true"] [data-pwa-heavy] {
+  display: none !important;
+}
+
+html[data-network="slow"] .pwa-connection-banner,
+html[data-save-data="true"] .pwa-connection-banner {
+  backdrop-filter: none;
 }
