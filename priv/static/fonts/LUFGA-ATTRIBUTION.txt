@@ -1,0 +1,6 @@
+﻿Lufga typeface
+==============
+Source: @octaviaflow/fonts npm package v3.0.18 (fonts/lufga)
+Package license: Apache-2.0
+Self-hosted weights: 400, 500, 600, 700, 800, 900 (normal only)
+Used for Virtual Stage display/heading typography (Lufga Bold 700 / ExtraBold 800).

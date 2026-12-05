@@ -22,6 +22,8 @@ defmodule VirtualStageWeb.UiFlash do
         :for={kind <- [:info, :error]}
         :if={message = Phoenix.Flash.get(@flash, kind)}
         id={"vs-flash-#{kind}"}
+        phx-hook="FlashAutoDismiss"
+        data-flash-kind={kind}
         class={[
           "pointer-events-auto rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg transition",
           kind == :info && "bg-brand-slate text-white",

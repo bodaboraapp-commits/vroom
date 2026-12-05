@@ -14,6 +14,8 @@ defmodule VirtualStageWeb.PreviewLiveTest do
 
       render_click(view, "goto", %{"screen" => "explore"})
       assert has_element?(view, "#ai-search-form")
+      assert has_element?(view, "#ai-search-form #ai_query")
+      assert has_element?(view, "#ai-search-form button[aria-label='Search with AI']")
     end
 
     test "traveler journey: swipe → seat → handshake → Lipa na Pochi", %{conn: conn} do

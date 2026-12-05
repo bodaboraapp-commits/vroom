@@ -64,8 +64,7 @@ defmodule VirtualStage.Services.Routing.GoogleDirections do
 
   @impl true
   def route(origin, destination) do
-    config = Application.get_env(:virtual_stage, :google_maps, [])
-    key = config[:api_key]
+    key = VirtualStage.Integrations.google_maps_api_key()
 
     if key in [nil, ""] do
       VirtualStage.Services.Routing.Offline.route(origin, destination)

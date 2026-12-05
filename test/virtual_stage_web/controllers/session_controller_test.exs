@@ -139,4 +139,30 @@ defmodule VirtualStageWeb.SessionControllerTest do
     assert get_session(conn, "role") == "traveler"
     assert redirected_to(conn) in ["/explore", "/onboarding?role=traveler"]
   end
+
+  test "signing out clears the session and role and cannot be cached", %{conn: conn} do
+    user = Fixtures.user!()
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "traveler"})
+      |> get("/logout")
+
+    assert redirected_to(conn) == "/login"
+    refute get_session(conn, "user_id")
+    refute get_session(conn, "role")
+    assert get_resp_header(conn, "cache-control") == ["no-store, max-age=0"]
+  end
+
+  test "signing out an admin returns them to the login screen", %{conn: conn} do
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => admin.id})
+      |> get("/logout")
+
+    assert redirected_to(conn) == "/login"
+    refute get_session(conn, "user_id")
+  end
 end

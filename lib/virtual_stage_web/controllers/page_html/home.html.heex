@@ -77,15 +77,15 @@
             <a
               href="#safety"
               class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
-            >Safety</a>
+            >AI &amp; Safety</a>
             <a
-              href="#ai"
+              href="#carbon"
               class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
-            >AI copilot</a>
+            >Carbon</a>
             <a
               href="#pricing"
               class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
-            >Fees</a>
+            >Stage Fees</a>
             <a
               href="#faq"
               class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
@@ -151,15 +151,15 @@
                 <a
                   href="#safety"
                   class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
-                >Safety</a>
+                >AI &amp; Safety</a>
                 <a
-                  href="#ai"
+                  href="#carbon"
                   class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
-                >AI copilot</a>
+                >Carbon</a>
                 <a
                   href="#pricing"
                   class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
-                >Fees</a>
+                >Stage Fees</a>
                 <a
                   href="#faq"
                   class="rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-slate hover:bg-mist"
@@ -235,18 +235,18 @@
 
         <div class="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:px-8 lg:pt-20 lg:pb-24">
           <div class="max-w-xl">
-            <p class="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-white/30">
+            <p class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/30">
               <.icon name="hero-map-pin" class="size-3.5" /> Built for Nairobi commuter routes
             </p>
 
-            <h1 class="mt-5 font-display text-[2.65rem] leading-[1.02] font-extrabold tracking-tight text-brand-slate sm:text-6xl lg:text-7xl">
+            <h1 class="mt-5 font-display text-[2.65rem] leading-[1.02] font-extrabold tracking-tight text-white sm:text-6xl lg:text-7xl">
               {@content["hero_headline_1"] || "Share the road."}<br />{@content["hero_headline_2"] ||
                 "Split the fare."}
             </h1>
 
-            <p class="mt-5 max-w-lg text-base leading-relaxed text-brand-slate/80 sm:text-lg">
+            <p class="mt-5 max-w-lg text-base leading-relaxed text-white/85 sm:text-lg">
               {@content["hero_subheadline"] ||
-                "Match with verified drivers on your route, pick your exact seat, and pay the driver directly with Lipa na Pochi. Vroom never holds your fuel money — only a flat stage fee keeps the platform running."}
+                "Find a verified driver on your route, choose your seat, and pay the driver directly when you meet. Vroom keeps only one small flat fee — never your fuel money."}
             </p>
 
             <div class="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -265,48 +265,48 @@
               </a>
             </div>
 
-            <ul class="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-brand-slate/75">
+            <ul class="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-white/90">
               <li class="flex items-center gap-1.5">
-                <.icon name="hero-shield-check" class="size-4" /> KYC-verified drivers
+                <.icon name="hero-shield-check" class="size-4" /> ID-verified drivers
               </li>
               <li class="flex items-center gap-1.5">
-                <.icon name="hero-key" class="size-4" /> 4-digit handshake PIN
+                <.icon name="hero-key" class="size-4" /> 4-digit meet-up code
               </li>
               <li class="flex items-center gap-1.5">
-                <.icon name="hero-lock-closed" class="size-4" /> Zero escrow
+                <.icon name="hero-lock-closed" class="size-4" /> Pay the driver directly
               </li>
             </ul>
 
             <dl class="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
+              <div class="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/25">
+                <dt class="text-[11px] font-semibold tracking-wide text-white/70 uppercase">
                   Stages
                 </dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                <dd class="font-display text-2xl font-bold tabular-nums text-white">
                   {@stats.stages}
                 </dd>
               </div>
-              <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
+              <div class="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/25">
+                <dt class="text-[11px] font-semibold tracking-wide text-white/70 uppercase">
                   Routes
                 </dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                <dd class="font-display text-2xl font-bold tabular-nums text-white">
                   {@stats.corridors}
                 </dd>
               </div>
-              <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
-                  Match radius
+              <div class="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/25">
+                <dt class="text-[11px] font-semibold tracking-wide text-white/70 uppercase">
+                  Pickup range
                 </dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                <dd class="font-display text-2xl font-bold tabular-nums text-white">
                   {@stats.radius}
                 </dd>
               </div>
-              <div class="rounded-2xl bg-white/25 px-4 py-3 ring-1 ring-white/30">
-                <dt class="text-[11px] font-semibold tracking-wide text-brand-slate/65 uppercase">
-                  Driver window
+              <div class="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/25">
+                <dt class="text-[11px] font-semibold tracking-wide text-white/70 uppercase">
+                  Reply time
                 </dt>
-                <dd class="font-display text-2xl font-bold tabular-nums text-brand-slate">
+                <dd class="font-display text-2xl font-bold tabular-nums text-white">
                   {@stats.driver_window}
                 </dd>
               </div>
@@ -383,15 +383,14 @@
       <section id="how" class="scroll-mt-32 bg-canvas py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="max-w-2xl">
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
-              How it works
-            </p>
+            <.section_badge label="How it works" icon="hero-map" tone={:cyan} />
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               From your stage to your seat in three taps.
             </h2>
             <p class="mt-3 text-base leading-relaxed text-slate-600">
-              No phone calls, no haggling at the stage, no cash surprises. You swipe,
-              pick a seat, and the platform handles the match and the meetup PIN.
+              No unverified drivers, no haggling at the roadside, no cash surprises. Find
+              your ride, pick a seat, and meet your driver with a code that keeps
+              everyone honest.
             </p>
           </div>
 
@@ -407,9 +406,9 @@
                 Find your route
               </h3>
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                Search by pickup, drop-off, date and passenger count — or type
-                “women-only ride from Kahawa to Westlands tomorrow at 7:30” and let
-                the AI parser fill the filters.
+                Tell us your pickup, drop-off, date and seats — or just type
+                “women-only ride from Kahawa to Westlands tomorrow at 7:30” the way
+                you would say it.
               </p>
             </article>
 
@@ -424,9 +423,8 @@
                 Swipe, pick a seat, pay the fee
               </h3>
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                Verified drivers appear as swipe cards. Match, choose your exact
-                seat on the right-hand-drive map, and pay the flat stage fee from
-                credits, wallet or M-Pesa.
+                Swipe through ID-verified drivers. Choose your exact seat, then
+                pay the small Vroom booking fee from credits, wallet or M-Pesa.
               </p>
             </article>
 
@@ -438,12 +436,12 @@
                 <span class="font-display text-xs font-bold tracking-[0.16em] text-muted uppercase">Step 3</span>
               </div>
               <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">
-                Meet, verify, pay Pochi
+                Meet, check the code, pay
               </h3>
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                At the stage, read your 4-digit PIN to the driver. The payment card
-                unlocks only after the PIN is verified — then pay the fuel share
-                straight to their Lipa na Pochi.
+                At the stage, share your 4-digit code with the driver. Only then
+                does the payment card open, so you can send the fuel share straight
+                to the driver — no middleman holding your money.
               </p>
             </article>
           </div>
@@ -455,15 +453,14 @@
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div class="max-w-2xl">
-              <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
-                Routes
-              </p>
+              <.section_badge label="Routes" icon="hero-map-pin" tone={:cyan} />
               <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
                 Nineteen named stages. Six busy routes.
               </h2>
               <p class="mt-3 text-base leading-relaxed text-slate-600">
                 Every stage is a real, well-lit pickup point on a Nairobi commuter
-                route, matched with PostGIS within 1.5 km of the driver's path.
+                route — matched to drivers passing within 1.5 km, so you are never
+                far from a seat.
               </p>
             </div>
             <a
@@ -509,15 +506,13 @@
       <section id="safety" class="scroll-mt-32 bg-canvas py-16 lg:py-24">
         <div class="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-16 lg:px-8">
           <div>
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
-              Trust &amp; safety
-            </p>
+            <.section_badge label="Trust & safety" icon="hero-shield-check" tone={:emerald} />
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               High trust by design, not by luck.
             </h2>
             <p class="mt-3 text-base leading-relaxed text-slate-600">
-              Carpooling with strangers only works when identity, payment and the
-              physical meetup are verifiable. Each layer is built into the ride.
+              Rider sharing with strangers works when everyone knows who they are
+              meeting. Identity, payment and the meet-up are built into every ride.
             </p>
 
             <ul class="mt-6 space-y-3">
@@ -526,8 +521,8 @@
                   <.icon name="hero-check" class="size-3.5" />
                 </span>
                 <p class="text-sm leading-relaxed text-slate-600">
-                  <span class="font-semibold text-brand-slate">Verified drivers only.</span>
-                  Selfie + ID matching via Smile ID before a driver can list a stage.
+                  <span class="font-semibold text-brand-slate">ID-checked drivers only.</span>
+                  Every driver passes a live selfie and ID check before listing a stage.
                 </p>
               </li>
               <li class="flex items-start gap-3">
@@ -535,8 +530,8 @@
                   <.icon name="hero-check" class="size-3.5" />
                 </span>
                 <p class="text-sm leading-relaxed text-slate-600">
-                  <span class="font-semibold text-brand-slate">Zero escrow.</span>
-                  Fuel money never touches our servers; you pay the driver's Pochi directly.
+                  <span class="font-semibold text-brand-slate">Pay the driver directly.</span>
+                  Fuel money never touches Vroom — you pay the driver at the stage.
                 </p>
               </li>
               <li class="flex items-start gap-3">
@@ -545,7 +540,7 @@
                 </span>
                 <p class="text-sm leading-relaxed text-slate-600">
                   <span class="font-semibold text-brand-slate">Automatic refunds.</span>
-                  If a driver declines or misses the 15-minute window, your fee returns to your wallet.
+                  If a driver declines or misses the 15-minute window, your booking fee returns to your wallet.
                 </p>
               </li>
             </ul>
@@ -556,10 +551,12 @@
               <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <.icon name="hero-identification" class="size-5" />
               </span>
-              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">Selfie KYC</h3>
+              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">
+                ID-checked drivers
+              </h3>
               <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-                Liveness selfie matched to a National ID or driving licence, with an
-                HMAC-verified webhook to keep the badge honest.
+                Every driver passes a live selfie and ID check before they can list
+                a seat — so you know who is picking you up.
               </p>
             </article>
             <article class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
@@ -567,21 +564,21 @@
                 <.icon name="hero-key" class="size-5" />
               </span>
               <h3 class="mt-3 font-display text-base font-bold text-brand-slate">
-                4-digit handshake
+                4-digit meet-up code
               </h3>
               <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-                The driver never sees your PIN until you read it at the stage. Five
-                wrong attempts trigger an AI dispute dossier for review.
+                Share your code at the stage to start the ride. Five wrong attempts
+                flag the trip for our team.
               </p>
             </article>
             <article class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
               <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <.icon name="hero-chat-bubble-left-right" class="size-5" />
               </span>
-              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">Guarded chat</h3>
+              <h3 class="mt-3 font-display text-base font-bold text-brand-slate">Private chat</h3>
               <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-                AI masks phone and Pochi numbers in trip chat until the PIN is
-                verified, so nobody can cut the platform fee before meeting.
+                Phone and payment numbers stay hidden until you meet, so the match
+                happens at the stage — not in someone's DMs.
               </p>
             </article>
             <article class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
@@ -589,11 +586,11 @@
                 <.icon name="hero-map-pin" class="size-5" />
               </span>
               <h3 class="mt-3 font-display text-base font-bold text-brand-slate">
-                Live tracking
+                Share your trip
               </h3>
               <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-                Share a private tracking link with a family member; the map updates
-                from the driver's GPS while the ride is in transit.
+                Send a private live-tracking link to family while you are on the
+                road, so someone always knows where you are.
               </p>
             </article>
           </div>
@@ -604,29 +601,27 @@
       <section id="ai" class="scroll-mt-32 bg-callout-navy py-16 text-white lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="max-w-2xl">
-            <p class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-brand-cyan uppercase">
-              <.icon name="hero-sparkles" class="size-4" /> AI copilot
-            </p>
+            <.section_badge label="Smart commute" icon="hero-sparkles" tone={:glass} />
             <h2 class="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Eight AI features that quietly make the commute smoother.
+              Helpful automation that quietly makes the commute smoother.
             </h2>
             <p class="mt-3 text-base leading-relaxed text-white/65">
-              Every AI call returns structured JSON, runs with a strict timeout, and
-              falls back to local heuristics. AI never blocks a booking, payment or
-              meetup — it just makes the right choice easier.
+              Ask in your own words, get a fair fuel split, and keep your details
+              private. Vroom's smart features work in the background — they never
+              slow down a booking.
             </p>
           </div>
 
           <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <%= for {icon, title, copy} <- [
-              {"hero-sparkles", "Fuel-split advisor", "Suggests a fair KES split range and safe landmarks for the route."},
-              {"hero-map-pin", "Natural language search", "Parses “women-only ride from Kahawa to Westlands tomorrow” into filters."},
-              {"hero-shield-check", "Anti-bypass chat guard", "Masks phone and Pochi numbers until the handshake PIN is verified."},
-              {"hero-check-badge", "Review summariser", "Turns recent rider reviews into one honest trust line per driver."},
-              {"hero-clock", "Demand digest", "Daily route demand vs supply gap report for the operations team."},
-              {"hero-identification", "Vehicle scan", "Reads make, model, colour and plate from a driver's car photo."},
-              {"hero-chat-bubble-left-right", "WhatsApp copy", "Generates a shareable trip message for the route WhatsApp group."},
-              {"hero-lock-closed", "Dispute dossier", "Compiles PIN locks and GPS anomalies into a reviewable timeline."}
+              {"hero-sparkles", "Fair fuel split", "Suggests a fair fuel share and a safe meeting point for your route."},
+              {"hero-map-pin", "Just ask", "Type “women-only ride from Kahawa to Westlands tomorrow” and Vroom finds it."},
+              {"hero-shield-check", "Private until you meet", "Phone and payment details stay hidden until your meet-up code is checked."},
+              {"hero-check-badge", "Trust at a glance", "Recent rider reviews become one honest line about each driver."},
+              {"hero-clock", "Demand insights", "Shows the team where commuters need more drivers."},
+              {"hero-identification", "Quick vehicle checks", "A photo confirms the car, colour and plate before the trip goes live."},
+              {"hero-chat-bubble-left-right", "Easy trip sharing", "Creates a ready-to-send message for your route WhatsApp group."},
+              {"hero-lock-closed", "Faster dispute reviews", "Pulls the right trip details into one timeline when something goes wrong."}
             ] do %>
               <article class="rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
                 <span class="grid size-9 place-items-center rounded-xl bg-brand-cyan/15 text-brand-cyan">
@@ -640,25 +635,137 @@
         </div>
       </section>
 
+      <%!-- ============================= CARBON ============================= --%>
+      <section
+        id="carbon"
+        class="scroll-mt-32 border-y border-emerald-100 bg-emerald-50/60 py-16 lg:py-24"
+      >
+        <div class="mx-auto grid w-full max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16 lg:px-8">
+          <div>
+            <.section_badge label="Carbon &amp; climate" carbon tone={:emerald} />
+            <h2 class="mt-5 font-display text-3xl font-extrabold tracking-tight text-brand-slate sm:text-4xl">
+              Every shared seat is a small climate win.
+            </h2>
+            <p class="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
+              Road transport is a growing share of Nairobi's emissions. When one
+              car carries a commuter who would otherwise travel alone, we avoid
+              the CO₂ of that second trip — without changing the route, the stage
+              or the way the city moves.
+            </p>
+
+            <div class="mt-6 rounded-3xl bg-white/80 p-5 ring-1 ring-emerald-200/70">
+              <p class="font-display text-sm font-bold text-brand-slate">How we count it</p>
+              <p class="mt-2 text-sm leading-relaxed text-slate-600">
+                Distance travelled × seats shared × <span class="font-semibold text-brand-slate">{@carbon.factor} kg CO₂ per passenger-km</span>.
+                Only completed rides are counted. The factor is reviewed by the
+                team and shown here so the number is not a black box.
+              </p>
+              <p class="mt-3 text-xs leading-relaxed text-slate-500">
+                One mature tree absorbs roughly <span class="font-semibold text-slate-700">{@carbon.tree_kg} kg of CO₂ a year</span>.
+                Completed shared rides on Vroom average about <span class="font-semibold text-slate-700">{@carbon.avg_km} km</span>, avoiding about
+                <span class="font-semibold text-slate-700">{@carbon.typical} kg</span>
+                CO₂ per shared seat.
+              </p>
+            </div>
+
+            <a
+              href={if @current_user, do: @dashboard_path, else: ~p"/login"}
+              class="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 font-display text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 active:scale-[0.98]"
+            >
+              Find a lower-carbon ride <.icon name="hero-arrow-right" class="size-4" />
+            </a>
+          </div>
+
+          <div class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-emerald-200/80 sm:p-7">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="font-display text-lg font-bold text-brand-slate">The carbon numbers</p>
+                <p class="text-xs text-muted">Live from completed Vroom rides</p>
+              </div>
+              <span class="grid size-10 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
+                <.carbon_icon class="size-5" />
+              </span>
+            </div>
+
+            <div class="mt-5 grid grid-cols-2 gap-3">
+              <div class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-100">
+                <p class="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">
+                  CO₂ avoided
+                </p>
+                <p class="mt-1 font-display text-3xl font-extrabold tabular-nums text-brand-slate">
+                  {@climate.metric_tons}
+                </p>
+                <p class="mt-1 text-[11px] text-slate-500">metric tons</p>
+              </div>
+              <div class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-100">
+                <p class="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">
+                  Solo cars removed
+                </p>
+                <p class="mt-1 font-display text-3xl font-extrabold tabular-nums text-brand-slate">
+                  {@climate.solo_cars_removed}
+                </p>
+                <p class="mt-1 text-[11px] text-slate-500">shared rides</p>
+              </div>
+              <div class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-100">
+                <p class="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">
+                  Fuel saved
+                </p>
+                <p class="mt-1 font-display text-3xl font-extrabold tabular-nums text-brand-slate">
+                  {@climate.litres_saved}
+                </p>
+                <p class="mt-1 text-[11px] text-slate-500">litres of petrol</p>
+              </div>
+              <div class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-100">
+                <p class="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">
+                  Karura tree eq.
+                </p>
+                <p class="mt-1 font-display text-3xl font-extrabold tabular-nums text-brand-slate">
+                  {@climate.trees_equivalent_label}
+                </p>
+                <p class="mt-1 text-[11px] text-slate-500">20 kg CO₂ = 1 tree</p>
+              </div>
+            </div>
+
+            <div class="mt-5 space-y-2 border-t border-emerald-100 pt-4 text-sm text-slate-600">
+              <div class="flex items-center justify-between gap-3">
+                <span>Completed shared rides</span>
+                <span class="font-semibold tabular-nums text-brand-slate">{@climate.solo_cars_removed}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span>Stages live today</span>
+                <span class="font-semibold tabular-nums text-brand-slate">{@stats.stages}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span>Routes covered</span>
+                <span class="font-semibold tabular-nums text-brand-slate">{@stats.corridors}</span>
+              </div>
+            </div>
+
+            <p class="mt-4 text-[11px] leading-relaxed text-slate-500">
+              Impact is calculated per completed booking and shown to the rider
+              as a personal CO₂ receipt after the ride.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <%!-- ============================== PRICING ============================== --%>
       <section id="pricing" class="scroll-mt-32 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="max-w-2xl">
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
-              Fees
-            </p>
+            <.section_badge label="Pricing" icon="hero-banknotes" tone={:amber} />
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
-              Flat stage fees. No hidden cuts.
+              One small fee. No hidden cuts.
             </h2>
             <p class="mt-3 text-base leading-relaxed text-slate-600">
-              The platform never takes a cut of the fuel share. You only pay the
-              fixed Vroom fee, set by the operator and shown before checkout.
+              We never take a cut of the fuel share. You pay one small, fixed
+              booking fee, shown clearly before you confirm.
             </p>
           </div>
 
           <div class="mt-10 grid gap-5 lg:grid-cols-3">
             <article class="relative rounded-3xl border-2 border-brand-cyan bg-white p-6 shadow-sm">
-              <span class="absolute -top-3 left-6 rounded-full bg-brand-cyan px-3 py-1 text-[11px] font-bold text-brand-slate">
+              <span class="absolute -top-3 left-6 rounded-full bg-brand-cyan px-3 py-1 text-[11px] font-bold text-white">
                 Traveler
               </span>
               <h3 class="mt-2 font-display text-lg font-bold text-brand-slate">
@@ -684,7 +791,7 @@
               </ul>
               <a
                 href={if @current_user, do: @dashboard_path, else: ~p"/login"}
-                class="mt-6 flex min-h-12 items-center justify-center rounded-full bg-brand-cyan font-semibold text-brand-slate transition hover:brightness-105"
+                class="mt-6 flex min-h-12 items-center justify-center rounded-full bg-brand-cyan font-semibold text-white transition hover:brightness-105"
               >
                 {if @current_user, do: "Go to dashboard", else: "Find a ride"}
               </a>
@@ -702,15 +809,15 @@
               <ul class="mt-5 space-y-2.5 text-sm text-slate-600">
                 <li class="flex items-start gap-2">
                   <.icon name="hero-check" class="mt-0.5 size-4 text-brand-cyan-deep" />
-                  Publish as many virtual stages as you like
+                  List as many seats as you like on your route
                 </li>
                 <li class="flex items-start gap-2">
                   <.icon name="hero-check" class="mt-0.5 size-4 text-brand-cyan-deep" />
-                  Choose open seat positions on the RHD layout
+                  Choose which seats you open
                 </li>
                 <li class="flex items-start gap-2">
                   <.icon name="hero-check" class="mt-0.5 size-4 text-brand-cyan-deep" />
-                  Fuel money lands in your Pochi, not our wallet
+                  Fuel money goes straight to you, not through Vroom
                 </li>
               </ul>
               <a
@@ -736,8 +843,8 @@
                       else: ""}
                   </p>
                   <p class="mt-1.5 text-sm leading-relaxed text-white/60">
-                    New commuters get free stage-fee credits. Claim them automatically
-                    the first time you sign in.
+                    New commuters get free booking fee credits. They are added
+                    automatically the first time you sign in.
                   </p>
                   <a
                     :if={is_nil(@current_user)}
@@ -752,12 +859,12 @@
               <div class="rounded-3xl border border-slate-200 bg-canvas p-5">
                 <p class="flex items-center gap-2 font-display text-sm font-bold text-brand-slate">
                   <.icon name="hero-lock-closed" class="size-4 text-brand-cyan-deep" />
-                  Zero-escrow promise
+                  Your fuel money stays yours
                 </p>
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">
-                  Vroom is regulatory-clean by design: it never holds,
-                  processes or routes fuel money. Stage fees are the only money that
-                  moves through the platform.
+                  Vroom never holds or passes on your fuel money. The only payment
+                  that moves through Vroom is the small booking fee — everything
+                  else goes straight to the driver.
                 </p>
               </div>
             </article>
@@ -772,16 +879,14 @@
       >
         <div class="mx-auto grid w-full max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-8">
           <div>
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
-              Install the app
-            </p>
+            <.section_badge label="Install the app" icon="hero-arrow-up-tray" tone={:sky} />
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
-              Home-screen ready. Offline tolerant. Data-light.
+              Add it to your home screen. Use it on any signal.
             </h2>
             <p class="mt-3 text-base leading-relaxed text-slate-600">
-              Vroom installs straight from the browser — no app store, no
-              download size. The shell loads offline and reconnects quietly when you
-              come out of a dead zone.
+              Install Vroom straight from your browser — no app store, no big
+              download. It opens even when the signal drops, then picks up quietly
+              where it left off.
             </p>
 
             <div class="mt-6 grid gap-3 sm:grid-cols-2">
@@ -809,16 +914,16 @@
 
             <ul class="mt-5 flex flex-wrap gap-2">
               <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                App shell cached offline
+                Works offline
               </li>
               <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                Reconnecting banner
+                Picks up after signal drops
               </li>
               <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                SMS fallback alerts
+                SMS updates
               </li>
               <li class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                Photo compression
+                Light on data
               </li>
             </ul>
           </div>
@@ -829,11 +934,13 @@
               <div class="mt-4">
                 <VirtualStageWeb.BrandComponents.wordmark class="text-xl text-brand-slate" />
               </div>
-              <p class="text-xs text-muted">{@content["tagline"] || "Commuter together"} · PWA</p>
+              <p class="text-xs text-muted">
+                {@content["tagline"] || "Commuter together"} · Installable app
+              </p>
               <div class="mt-5 space-y-3">
                 <div class="flex items-center justify-between rounded-2xl bg-canvas px-4 py-3 text-sm">
-                  <span class="text-slate-600">Install size</span>
-                  <span class="font-semibold tabular-nums text-brand-slate">Under 1 MB shell</span>
+                  <span class="text-slate-600">Download</span>
+                  <span class="font-semibold tabular-nums text-brand-slate">Under 1 MB</span>
                 </div>
                 <div class="flex items-center justify-between rounded-2xl bg-canvas px-4 py-3 text-sm">
                   <span class="text-slate-600">Works on</span>
@@ -841,7 +948,7 @@
                 </div>
                 <div class="flex items-center justify-between rounded-2xl bg-canvas px-4 py-3 text-sm">
                   <span class="text-slate-600">Alerts</span>
-                  <span class="font-semibold text-brand-slate">Push + SMS fallback</span>
+                  <span class="font-semibold text-brand-slate">App alerts + SMS</span>
                 </div>
               </div>
               <a
@@ -889,10 +996,11 @@
                 </div>
               </div>
               <p class="mt-3 text-xs text-muted">
-                The 6-digit OTP is printed in the dev server log. <a
+                In demo mode the 6-digit sign-in code is shown on the login screen and printed in
+                the server log. Fresh traveller without an active ride: <span class="font-semibold tabular-nums text-brand-slate">+254 733 000 333</span>. <a
                   href={~p"/preview"}
                   class="font-semibold text-brand-slate underline decoration-slate-300 underline-offset-2"
-                >Open the design preview</a>.
+                >Open the product preview</a>.
               </p>
             </details>
           </div>
@@ -903,9 +1011,9 @@
       <section id="faq" class="scroll-mt-32 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">
           <div class="text-center">
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand-cyan-deep uppercase">
-              FAQ
-            </p>
+            <div class="flex justify-center">
+              <.section_badge label="FAQ" icon="hero-chat-bubble-left-right" tone={:violet} />
+            </div>
             <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-brand-slate sm:text-4xl">
               Questions commuters actually ask.
             </h2>
@@ -932,10 +1040,10 @@
       <%!-- ============================= FINAL CTA ============================= --%>
       <section class="bg-brand-cyan py-16 lg:py-20">
         <div class="mx-auto w-full max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-          <h2 class="font-display text-3xl font-extrabold tracking-tight text-brand-slate sm:text-4xl">
+          <h2 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             Your stage is waiting.
           </h2>
-          <p class="mx-auto mt-3 max-w-xl text-base leading-relaxed text-brand-slate/75">
+          <p class="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/85">
             Join verified drivers and commuters already sharing the road across
             Ruiru, Thika Road, Mombasa Road, Waiyaki Way and the Nairobi CBD.
           </p>
@@ -954,8 +1062,8 @@
               See the fees
             </a>
           </div>
-          <p class="mt-5 text-xs font-medium text-brand-slate/60">
-            Free launch credits · Verified drivers · Automatic refunds · Zero escrow
+          <p class="mt-5 text-xs font-medium text-white/70">
+            Free launch credits · ID-verified drivers · Automatic refunds · No hidden cuts
           </p>
         </div>
       </section>
@@ -972,13 +1080,13 @@
             </a>
             <p class="mt-3 max-w-xs text-sm leading-relaxed text-white/55">
               {@content["footer_blurb"] ||
-                "High-trust commuter carpooling for Kenyan routes. Verified drivers, a 4-digit handshake and zero-escrow Lipa na Pochi payments."}
+                "A high-trust commuter platform for splitting fuel fees on the routes you already use. Verified drivers, a 4-digit handshake and zero-escrow Lipa na Pochi payments direct to the driver."}
             </p>
             <a
-              href={"mailto:" <> (@content["support_email"] || "support@virtualstage.co.ke")}
+              href={"mailto:" <> (@content["support_email"] || "hi@vroom.com")}
               class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-cyan"
             >
-              {@content["support_email"] || "support@virtualstage.co.ke"}
+              {@content["support_email"] || "hi@vroom.com"}
             </a>
           </div>
 
@@ -992,9 +1100,11 @@
                 <a href="#routes" class="transition hover:text-white">Routes &amp; stages</a>
               </li>
               <li>
-                <a href="#safety" class="transition hover:text-white">Trust &amp; safety</a>
+                <a href="#safety" class="transition hover:text-white">AI &amp; Safety</a>
               </li>
-              <li><a href="#ai" class="transition hover:text-white">AI copilot</a></li>
+              <li>
+                <a href="#carbon" class="transition hover:text-white">Carbon &amp; climate</a>
+              </li>
               <li><a href="#pricing" class="transition hover:text-white">Fees</a></li>
             </ul>
           </nav>
@@ -1015,13 +1125,14 @@
                   <a href={~p"/login"} class="transition hover:text-white">Create an account</a>
                 </li>
               <% end %>
-              <li><a href="#install" class="transition hover:text-white">Install the PWA</a></li>
+              <li><a href="#install" class="transition hover:text-white">Install the app</a></li>
               <li><a href="#faq" class="transition hover:text-white">FAQ</a></li>
-              <%= if @dev? do %>
-                <li>
-                  <a href={~p"/preview"} class="transition hover:text-white">Design preview</a>
-                </li>
-              <% end %>
+              <li>
+                <a href={~p"/investors"} class="transition hover:text-white">Investors</a>
+              </li>
+              <li>
+                <a href={~p"/about#contact"} class="transition hover:text-white">Contact</a>
+              </li>
             </ul>
           </nav>
 
@@ -1030,6 +1141,12 @@
               Operations
             </p>
             <ul class="mt-3 space-y-2 text-sm">
+              <li>
+                <a href={~p"/about"} class="flex items-center gap-2 transition hover:text-white">
+                  <.icon name="hero-information-circle" class="size-3.5 text-brand-cyan" />
+                  About us
+                </a>
+              </li>
               <li class="flex items-center gap-2">
                 <.icon name="hero-map-pin" class="size-3.5 text-brand-cyan" /> Nairobi, Kenya
               </li>
@@ -1039,23 +1156,22 @@
               </li>
               <li class="flex items-center gap-2">
                 <.icon name="hero-shield-check" class="size-3.5 text-brand-cyan" />
-                KYC verified drivers only
+                ID-checked drivers only
               </li>
               <li class="flex items-center gap-2">
                 <.icon name="hero-lock-closed" class="size-3.5 text-brand-cyan" />
-                Zero-escrow architecture
+                No fuel money held
               </li>
             </ul>
           </div>
         </div>
 
         <div class="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {@year} Vroom. Built for Nairobi commuters.</p>
+          <p class="text-white">© {@year} WanCom Engineering Sol with ❤️.</p>
           <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>Phoenix LiveView</span>
-            <span>Tailwind 4</span>
-            <span>PostGIS matching</span>
-            <span>PWA ready</span>
+            <a href="/terms" class="transition hover:text-white">Terms</a>
+            <a href="/privacy" class="transition hover:text-white">Privacy</a>
+            <a href="/community" class="transition hover:text-white">Community</a>
           </p>
         </div>
       </div>

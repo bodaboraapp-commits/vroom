@@ -1,7 +1,7 @@
 /* Virtual Stage — product design system.
  *
  * Palette + type are locked to the PROJECT_SPEC-v2 UI guardrails:
- *   brand-cyan #6EC6E2 · brand-slate #3E4C5E · callout-navy #1E293B
+ *   brand-cyan #0284C7 · brand-slate #3E4C5E · callout-navy #1E293B
  *   surface-white #FFFFFF over #F8FAFC · muted #94A3B8
  * Headings, body and all UI text: Lufga (self-hosted). Lufga Bold 700 is the
  * default heading weight; Inter is kept only as a graceful fallback.
@@ -21,9 +21,9 @@
   /* Even monospace/preformatted text uses Lufga per the product type direction. */
   --font-mono: "Lufga", "Plus Jakarta Sans", "Inter", ui-monospace, monospace;
 
-  --color-brand-cyan: #6ec6e2;
-  --color-brand-cyan-soft: #eaf7fc;
-  --color-brand-cyan-deep: #4BA6C4;
+  --color-brand-cyan: #0284C7;
+  --color-brand-cyan-soft: #E0F2FE;
+  --color-brand-cyan-deep: #075985;
   --color-brand-slate: #3e4c5e;
   --color-callout-navy: #1e293b;
   --color-surface: #ffffff;
@@ -245,8 +245,8 @@
 /* Soft mesh backdrop for the desktop preview canvas */
 .app-backdrop {
   background:
-    radial-gradient(900px 520px at 12% 8%, rgb(110 198 226 / 0.18), transparent 62%),
-    radial-gradient(720px 480px at 88% 18%, rgb(78 166 196 / 0.18), transparent 60%),
+    radial-gradient(900px 520px at 12% 8%, rgb(56 189 248 / 0.18), transparent 62%),
+    radial-gradient(720px 480px at 88% 18%, rgb(2 132 199 / 0.18), transparent 60%),
     radial-gradient(900px 600px at 50% 108%, rgb(62 76 94 / 0.5), transparent 62%),
     linear-gradient(160deg, #0b1220 0%, #101b2b 48%, #0b1220 100%);
 }
@@ -299,6 +299,49 @@
   will-change: transform;
 }
 
+/* Team flip cards: front shows avatar + title, back shows social links. */
+.team-flip-card {
+  perspective: 1200px;
+}
+
+.team-flip-inner {
+  transform-style: preserve-3d;
+  transition: transform 700ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.team-flip-card:hover .team-flip-inner,
+.team-flip-card:focus-within .team-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.team-flip-face {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.team-flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Directional feedback while the card is pushed toward a decision. */
+.swipe-card[data-leaning="right"] {
+  box-shadow:
+    0 28px 60px -26px rgb(16 185 129 / 0.55),
+    0 0 0 2px rgb(52 211 153 / 0.35);
+}
+
+.swipe-card[data-leaning="left"] {
+  box-shadow:
+    0 28px 60px -26px rgb(244 63 94 / 0.55),
+    0 0 0 2px rgb(251 113 133 / 0.35);
+}
+
+.swipe-card [data-swipe-badge] {
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
 /* ---------------------------------------------------------------------------
  * Desktop application shell
  *
@@ -349,6 +392,38 @@
   }
 }
 
+/* Instant touch feedback ---------------------------------------------------
+ * Pointer-down paint happens immediately on the device; LiveView's server
+ * round-trip then only swaps the final content. This removes the "dead" feel
+ * when tapping buttons, chips and navigation links on a phone.
+ * ------------------------------------------------------------------------- */
+button,
+a[href],
+[phx-click],
+[role="button"],
+input[type="submit"],
+input[type="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tap-pressed {
+  filter: brightness(0.94);
+  transform: scale(0.97);
+  transition-duration: 60ms !important;
+}
+
+.phx-click-loading,
+.phx-submit-loading {
+  cursor: progress;
+}
+
+button.phx-click-loading,
+a.phx-click-loading,
+input.phx-click-loading {
+  pointer-events: none;
+  opacity: 0.65;
+}
 @media (prefers-reduced-motion: reduce) {
   .route-marquee {
     mask-image: none;

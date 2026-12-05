@@ -82,6 +82,10 @@ defmodule VirtualStageWeb.DriverLiveTest do
     assert html =~ "Open a virtual stage"
     assert has_element?(view, "#trip-form")
 
+    assert has_element?(view, "nav[data-role='driver']")
+    assert has_element?(view, "nav[data-role='driver'] a[data-nav-screen='create']")
+    refute has_element?(view, "nav[data-role='traveler']")
+
     # assign_async advisor arrives after the first paint
     html = render_async(view)
     assert html =~ "AI fuel advisor"

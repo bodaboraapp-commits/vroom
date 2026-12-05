@@ -171,6 +171,12 @@ defmodule VirtualStageWeb.Layouts do
               active={@section == :driving}
             />
             <.desktop_nav_link
+              href="/admin/vehicles"
+              icon="hero-truck"
+              label="Vehicles"
+              active={@section == :vehicles}
+            />
+            <.desktop_nav_link
               href="/admin/riding"
               icon="hero-user-group"
               label="Riding"
@@ -179,7 +185,7 @@ defmodule VirtualStageWeb.Layouts do
             <.desktop_nav_link
               href="/admin/bookings"
               icon="hero-clipboard-document-check"
-              label="Bookings"
+              label="Booking"
               active={@section == :bookings}
             />
             <.desktop_nav_link
@@ -273,6 +279,7 @@ defmodule VirtualStageWeb.Layouts do
       </div>
 
       <div
+        :if={!@admin_mode?}
         id="vs-pwa-install-desktop"
         phx-hook="PwaInstall"
         hidden
@@ -329,6 +336,8 @@ defmodule VirtualStageWeb.Layouts do
       String.contains?(title, "Stages") -> :stages
       String.contains?(title, "Website") -> :settings
       String.contains?(title, "Driving") -> :driving
+      String.contains?(title, "Vehicles") -> :vehicles
+      String.contains?(title, "Vehicles") -> :vehicles
       String.contains?(title, "Riding") -> :riding
       String.contains?(title, "Bookings") -> :bookings
       String.contains?(title, "Payments") -> :pricing

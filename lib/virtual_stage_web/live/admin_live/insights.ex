@@ -56,7 +56,6 @@ defmodule VirtualStageWeb.AdminLive.Insights do
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:mx-0 lg:min-h-[calc(100dvh-4rem)] lg:max-w-none lg:flex-1 lg:bg-transparent lg:p-4 xl:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
-        <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">

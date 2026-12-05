@@ -197,7 +197,7 @@ defmodule VirtualStage.Services.AI do
     config()[:provider] || VirtualStage.Services.AI.OpenAI
   end
 
-  defp config, do: Application.get_env(:virtual_stage, :ai, [])
+  defp config, do: VirtualStage.Integrations.ai_config()
 
   defp run(system, user, opts, fallback) do
     enabled = Map.get(opts, :enabled, nil)

@@ -223,7 +223,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
         </div>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28">
         <section>
           <h2 class="font-display text-base font-bold text-brand-slate">Profile</h2>
           <.form
@@ -365,7 +365,8 @@ defmodule VirtualStageWeb.SettingsLive.Index do
 
         <a
           href="/logout"
-          class="mt-6 block min-h-12 rounded-full bg-white py-3 text-center text-sm font-semibold text-rose-600 ring-1 ring-slate-200"
+          id="logout-button"
+          class="relative z-50 mt-6 block min-h-12 rounded-full bg-white py-3 text-center text-sm font-semibold text-rose-600 ring-1 ring-slate-200"
         >
           Sign out
         </a>

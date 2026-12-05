@@ -6,94 +6,39 @@ defmodule VirtualStage.RouteCatalog do
   Every "Vroom" is a named, well known pickup landmark with a coordinate.
   Corridors give the ordered waypoints a route should follow so PostGIS
   `ST_LineLocatePoint` matching behaves like the real road, not a straight line.
+
+  **Strictly database-hosted (2026-12-04):** stages, corridors and the corridor
+  safe-landmark copy are read from the `stages` / `routes` tables on every call.
+  There are no hardcoded lists in this module anymore — the database (seeded by
+  migration `20261204170000`, landmarks by `20261204210000`) is the single source
+  of truth. Add a stage/corridor with a migration; do not hardcode it here.
   """
 
-  @stages [
-    %{name: "Ruiru Stage", area: "Ruiru", lat: -1.1468, lng: 36.9612},
-    %{name: "Kahawa Wendani", area: "Thika Road", lat: -1.1932, lng: 36.9306},
-    %{name: "Kasarani Stage", area: "Thika Road", lat: -1.2217, lng: 36.8977},
-    %{name: "Thika Road Mall", area: "Thika Road", lat: -1.2170, lng: 36.8900},
-    %{name: "Juja Stage", area: "Juja", lat: -1.1018, lng: 37.0144},
-    %{name: "Githurai 45", area: "Thika Road", lat: -1.2090, lng: 36.9290},
-    %{name: "Muthaiga Stage", area: "Muthaiga", lat: -1.2470, lng: 36.8400},
-    %{name: "Afya Centre CBD", area: "Nairobi CBD", lat: -1.2864, lng: 36.8230},
-    %{name: "Railways Stage CBD", area: "Nairobi CBD", lat: -1.2920, lng: 36.8260},
-    %{name: "Westlands Stage", area: "Westlands", lat: -1.2650, lng: 36.8030},
-    %{name: "Kangemi Stage", area: "Waiyaki Way", lat: -1.2680, lng: 36.7480},
-    %{name: "Waiyaki Way Stage", area: "Waiyaki Way", lat: -1.2640, lng: 36.7900},
-    %{name: "South B Stage", area: "Mombasa Road", lat: -1.3167, lng: 36.8333},
-    %{name: "Nyayo Stadium", area: "Mombasa Road", lat: -1.3040, lng: 36.8230},
-    %{name: "Mlolongo Stage", area: "Mombasa Road", lat: -1.3940, lng: 36.9430},
-    %{name: "Karen Stage", area: "Karen", lat: -1.3190, lng: 36.7070},
-    %{name: "Rongai Stage", area: "Rongai", lat: -1.3950, lng: 36.7490},
-    %{name: "Ruaka Stage", area: "Kiambu Road", lat: -1.2050, lng: 36.7800},
-    %{name: "Kikuyu Stage", area: "Kikuyu", lat: -1.2460, lng: 36.6680}
+  import Ecto.Query, warn: false
+
+  alias VirtualStage.Repo
+
+  @default_safe_landmarks [
+    "Petrol station forecourt near the stage",
+    "Lit footbridge or mall entrance"
   ]
 
-  @corridors %{
-    "ruiru-cbd" => [
-      "Ruiru Stage",
-      "Kahawa Wendani",
-      "Kasarani Stage",
-      "Muthaiga Stage",
-      "Afya Centre CBD"
-    ],
-    "juja-cbd" => [
-      "Juja Stage",
-      "Githurai 45",
-      "Kasarani Stage",
-      "Muthaiga Stage",
-      "Afya Centre CBD"
-    ],
-    "ruaka-westlands" => ["Ruaka Stage", "Waiyaki Way Stage", "Westlands Stage"],
-    "kikuyu-cbd" => [
-      "Kikuyu Stage",
-      "Kangemi Stage",
-      "Waiyaki Way Stage",
-      "Westlands Stage",
-      "Afya Centre CBD"
-    ],
-    "karen-cbd" => ["Karen Stage", "South B Stage", "Nyayo Stadium", "Railways Stage CBD"],
-    "rongai-cbd" => ["Rongai Stage", "Nyayo Stadium", "Railways Stage CBD"],
-    "mlolongo-cbd" => ["Mlolongo Stage", "Nyayo Stadium", "Railways Stage CBD"],
-    "southb-westlands" => ["South B Stage", "Nyayo Stadium", "Westlands Stage"]
-  }
+  @doc "Every stage (pickup landmark) currently registered in the database."
+  def stages do
+    Repo.all(
+      from s in "stages",
+        select: %{name: s.name, area: s.area, lat: s.lat, lng: s.lng},
+        order_by: [asc: s.name]
+    )
+  end
 
-  @safe_landmarks %{
-    "ruiru-cbd" => [
-      "Shell petrol station forecourt, Ruiru",
-      "Kahawa Wendani footbridge (well lit)",
-      "Kasarani Stadium security post"
-    ],
-    "juja-cbd" => [
-      "JKUAT main gate",
-      "Githurai 45 pedestrian bridge",
-      "Kasarani Stadium security post"
-    ],
-    "ruaka-westlands" => ["Ruaka Two Rivers mall pickup bay", "Waiyaki Way ABC Place forecourt"],
-    "kikuyu-cbd" => ["Kikuyu stage shed", "Kangemi Shell forecourt", "Westlands Sarit Centre bay"],
-    "karen-cbd" => [
-      "Karen Hub mall bay",
-      "South B Capital Centre forecourt",
-      "Nyayo Stadium gate"
-    ],
-    "rongai-cbd" => ["Rongai Tuskys bay", "Nyayo Stadium gate"],
-    "mlolongo-cbd" => ["Mlolongo stage shed", "Nyayo Stadium gate"],
-    "southb-westlands" => [
-      "South B Capital Centre forecourt",
-      "Nyayo Stadium gate",
-      "Westlands Sarit Centre bay"
-    ]
-  }
-
-  def stages, do: @stages
-
-  def stage_names, do: Enum.map(@stages, & &1.name)
+  def stage_names, do: Enum.map(stages(), & &1.name)
 
   def find_stage(name) when is_binary(name) do
     normalized = String.downcase(String.trim(name))
 
-    Enum.find(@stages, fn stage ->
+    stages()
+    |> Enum.find(fn stage ->
       String.downcase(stage.name) == normalized or
         String.downcase(stage.area) == normalized or
         String.contains?(String.downcase(stage.name), normalized)
@@ -103,7 +48,8 @@ defmodule VirtualStage.RouteCatalog do
   def find_stage(_), do: nil
 
   def nearest_stage(%Geo.Point{coordinates: {lng, lat}}) do
-    Enum.min_by(@stages, fn stage -> haversine({lat, lng}, {stage.lat, stage.lng}) end)
+    stages()
+    |> Enum.min_by(fn stage -> haversine({lat, lng}, {stage.lat, stage.lng}) end, fn -> nil end)
   end
 
   def to_point(%{lat: lat, lng: lng}), do: %Geo.Point{coordinates: {lng, lat}, srid: 4326}
@@ -118,37 +64,49 @@ defmodule VirtualStage.RouteCatalog do
   back to a small elbow between the two points.
   """
   def route(%Geo.Point{} = origin, %Geo.Point{} = destination) do
-    from = nearest_stage(origin)
-    to = nearest_stage(destination)
+    case {nearest_stage(origin), nearest_stage(destination)} do
+      {%{name: from_name}, %{name: to_name} = to} ->
+        case corridor(from_name, to_name) do
+          {:ok, names} ->
+            names
+            |> Enum.map(&find_stage/1)
+            |> Enum.reject(&is_nil/1)
+            |> snap_ends(origin, destination)
 
-    waypoints =
-      case corridor(from.name, to.name) do
-        {:ok, names} ->
-          names
-          |> Enum.map(&find_stage/1)
-          |> snap_ends(origin, destination)
+          :error ->
+            elbow(origin, destination, nearest_stage(origin), to)
+        end
 
-        :error ->
-          [
-            %{
-              name: from.name,
-              lat: origin.coordinates |> elem(1),
-              lng: origin.coordinates |> elem(0)
-            },
-            %{
-              name: to.name,
-              lat: (from.lat + to.lat) / 2,
-              lng: (from.lng + to.lng) / 2
-            },
-            %{
-              name: to.name,
-              lat: destination.coordinates |> elem(1),
-              lng: destination.coordinates |> elem(0)
-            }
-          ]
-      end
+      _ ->
+        elbow(origin, destination, nil, nil)
+    end
+    |> then(fn waypoints ->
+      %Geo.LineString{
+        coordinates: Enum.map(waypoints, &{&1.lng * 1.0, &1.lat * 1.0}),
+        srid: 4326
+      }
+    end)
+  end
 
-    %Geo.LineString{coordinates: Enum.map(waypoints, &{&1.lng * 1.0, &1.lat * 1.0}), srid: 4326}
+  defp elbow(origin, destination, from, to) do
+    {origin_lng, origin_lat} = origin.coordinates
+    {dest_lng, dest_lat} = destination.coordinates
+    mid_lat = if from && to, do: (from.lat + to.lat) / 2, else: (origin_lat + dest_lat) / 2
+    mid_lng = if from && to, do: (from.lng + to.lng) / 2, else: (origin_lng + dest_lng) / 2
+
+    [
+      %{
+        name: (from && from.name) || "Origin",
+        lat: origin_lat,
+        lng: origin_lng
+      },
+      %{name: (to && to.name) || "Waypoint", lat: mid_lat, lng: mid_lng},
+      %{
+        name: (to && to.name) || "Destination",
+        lat: dest_lat,
+        lng: dest_lng
+      }
+    ]
   end
 
   defp snap_ends(stages, origin, destination) do
@@ -164,7 +122,7 @@ defmodule VirtualStage.RouteCatalog do
   Finds the corridor that connects two stage names (in either direction).
   """
   def corridor(from_name, to_name) do
-    Enum.find_value(@corridors, :error, fn {_key, names} ->
+    Enum.find_value(route_rows(), :error, fn %{stage_names: names} ->
       cond do
         List.last(names) == from_name and hd(names) == to_name -> {:ok, names}
         hd(names) == from_name and List.last(names) == to_name -> {:ok, Enum.reverse(names)}
@@ -174,25 +132,44 @@ defmodule VirtualStage.RouteCatalog do
   end
 
   def corridor_key(from_name, to_name) do
-    cond do
-      corridor(from_name, to_name) != :error ->
-        Enum.find_value(@corridors, fn {key, names} ->
-          if (hd(names) == from_name and List.last(names) == to_name) or
-               (hd(names) == to_name and List.last(names) == from_name) do
-            key
-          end
-        end)
-
-      true ->
-        nil
-    end
+    Enum.find_value(route_rows(), fn %{key: key, origin: origin, destination: destination} ->
+      if (origin == from_name and destination == to_name) or
+           (origin == to_name and destination == from_name) do
+        key
+      end
+    end)
   end
 
   def safe_landmarks(from_name, to_name) do
     case corridor_key(from_name, to_name) do
-      nil -> ["Petrol station forecourt near the stage", "Lit footbridge or mall entrance"]
-      key -> Map.get(@safe_landmarks, key, [])
+      nil ->
+        @default_safe_landmarks
+
+      key ->
+        case Enum.find(route_rows(), &(&1.key == key)) do
+          %{safe_landmarks: landmarks} when is_list(landmarks) and landmarks != [] -> landmarks
+          _ -> []
+        end
     end
+  end
+
+  # Every corridor with its endpoint stage names and database-hosted landmarks.
+  defp route_rows do
+    Repo.all(
+      from r in "routes",
+        join: origin_stage in "stages",
+        on: origin_stage.id == r.origin_stage_id,
+        join: destination_stage in "stages",
+        on: destination_stage.id == r.destination_stage_id,
+        select: %{
+          key: r.key,
+          origin: origin_stage.name,
+          destination: destination_stage.name,
+          stage_names: r.stage_names,
+          safe_landmarks: r.safe_landmarks
+        },
+        order_by: [asc: r.key]
+    )
   end
 
   @doc """
@@ -200,7 +177,7 @@ defmodule VirtualStage.RouteCatalog do
   for the difference between straight line and Nairobi road geometry.
   """
   def distance_km(%Geo.Point{} = a, %Geo.Point{} = b) do
-    haversine(coord_pair(a), coord_pair(b)) * 1.28
+    haversine(coord_pair(a), coord_pair(b)) * 1.28 / 1000
   end
 
   defp coord_pair(%Geo.Point{coordinates: {lng, lat}}), do: {lat, lng}

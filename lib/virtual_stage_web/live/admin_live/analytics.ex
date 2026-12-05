@@ -14,7 +14,6 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
 
   alias VirtualStage.Insights
   alias VirtualStageWeb.AdminComponents
-  alias VirtualStageWeb.PreviewComponents, as: PC
 
   @ranges [{"7d", "7d"}, {"30d", "30d"}, {"90d", "90d"}, {"all", "All"}]
   @lower_is_better [:refund_rate, :incident_rate, :unmatched_demand_ratio, :median_time_to_match]
@@ -126,7 +125,6 @@ defmodule VirtualStageWeb.AdminLive.Analytics do
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
 
       <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
-        <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">

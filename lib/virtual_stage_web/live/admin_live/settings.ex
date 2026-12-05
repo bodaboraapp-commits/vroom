@@ -46,7 +46,9 @@ defmodule VirtualStageWeb.AdminLive.Settings do
   end
 
   defp normalize(params) do
-    Map.put(params, "ai_features_enabled", params["ai_features_enabled"] == "true")
+    params
+    |> Map.put("ai_features_enabled", params["ai_features_enabled"] == "true")
+    |> Map.put("launch_offer_active", params["launch_offer_active"] == "true")
   end
 
   def render(assigns) do
@@ -150,6 +152,50 @@ defmodule VirtualStageWeb.AdminLive.Settings do
             />
           </div>
 
+          <div class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
+            <p class="text-sm font-semibold text-brand-slate">Stage fees &amp; launch offer</p>
+            <p class="mb-3 text-xs text-muted">
+              Flat Vroom fees per match. Fuel share is paid directly to the driver.
+            </p>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <.input
+                field={@form[:traveler_stage_fee_kes]}
+                type="number"
+                step="1"
+                min="0"
+                label="Traveler fee (KES)"
+              />
+              <.input
+                field={@form[:driver_stage_fee_kes]}
+                type="number"
+                step="1"
+                min="0"
+                label="Driver fee (KES)"
+              />
+              <.input
+                field={@form[:launch_free_traveler_swipes]}
+                type="number"
+                min="0"
+                label="Free traveler swipes"
+              />
+              <.input
+                field={@form[:launch_free_driver_matches]}
+                type="number"
+                min="0"
+                label="Free driver matches"
+              />
+            </div>
+            <label class="mt-3 flex items-center justify-between gap-3">
+              <span class="text-sm text-brand-slate">Launch offer active</span>
+              <input
+                type="checkbox"
+                name="settings[launch_offer_active]"
+                value="true"
+                checked={@form[:launch_offer_active].value == true}
+                class="size-5 rounded border-slate-300 text-brand-cyan focus:ring-brand-cyan"
+              />
+            </label>
+          </div>
           <button
             type="submit"
             phx-disable-with="Saving…"
@@ -179,12 +225,11 @@ defmodule VirtualStageWeb.AdminLive.Settings do
             </span>
           </a>
           <a
-            href="/admin/pricing"
+            href="/admin/payments"
             class="flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
           >
             <span class="flex items-center gap-2">
-              <.icon name="hero-banknotes" class="size-4 text-brand-cyan-deep" />
-              Stage fees &amp; launch offer
+              <.icon name="hero-banknotes" class="size-4 text-brand-cyan-deep" /> Payment ledger
             </span>
             <span class="flex items-center gap-1 text-[11px] text-muted">
               KES {@settings.traveler_stage_fee_kes} / {@settings.driver_stage_fee_kes}

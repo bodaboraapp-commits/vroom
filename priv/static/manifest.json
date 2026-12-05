@@ -1,7 +1,7 @@
 {
-  "name": "Vroom - Commuter Carpooling",
+  "name": "Vroom - Commuter Rider Share",
   "short_name": "Vroom",
-  "description": "High-trust commuter carpooling across Kenyan corridors. Match with verified drivers, pick your seat and split fuel at the stage.",
+  "description": "Share the daily commute with ID-checked drivers. Book a seat, split the fuel and pay the driver directly.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -10,7 +10,7 @@
   "prefer_related_applications": false,
   "orientation": "portrait",
   "background_color": "#F8FAFC",
-  "theme_color": "#6EC6E2",
+  "theme_color": "#0284C7",
   "lang": "en-KE",
   "categories": ["travel", "navigation", "transport"],
   "icons": [

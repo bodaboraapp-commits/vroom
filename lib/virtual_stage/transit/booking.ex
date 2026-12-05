@@ -36,6 +36,7 @@ defmodule VirtualStage.Transit.Booking do
     field :driver_fee_paid_kes, :decimal, default: Decimal.new("0.00")
     field :payment_source, Ecto.Enum, values: [:free_credit, :wallet, :mpesa_stk]
     field :mpesa_checkout_request_id, :string
+    field :payment_phone, :string
     field :meetup_pin, :string
     field :pin_attempts, :integer, default: 0
     field :pin_verified_at, :utc_datetime_usec
@@ -81,6 +82,7 @@ defmodule VirtualStage.Transit.Booking do
       :driver_fee_paid_kes,
       :payment_source,
       :mpesa_checkout_request_id,
+      :payment_phone,
       :meetup_pin,
       :pin_attempts,
       :pin_verified_at,

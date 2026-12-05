@@ -68,14 +68,19 @@ defmodule VirtualStageWeb.AdminLive.Cms do
         <div class="grid grid-cols-3 gap-2">
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Fields</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{length(@contents)}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Sections</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{length(@groups)}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Status</p>
+
             <p class="font-display text-lg font-bold">Live</p>
           </div>
         </div>
@@ -88,13 +93,16 @@ defmodule VirtualStageWeb.AdminLive.Cms do
         >
           <.icon name="hero-arrow-left" class="size-3.5" /> Back to Setting
         </a>
+
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="font-display text-base font-bold text-brand-slate">Public site copy</h2>
+
             <p class="text-[11px] text-muted">
               These fields power the landing page headline, tagline, announcement and footer.
             </p>
           </div>
+
           <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-muted ring-1 ring-slate-200">
             Landing page
           </span>
@@ -105,10 +113,12 @@ defmodule VirtualStageWeb.AdminLive.Cms do
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 class="font-display text-sm font-bold text-brand-slate">Brand identity</h3>
+
                 <p class="mt-0.5 text-[11px] text-muted">
                   Used by the public site, login, app chrome and metadata.
                 </p>
               </div>
+
               <span class="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-muted ring-1 ring-slate-200">
                 {@brand.colour_scheme_label}
               </span>
@@ -188,7 +198,6 @@ defmodule VirtualStageWeb.AdminLive.Cms do
                 >
                   {content.label}
                 </label>
-
                 <textarea
                   :if={content.kind == "textarea"}
                   id={"cms-#{content.key}"}
@@ -196,7 +205,6 @@ defmodule VirtualStageWeb.AdminLive.Cms do
                   rows="3"
                   class="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-brand-slate focus:border-brand-cyan focus:ring-0"
                 >{content.value}</textarea>
-
                 <input
                   :if={content.kind != "textarea"}
                   id={"cms-#{content.key}"}
@@ -222,32 +230,7 @@ defmodule VirtualStageWeb.AdminLive.Cms do
           Saved. The public site now uses the new brand settings.
         </p>
       </section>
-
-      <section class="rounded-3xl bg-brand-cyan-soft/70 p-4 ring-1 ring-brand-cyan/25">
-        <p class="text-[11px] font-semibold tracking-[0.14em] text-brand-cyan-deep uppercase">
-          Live preview
-        </p>
-        <p class="mt-2 font-display text-2xl font-extrabold tracking-tight text-brand-slate">
-          {@brand.app_name}
-          <span class="mt-1 block text-sm font-semibold tracking-normal text-brand-cyan-deep">
-            {@brand.tagline}
-          </span>
-          <span class="mt-2 block text-2xl">{content_value(@contents, "hero_headline_1")}</span>
-          <br />
-          {content_value(@contents, "hero_headline_2")}
-        </p>
-        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-brand-slate/75">
-          {content_value(@contents, "hero_subheadline")}
-        </p>
-      </section>
     </AdminComponents.shell>
     """
-  end
-
-  defp content_value(contents, key) do
-    case Enum.find(contents, &(&1.key == key)) do
-      %{value: value} when is_binary(value) -> value
-      _ -> ""
-    end
   end
 end

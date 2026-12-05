@@ -33,7 +33,7 @@ defmodule VirtualStageWeb.RoleScopeTest do
   test "a driver cannot open another rider's ride screen", %{conn: conn} do
     %{driver: driver} = Fixtures.driver!()
 
-    assert {:error, {:redirect, %{to: "/driver"}}} =
+    assert {:error, {:live_redirect, %{to: "/driver"}}} =
              live(sign_in(conn, driver, "driver"), "/rides/00000000-0000-0000-0000-000000000000")
   end
 

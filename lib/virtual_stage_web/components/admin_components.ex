@@ -14,8 +14,9 @@ defmodule VirtualStageWeb.AdminComponents do
     {:routes, "/admin/routes", "hero-map", "Routes"},
     {:stages, "/admin/stages", "hero-calendar-days", "Stages"},
     {:driving, "/admin/driving", "hero-truck", "Driving"},
+    {:vehicles, "/admin/vehicles", "hero-truck", "Vehicles"},
     {:riding, "/admin/riding", "hero-user-group", "Riding"},
-    {:bookings, "/admin/bookings", "hero-clipboard-document-check", "Bookings"},
+    {:bookings, "/admin/bookings", "hero-clipboard-document-check", "Booking"},
     {:pricing, "/admin/pricing", "hero-banknotes", "Pricing"},
     {:settings, "/admin/settings", "hero-cog-6-tooth", "Setting"},
     {:integrations, "/admin/integrations", "hero-link", "Integration"},
@@ -116,7 +117,7 @@ defmodule VirtualStageWeb.AdminComponents do
         </div>
       </div>
 
-      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-0 lg:mt-0 lg:w-full lg:max-w-none lg:flex-1 lg:rounded-[28px] lg:px-6 lg:py-7 lg:shadow-lg xl:px-8">
+      <div class="-mt-4 flex flex-1 flex-col gap-5 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:mx-0 lg:mt-0 lg:w-full lg:max-w-none lg:flex-1 lg:rounded-[28px] lg:px-6 lg:py-7 xl:px-8">
         {render_slot(@inner_block)}
       </div>
     </div>

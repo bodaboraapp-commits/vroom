@@ -42,23 +42,20 @@ defmodule VirtualStageWeb.AdminAuthLiveTest do
     assert target =~ "next=admin"
   end
 
-  test "a non-admin number is rejected on the admin page", %{conn: conn} do
+  test "a non-admin number is rejected before an admin code is sent", %{conn: conn} do
     commuter = Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
     phone = local_phone(commuter.phone_number)
 
     {:ok, view, _html} = live(conn, "/admin/login")
 
-    step =
+    html =
       view
       |> form("#admin-phone-form", phone: phone)
       |> render_submit()
 
-    [_, code] = Regex.run(~r/your admin code is <span[^>]*>(\d{6})<\/span>/, step)
-
-    html = view |> form("#admin-otp-form", code: code) |> render_submit()
-
     assert html =~ "not authorised for platform admin access"
-    assert has_element?(view, "#admin-otp-form")
+    refute has_element?(view, "#admin-otp-form")
+    refute html =~ "Enter the admin code"
   end
 
   test "a signed-in admin is sent to the console", %{conn: conn} do

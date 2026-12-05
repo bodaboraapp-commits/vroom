@@ -1,0 +1,53 @@
+{
+  "name": "Vroom - Commuter Rider Share",
+  "short_name": "Vroom",
+  "description": "Share the daily commute with ID-checked drivers. Book a seat, split the fuel and pay the driver directly.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "prefer_related_applications": false,
+  "orientation": "portrait",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0284C7",
+  "lang": "en-KE",
+  "categories": ["travel", "navigation", "transport"],
+  "icons": [
+    {
+      "src": "/images/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Find a stage",
+      "short_name": "Find",
+      "url": "/explore"
+    },
+    {
+      "name": "Create a stage",
+      "short_name": "Drive",
+      "url": "/driver/create"
+    },
+    {
+      "name": "My wallet",
+      "short_name": "Wallet",
+      "url": "/wallet"
+    }
+  ]
+}

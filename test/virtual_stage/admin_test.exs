@@ -59,7 +59,7 @@ defmodule VirtualStage.AdminTest do
 
     for integration <- integrations do
       assert is_binary(integration.name)
-      assert integration.mode in [:live, :simulated, :missing]
+      assert integration.mode in [:live, :sandbox, :missing]
 
       assert Enum.all?(integration.env_status, fn {name, set?} ->
                is_binary(name) and is_boolean(set?)
@@ -108,9 +108,18 @@ defmodule VirtualStage.AdminTest do
 
     climate = Admin.climate_stats()
 
-    assert Decimal.compare(climate.co2_kg, Decimal.new("0")) == :gt
-    assert climate.solo_cars_removed == 2
+    # Platform carbon comes from the per-ride receipts (one row per completed
+    # ride); user totals credit both participants, so they must not be summed.
+    assert Decimal.equal?(climate.co2_kg, completed.co2_saved_kg)
+    assert climate.solo_cars_removed == 1
     assert climate.litres_saved > 0
+
+    assert Decimal.equal?(
+             climate.trees_equivalent,
+             Decimal.div(completed.co2_saved_kg, Decimal.new("20"))
+           )
+
+    assert climate.trees_equivalent_label =~ ~r/^\d+\.\d{3}$/
     assert [corridor | _] = climate.top_corridors
     assert corridor.name =~ "Ruiru Stage"
     assert corridor.rides == 1

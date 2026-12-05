@@ -422,7 +422,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
               name="action"
               value="test"
               id={"#{@provider}-test-button"}
-              phx-disable-with="Testingâ€¦"
+              phx-disable-with="Testing…"
               class="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
             >
               <.icon name="hero-bolt" class="size-3.5 text-brand-cyan-deep" /> Test connection
@@ -433,7 +433,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
               name="action"
               value="save"
               id={"#{@provider}-save-button"}
-              phx-disable-with="Savingâ€¦"
+              phx-disable-with="Saving…"
               class="min-h-10 flex-1 rounded-xl bg-brand-slate px-3 text-xs font-semibold text-white"
             >
               Save {@title} credentials
@@ -450,7 +450,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
     <AdminComponents.shell
       flash={@flash}
       active={:integrations}
-      kicker="Admin Â· Integration"
+      kicker="Admin · Integration"
       title="Integration"
       subtitle="Who the platform talks to: SMS, payments, KYC, Web Push, Maps and AI. Secrets stay in the environment."
     >
@@ -481,7 +481,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
           <h2 class="font-display text-base font-bold text-brand-slate">Provider connections</h2>
 
           <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-muted ring-1 ring-slate-200">
-            Save stores credentials Â· Test checks the live connection
+            Save stores credentials · Test checks the live connection
           </span>
         </div>
 
@@ -692,7 +692,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                         do: "configured",
                         else: "not configured"}
                     </span>
-                    Â· never shown again after saving.
+                    · never shown again after saving.
                   </p>
                 </div>
               </details>
@@ -702,7 +702,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
                   type="button"
                   id="test-firebase-button"
                   phx-click="test_firebase"
-                  phx-disable-with="Testingâ€¦"
+                  phx-disable-with="Testing…"
                   class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
                 >
                   <.icon name="hero-bolt" class="size-4 text-brand-cyan-deep" /> Test saved connection
@@ -710,7 +710,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
 
                 <button
                   type="submit"
-                  phx-disable-with="Savingâ€¦"
+                  phx-disable-with="Saving…"
                   class="min-h-11 flex-1 rounded-xl bg-brand-slate py-2.5 text-sm font-semibold text-white"
                 >
                   Save Firebase settings

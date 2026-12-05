@@ -252,7 +252,22 @@ defmodule VirtualStageWeb.AdminLive.Routes do
 
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-display text-base font-bold text-brand-slate">Listed routes</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-display text-base font-bold text-brand-slate">Listed routes</h2>
+            <button
+              type="button"
+              id="add-route-button"
+              phx-click="new_route"
+              class="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add route
+            </button>
+            <AdminComponents.table_search
+              query={@query}
+              placeholder="Search driver, route or status…"
+              id="routes-search"
+            />
+          </div>
           <div class="flex flex-wrap gap-1.5">
             <button
               :for={{key, label} <- @filters}
@@ -267,31 +282,6 @@ defmodule VirtualStageWeb.AdminLive.Routes do
               ]}
             >
               {label}
-            </button>
-          </div>
-        </div>
-
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <AdminComponents.table_search
-            query={@query}
-            placeholder="Search driver, route or status…"
-            id="routes-search"
-          />
-          <div class="flex items-center gap-2">
-            <p class="text-[11px] font-semibold text-muted">{@total_routes} route(s)</p>
-            <a
-              href="/admin/stages"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
-            >
-              Stage board
-            </a>
-            <button
-              type="button"
-              id="add-route-button"
-              phx-click="new_route"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
-            >
-              <.icon name="hero-plus" class="size-3.5" /> Add route
             </button>
           </div>
         </div>

@@ -6,8 +6,10 @@ const PlacesPicker = {
     this.latField = this.el.querySelector("input[name$='[lat]']");
     this.lngField = this.el.querySelector("input[name$='[lng]']");
     this.nameField = this.el.querySelector("input[name$='[name]']");
-    const apiKey = this.el.dataset.googleMapsKey;
-    if (!apiKey || this.el.dataset.googleMapsKey === "") return;
+    const apiKey =
+      this.el.dataset.googleMapsKey ||
+      document.querySelector("meta[name='google-maps-key']")?.content;
+    if (!apiKey || apiKey === "") return;
 
     try {
       await loadGoogleMaps(apiKey);

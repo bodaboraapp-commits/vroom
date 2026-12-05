@@ -32,7 +32,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
          |> assign(:otp, "")
          |> assign(:dev_code, nil)
          |> assign(:error, nil)
-         |> assign(:dev?, Application.get_env(:virtual_stage, :dev_routes, false))}
+         |> assign(:dev?, demo_or_dev?())}
     end
   end
 
@@ -40,20 +40,25 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
     phone = Accounts.normalize_phone(phone)
 
     socket =
-      if Accounts.valid_phone?(phone) do
-        case Accounts.send_otp(phone) do
-          {:ok, code} ->
-            socket
-            |> assign(:step, :otp)
-            |> assign(:phone, phone)
-            |> assign(:dev_code, if(dev_or_test?(), do: code, else: nil))
-            |> assign(:error, nil)
+      cond do
+        not Accounts.valid_phone?(phone) ->
+          assign(socket, :error, "Enter a valid Kenyan number, e.g. +254 700 000 001.")
 
-          {:error, _reason} ->
-            assign(socket, :error, "We could not send an admin code to that number. Try again.")
-        end
-      else
-        assign(socket, :error, "Enter a valid Kenyan number, e.g. +254 700 000 001.")
+        match?(%{role: :admin}, Accounts.get_user_by_phone(phone)) ->
+          case Accounts.send_otp(phone) do
+            {:ok, code} ->
+              socket
+              |> assign(:step, :otp)
+              |> assign(:phone, phone)
+              |> assign(:dev_code, if(dev_or_test?(), do: code, else: nil))
+              |> assign(:error, nil)
+
+            {:error, _reason} ->
+              assign(socket, :error, "We could not send an admin code to that number. Try again.")
+          end
+
+        true ->
+          assign(socket, :error, "That number is not authorised for platform admin access.")
       end
 
     {:noreply, socket}
@@ -121,8 +126,12 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
     end
   end
 
-  defp dev_or_test?,
-    do: Application.get_env(:virtual_stage, :dev_routes, false) or Mix.env() == :test
+  defp dev_or_test?, do: demo_or_dev?() or Mix.env() == :test
+
+  defp demo_or_dev? do
+    Application.get_env(:virtual_stage, :demo_mode, false) or
+      Application.get_env(:virtual_stage, :dev_routes, false)
+  end
 
   def render(assigns) do
     ~H"""

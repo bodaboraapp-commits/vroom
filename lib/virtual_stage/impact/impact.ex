@@ -112,13 +112,16 @@ defmodule VirtualStage.Impact do
     |> String.trim()
   end
 
-  def total_tonnes(%Decimal{} = kg), do: kg |> Decimal.div(Decimal.new(1000)) |> Decimal.round(2)
-  def total_tonnes(kg) when is_number(kg), do: Float.round(kg / 1000, 2)
+  # Three decimals: an early platform at a few kg of CO₂ would otherwise round
+  # to 0.00 metric tons even though rides have happened.
+  def total_tonnes(%Decimal{} = kg), do: kg |> Decimal.div(Decimal.new(1000)) |> Decimal.round(3)
+  def total_tonnes(kg) when is_number(kg), do: Float.round(kg / 1000, 3)
 
   def litres_saved(%Decimal{} = kg),
     do: kg |> Decimal.to_float() |> Kernel./(@petrol_kg_per_litre) |> Float.round(1)
 
   def min_segment_km, do: @min_segment_km
+  def tree_kg, do: @tree_kg
   def petrol_kg_per_litre, do: @petrol_kg_per_litre
 
   defp postgis_distance_km(booking_id) do

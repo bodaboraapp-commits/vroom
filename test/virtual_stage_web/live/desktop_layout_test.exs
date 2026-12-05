@@ -63,8 +63,8 @@ defmodule VirtualStageWeb.DesktopLayoutTest do
           "How it works",
           "Nineteen named stages",
           "Trust &amp; safety",
-          "Eight AI features",
-          "Flat stage fees",
+          "Helpful automation that quietly makes the commute smoother.",
+          "One small fee. No hidden cuts.",
           "Install the app",
           "Questions commuters actually ask",
           "Your stage is waiting"

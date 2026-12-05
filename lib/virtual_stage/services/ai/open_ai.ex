@@ -11,7 +11,7 @@ defmodule VirtualStage.Services.AI.OpenAI do
   require Logger
 
   def complete(messages, opts \\ %{}) do
-    config = Application.get_env(:virtual_stage, :ai, [])
+    config = VirtualStage.Integrations.ai_config()
     api_key = config[:api_key]
     base_url = String.trim_trailing(config[:base_url] || "https://api.openai.com/v1", "/")
     timeout = Map.get(opts, :timeout, 5_000)

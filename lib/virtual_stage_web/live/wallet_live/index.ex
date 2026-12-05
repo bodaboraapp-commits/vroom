@@ -165,7 +165,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
         </div>
       </div>
 
-      <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+      <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <section class="rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100">
           <div class="flex items-center justify-between">
             <div>
@@ -226,6 +226,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
               <button
                 type="button"
                 phx-click="check_mpesa"
+                phx-disable-with="Checking…"
                 class="min-h-11 flex-1 rounded-full bg-app-mist py-2.5 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
               >
                 Check status
@@ -234,6 +235,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
                 :if={@payment_demo}
                 type="button"
                 phx-click="simulate_mpesa"
+                phx-disable-with="Confirming…"
                 class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
               >
                 Simulate confirmation

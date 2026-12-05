@@ -155,6 +155,99 @@ defmodule VirtualStageWeb.UserAuth do
     end
   end
 
+  # Single guard for the unified app `live_session`.
+  #
+  # Keeping every signed-in screen in one live session means client-side
+  # navigation never triggers a full page reload (and a fresh DB/auth round trip)
+  # between rider, driver, admin and shared screens. This hook restores the same
+  # authorization rules the old per-role live sessions enforced, using the
+  # LiveView module being mounted instead of the session boundary.
+  def on_mount(:ensure_app, _params, session, socket) do
+    socket = mount_user(socket, session)
+    user = socket.assigns[:current_user]
+    role = socket.assigns[:role] || session["role"]
+    required = required_role(socket.view)
+
+    cond do
+      is_nil(user) ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(:error, "Sign in to continue with Vroom.")
+         |> redirect(to: "/login")}
+
+      admin_view?(socket.view) ->
+        ensure_admin_access(socket, user, role)
+
+      match?(%User{role: :admin}, user) ->
+        {:cont, socket}
+
+      is_nil(required) ->
+        {:cont, socket}
+
+      is_nil(role) ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(:info, "Pick rider or driver to continue.")
+         |> redirect(to: "/choose-role")}
+
+      role == required ->
+        {:cont, socket}
+
+      true ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(
+           :info,
+           "Your app is in #{RoleRouting.label(role)} view. Switch views in Settings."
+         )
+         |> redirect(to: RoleRouting.home_path(user, role))}
+    end
+  end
+
+  @traveler_views [
+    VirtualStageWeb.TravelerLive.Explore
+  ]
+
+  @driver_views [
+    VirtualStageWeb.DriverLive.Dashboard,
+    VirtualStageWeb.DriverLive.CreateTrip
+  ]
+
+  defp required_role(view) do
+    cond do
+      view in @traveler_views -> "traveler"
+      view in @driver_views -> "driver"
+      true -> nil
+    end
+  end
+
+  defp admin_view?(view) do
+    match?(["VirtualStageWeb", "AdminLive" | _], Module.split(view))
+  end
+
+  defp ensure_admin_access(socket, %User{role: :admin} = user, role) do
+    case role do
+      active_role when active_role in ["traveler", "driver"] ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(
+           :info,
+           "You are previewing the #{RoleRouting.label(active_role)} view. Switch view to return to admin."
+         )
+         |> redirect(to: RoleRouting.home_path(user, active_role))}
+
+      _ ->
+        {:cont, socket}
+    end
+  end
+
+  defp ensure_admin_access(socket, %User{} = user, role) do
+    {:halt,
+     socket
+     |> Phoenix.LiveView.put_flash(:error, "That area is for Vroom administrators.")
+     |> redirect(to: RoleRouting.home_path(user, role))}
+  end
+
   defp mount_user(socket, session) do
     user =
       case session["user_id"] do

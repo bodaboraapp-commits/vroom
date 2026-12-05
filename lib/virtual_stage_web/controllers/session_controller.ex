@@ -16,6 +16,7 @@ defmodule VirtualStageWeb.SessionController do
 
   alias VirtualStage.Accounts
   alias VirtualStage.Accounts.User
+  alias VirtualStage.Transit
   alias VirtualStageWeb.RoleRouting
   alias VirtualStageWeb.UserAuth
 
@@ -80,9 +81,35 @@ defmodule VirtualStageWeb.SessionController do
 
   def choose_role(conn, _params), do: redirect(conn, to: "/choose-role")
 
+  @doc "Single-tap Ride tab: opens the current active ride or the role home."
+  def ride(conn, _params) do
+    case current_user(conn) do
+      nil ->
+        redirect(conn, to: "/login")
+
+      user ->
+        case Transit.active_ride_for(user) do
+          nil ->
+            redirect(conn,
+              to:
+                case user.role do
+                  :driver -> "/driver"
+                  :admin -> "/admin"
+                  _ -> "/explore"
+                end
+            )
+
+          booking ->
+            redirect(conn, to: "/rides/#{booking.id}")
+        end
+    end
+  end
+
   def delete(conn, _params) do
     conn
     |> UserAuth.log_out_user()
+    |> clear_session()
+    |> put_resp_header("cache-control", "no-store, max-age=0")
     |> put_flash(:info, "Signed out. See you at the stage.")
     |> redirect(to: "/login")
   end

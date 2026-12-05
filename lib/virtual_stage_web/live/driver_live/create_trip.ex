@@ -213,7 +213,6 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
-        <PC.status_bar />
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">Driver</p>
@@ -221,16 +220,19 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
               Open a virtual stage
             </h1>
           </div>
-          <a href="/driver" class="rounded-full bg-white/20 px-3 py-2 text-xs font-semibold">
+          <.link
+            navigate="/driver"
+            class="rounded-full bg-white/20 px-3 py-2 text-xs font-semibold"
+          >
             Dashboard
-          </a>
+          </.link>
         </div>
         <p class="mt-2 text-sm text-white/80">
           Listing is free. You pay the KES stage fee only when you accept a match.
         </p>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <div :if={!@ready?} class="rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200">
           <p class="flex items-center gap-2 font-display text-base font-bold text-amber-800">
             <.icon name="hero-shield-check" class="size-5" /> Driver setup not complete
@@ -239,12 +241,12 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
             A verified selfie, a vehicle and a Lipa na Pochi number are required
             before you can publish a stage.
           </p>
-          <a
-            href="/onboarding"
+          <.link
+            navigate="/onboarding"
             class="mt-3 inline-flex min-h-11 items-center rounded-full bg-amber-800 px-4 text-sm font-semibold text-white"
           >
             Complete setup
-          </a>
+          </.link>
         </div>
 
         <div :if={@created_trip} class="space-y-4">
@@ -284,12 +286,12 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
             </div>
           </div>
 
-          <a
-            href="/driver"
+          <.link
+            navigate="/driver"
             class="block min-h-12 rounded-full bg-brand-slate py-3 text-center text-sm font-semibold text-white"
           >
             Back to dashboard
-          </a>
+          </.link>
         </div>
 
         <form :if={!@created_trip} id="trip-form" phx-submit="create_trip" class="space-y-4">
@@ -423,7 +425,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         </form>
       </div>
 
-      <PC.bottom_nav active={:drive} role={@role} />
+      <PC.bottom_nav active={:create} role={@role} />
     </div>
     """
   end

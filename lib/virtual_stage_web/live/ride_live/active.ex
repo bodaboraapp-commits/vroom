@@ -506,7 +506,7 @@ defmodule VirtualStageWeb.RideLive.Active do
         </div>
       </div>
 
-      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-8 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+      <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <div
           :if={@booking.status == :pending_payment}
           class="overflow-hidden rounded-3xl bg-brand-cyan-soft ring-1 ring-brand-cyan/30"

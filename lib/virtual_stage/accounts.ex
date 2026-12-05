@@ -75,9 +75,10 @@ defmodule VirtualStage.Accounts do
         })
         |> Repo.insert()
 
-      :ok = VirtualStage.Services.Sms.send_sms(phone, otp_message(code))
-
-      {:ok, code}
+      case VirtualStage.Services.Sms.send_sms(phone, otp_message(code)) do
+        :ok -> {:ok, code}
+        {:error, reason} -> {:error, {:sms_failed, reason}}
+      end
     else
       {:error, :invalid_phone}
     end

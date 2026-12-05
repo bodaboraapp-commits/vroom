@@ -142,12 +142,19 @@ defmodule VirtualStage.Admin do
   saved and the top five greenest completed corridors.
   """
   def climate_stats do
+    # Platform-wide carbon comes from the per-ride receipts (each completed ride
+    # has one co2_saved_kg). User totals credit BOTH the traveler and the driver,
+    # so summing them here would double-count every shared ride.
     co2_kg =
-      Repo.one(from u in User, select: coalesce(sum(u.total_co2_saved_kg), 0))
+      Repo.one(
+        from b in Booking,
+          where: b.status == :completed,
+          select: coalesce(sum(b.co2_saved_kg), 0)
+      )
       |> decimal()
 
     solo_cars =
-      Repo.one(from u in User, select: coalesce(sum(u.total_shared_rides), 0))
+      Repo.one(from b in Booking, where: b.status == :completed, select: count(b.id))
       |> int()
 
     top_corridors =
@@ -176,16 +183,17 @@ defmodule VirtualStage.Admin do
         }
       end)
 
+    trees = co2_kg |> Decimal.div(Decimal.new("20.0")) |> Decimal.round(3)
+
     %{
       co2_kg: co2_kg,
       metric_tons: VirtualStage.Impact.total_tonnes(co2_kg),
       solo_cars_removed: solo_cars,
       litres_saved: VirtualStage.Impact.litres_saved(co2_kg),
-      trees_equivalent:
-        co2_kg
-        |> Decimal.div(Decimal.new("20.0"))
-        |> Decimal.round(0, :floor)
-        |> Decimal.to_integer(),
+      # Fractional Karura tree equivalents (20 kg CO₂ per tree) — keep three
+      # decimals so a platform starting out shows e.g. 0.196 instead of 0.
+      trees_equivalent: trees,
+      trees_equivalent_label: :erlang.float_to_binary(Decimal.to_float(trees), decimals: 3),
       top_corridors: top_corridors
     }
   end
@@ -345,6 +353,10 @@ defmodule VirtualStage.Admin do
     end
   end
 
+  defp provider_mode(:ai) do
+    if Integrations.key_status(:ai).production, do: :live, else: :missing
+  end
+
   defp provider_mode(provider) do
     status = Integrations.key_status(provider)
     if status.active == :production and status.production, do: :live, else: :sandbox
@@ -385,6 +397,16 @@ defmodule VirtualStage.Admin do
          :ok <- ensure_phone_available(phone) do
       insert_managed_user(attrs, phone, :unverified)
     end
+  end
+
+  @doc "Latest vehicles with their driver preloaded."
+  def vehicles(limit \\ 100) do
+    Repo.all(
+      from v in Vehicle,
+        order_by: [desc: v.inserted_at],
+        limit: ^limit,
+        preload: [:driver]
+    )
   end
 
   @doc "Creates a verified driver account. Vehicles are linked separately."

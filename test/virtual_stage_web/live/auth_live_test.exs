@@ -66,4 +66,19 @@ defmodule VirtualStageWeb.AuthLiveTest do
     assert html =~ "Continue with your phone"
     refute has_element?(view, "#phone-form")
   end
+
+  test "Firebase can fall back to an SMS code for the typed number", %{conn: conn} do
+    Application.put_env(:virtual_stage, :firebase_login_override, "1")
+    on_exit(fn -> Application.delete_env(:virtual_stage, :firebase_login_override) end)
+
+    {:ok, view, _html} = live(conn, "/login")
+
+    html = render_click(view, "use_sms", %{"phone" => "0756 112 633"})
+
+    assert html =~ "Enter the 6 digit code"
+    assert has_element?(view, "#otp-form")
+
+    [_, code] = Regex.run(~r/your code is <span[^>]*>(\d{6})<\/span>/, html)
+    assert {:ok, _user} = Accounts.verify_otp("+254756112633", code)
+  end
 end

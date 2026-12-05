@@ -1,9 +1,9 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
     <linearGradient id="bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7FD2EA"/>
-      <stop offset="0.55" stop-color="#6EC6E2"/>
-      <stop offset="1" stop-color="#4BA6C4"/>
+      <stop stop-color="#38BDF8"/>
+      <stop offset="0.55" stop-color="#0284C7"/>
+      <stop offset="1" stop-color="#075985"/>
     </linearGradient>
     <linearGradient id="shine" x1="120" y1="96" x2="392" y2="416" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFFFF" stop-opacity="0.28"/>
@@ -21,7 +21,7 @@
     opacity="0.75"
   />
   <circle cx="164" cy="352" r="30" fill="#FFFFFF"/>
-  <circle cx="164" cy="352" r="15" fill="#6EC6E2"/>
+  <circle cx="164" cy="352" r="15" fill="#0284C7"/>
   <path
     d="M322 132c31.5 0 57 25.5 57 57 0 41-57 91-57 91s-57-50-57-91c0-31.5 25.5-57 57-57Z"
     fill="#FFFFFF"

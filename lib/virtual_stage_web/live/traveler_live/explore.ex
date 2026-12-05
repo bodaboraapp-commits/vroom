@@ -834,7 +834,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         </div>
       </div>
 
-      <div class="-mt-5 flex-1 rounded-t-[32px] bg-white px-4 pt-5 pb-8 shadow-[0_-12px_36px_-28px_rgba(15,23,42,0.45)] lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[760px] lg:rounded-none lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-0 lg:shadow-none">
+      <div class="-mt-5 flex-1 rounded-t-[32px] bg-white px-4 pt-5 pb-28 shadow-[0_-12px_36px_-28px_rgba(15,23,42,0.45)] lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[760px] lg:rounded-none lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-0 lg:shadow-none">
         <div
           :if={@ai_parsed}
           class="mb-3 rounded-2xl bg-brand-cyan-soft p-3 ring-1 ring-brand-cyan/25"
@@ -879,6 +879,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               <button
                 type="button"
                 phx-click="notify_me"
+                phx-disable-with="Saving…"
                 class="min-h-12 rounded-full bg-brand-slate px-5 text-sm font-semibold text-white"
               >
                 Notify me
@@ -1210,6 +1211,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             <button
               type="button"
               phx-click="simulate_mpesa"
+              phx-disable-with="Confirming…"
               class="min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
             >
               Simulate M-Pesa confirmation

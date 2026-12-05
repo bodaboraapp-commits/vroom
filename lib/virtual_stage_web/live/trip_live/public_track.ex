@@ -149,7 +149,7 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
             <polyline
               points={polyline_points(@trip.route_polyline.coordinates)}
               fill="none"
-              stroke="#6EC6E2"
+              stroke="#0284C7"
               stroke-width="10"
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -164,7 +164,7 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
               stroke-linecap="round"
             />
 
-            <circle cx={elem(@point, 0)} cy={elem(@point, 1)} r="14" fill="#6EC6E2" opacity="0.35" />
+            <circle cx={elem(@point, 0)} cy={elem(@point, 1)} r="14" fill="#0284C7" opacity="0.35" />
             <circle
               cx={elem(@point, 0)}
               cy={elem(@point, 1)}

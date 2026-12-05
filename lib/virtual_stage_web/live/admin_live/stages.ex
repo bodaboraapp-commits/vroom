@@ -255,7 +255,22 @@ defmodule VirtualStageWeb.AdminLive.Stages do
 
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-display text-base font-bold text-brand-slate">Stage schedule</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-display text-base font-bold text-brand-slate">Stage schedule</h2>
+            <button
+              type="button"
+              id="add-stage-button"
+              phx-click="new_stage"
+              class="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add stage
+            </button>
+            <AdminComponents.table_search
+              query={@query}
+              placeholder="Search driver, stage or status…"
+              id="stages-table-search"
+            />
+          </div>
           <div class="flex flex-wrap gap-1.5">
             <button
               :for={{key, label} <- @filters}
@@ -273,32 +288,6 @@ defmodule VirtualStageWeb.AdminLive.Stages do
             </button>
           </div>
         </div>
-
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <AdminComponents.table_search
-            query={@query}
-            placeholder="Search driver, stage or status…"
-            id="stages-table-search"
-          />
-          <div class="flex items-center gap-2">
-            <p class="text-[11px] font-semibold text-muted">{@total_stages} stage(s)</p>
-            <a
-              href="/admin/routes"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-app-mist px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
-            >
-              Route board
-            </a>
-            <button
-              type="button"
-              id="add-stage-button"
-              phx-click="new_stage"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-slate px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-brand-slate/90"
-            >
-              <.icon name="hero-plus" class="size-3.5" /> Add stage
-            </button>
-          </div>
-        </div>
-
         <div id="stages-table" class="mt-3 overflow-x-auto rounded-2xl ring-1 ring-slate-100">
           <table class="w-full min-w-[860px] text-left text-xs">
             <thead class="bg-app-mist text-[10px] tracking-wide text-muted uppercase">
