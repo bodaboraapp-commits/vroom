@@ -6,7 +6,7 @@ defmodule VirtualStage.Cache do
   """
 
   def fetch(key, ttl_ms, fun) do
-    if Mix.env() == :test do
+    if Application.get_env(:virtual_stage, :environment) == :test do
       fun.()
     else
       fetch_cached(key, ttl_ms, fun)
