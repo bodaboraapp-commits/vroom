@@ -7,6 +7,8 @@ defmodule VirtualStage.Billing do
 
   import Ecto.Query, warn: false
 
+  require Logger
+
   alias VirtualStage.Repo
   alias VirtualStage.Accounts.User
   alias VirtualStage.Billing.{MpesaCheckoutRequest, PlatformSetting, WalletTransaction}
@@ -241,6 +243,10 @@ defmodule VirtualStage.Billing do
              "Vroom wallet top up"
            ) do
         {:ok, %{checkout_request_id: checkout_id} = checkout} ->
+          Logger.info(
+            "[M-PESA] wallet top-up STK accepted for #{mask_phone(user.phone_number)} (checkout #{checkout_id})"
+          )
+
           %MpesaCheckoutRequest{}
           |> MpesaCheckoutRequest.changeset(%{
             user_id: user.id,
@@ -258,6 +264,10 @@ defmodule VirtualStage.Billing do
           end
 
         {:error, reason} ->
+          Logger.error(
+            "[M-PESA] wallet top-up STK failed for #{mask_phone(user.phone_number)}: #{inspect(reason)}"
+          )
+
           record_failed_checkout(user.id, :wallet_topup, amount, nil, reason)
           {:error, reason}
       end
@@ -282,6 +292,10 @@ defmodule VirtualStage.Billing do
            "Vroom booking fee"
          ) do
       {:ok, %{checkout_request_id: checkout_id} = checkout} ->
+        Logger.info(
+          "[M-PESA] booking STK accepted for #{mask_phone(phone)} on booking #{booking.id} (checkout #{checkout_id})"
+        )
+
         %MpesaCheckoutRequest{}
         |> MpesaCheckoutRequest.changeset(%{
           user_id: user.id,
@@ -300,6 +314,10 @@ defmodule VirtualStage.Billing do
         end
 
       {:error, reason} ->
+        Logger.error(
+          "[M-PESA] booking STK failed for #{mask_phone(phone)} on booking #{booking.id}: #{inspect(reason)}"
+        )
+
         record_failed_checkout(
           user.id,
           :traveler_fee,
@@ -464,6 +482,20 @@ defmodule VirtualStage.Billing do
   defp failure_details(reason) do
     {nil, inspect(reason), nil, nil}
   end
+
+  defp mask_phone(phone) when is_binary(phone) do
+    digits = String.replace(phone, ~r/[^0-9]/, "")
+
+    case String.length(digits) do
+      length when length >= 7 ->
+        String.slice(digits, 0, 5) <> "****" <> String.slice(digits, -2, 2)
+
+      _ ->
+        "phone"
+    end
+  end
+
+  defp mask_phone(_), do: "phone"
 
   defp failure_attrs(%{} = details) do
     error_code = details["errorCode"] || details["ResultCode"] || details["error_code"]

@@ -95,7 +95,7 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     render_click(view, "confirm_seats")
 
     render_click(view, "select_payment_method", %{"method" => "mpesa"})
-    assert has_element?(view, "#mpesa-phone")
+    assert has_element?(view, "#mpesa-phone-form #mpesa-phone")
 
     render_change(view, "payment_phone", %{"mpesa_phone" => "+254 711 000 999"})
 

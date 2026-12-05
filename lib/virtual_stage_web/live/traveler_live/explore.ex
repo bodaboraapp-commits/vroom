@@ -267,6 +267,17 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
     end
   end
 
+  def handle_event("payment_phone", %{"value" => phone}, socket)
+      when is_binary(phone) do
+    case socket.assigns.payment do
+      nil ->
+        {:noreply, socket}
+
+      payment ->
+        {:noreply, assign(socket, :payment, %{payment | phone: phone, error: nil})}
+    end
+  end
+
   def handle_event("pay_stage_fee", %{"source" => source}, socket) do
     payment = socket.assigns.payment
 
@@ -1098,8 +1109,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             </div>
           </div>
 
-          <div
+          <form
             :if={@payment.method == :mpesa}
+            id="mpesa-phone-form"
+            phx-change="payment_phone"
             class="mt-3 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100"
           >
             <label for="mpesa-phone" class="block text-[11px] font-semibold text-brand-slate">
@@ -1110,17 +1123,16 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               type="tel"
               name="mpesa_phone"
               value={@payment.phone}
-              phx-change="payment_phone"
-              phx-debounce="300"
+              phx-debounce="0"
               autocomplete="tel"
               inputmode="tel"
               placeholder="+254 7XX XXX XXX"
               class="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
             />
             <p class="mt-1 text-[11px] text-slate-500">
-              Use another number if someone else is paying the STK push.
+              Use another number if someone else is paying the STK push. The STK goes to this exact number.
             </p>
-          </div>
+          </form>
 
           <button
             type="button"
