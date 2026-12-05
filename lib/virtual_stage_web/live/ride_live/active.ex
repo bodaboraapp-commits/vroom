@@ -322,17 +322,46 @@ defmodule VirtualStageWeb.RideLive.Active do
         {:ok, mounted} = mount_booking(socket, user, booking)
 
         mounted =
-          Phoenix.Component.assign(mounted, :chip, status_chip(booking.status))
+          mounted
+          |> Phoenix.Component.assign(:chip, status_chip(booking.status))
           |> Phoenix.Component.assign(
             :pending_phone,
             mounted.assigns.booking.payment_phone ||
               mounted.assigns.booking.traveler.phone_number ||
               mounted.assigns.user.phone_number
           )
+          |> Phoenix.Component.assign(:payment_step, 1)
+
+        mounted =
+          if connected?(socket) and booking.status == :pending_payment do
+            schedule_payment_steps(mounted)
+          else
+            Phoenix.Component.assign(mounted, :payment_step, 4)
+          end
 
         {:ok, mounted}
     end
   end
+
+  defp schedule_payment_steps(socket) do
+    timers =
+      for {step, delay_ms} <- [{2, 900}, {3, 1_800}, {4, 2_700}] do
+        Process.send_after(self(), {:payment_step, step}, delay_ms)
+      end
+
+    socket
+    |> Phoenix.Component.assign(:payment_step, 1)
+    |> Phoenix.Component.assign(:payment_step_timers, timers)
+  end
+
+  defp cancel_payment_step_timers(socket) do
+    Enum.each(socket.assigns[:payment_step_timers] || [], &Process.cancel_timer/1)
+    Phoenix.Component.assign(socket, :payment_step_timers, [])
+  end
+
+  defp step_state(step, current) when current > step, do: :done
+  defp step_state(step, current) when current == step, do: :active
+  defp step_state(_step, _current), do: :pending
 
   defp status_chip(:pending_payment), do: {"Awaiting payment", :warning}
   defp status_chip(:pending_driver), do: {"Waiting for driver", :cyan}
@@ -341,6 +370,16 @@ defmodule VirtualStageWeb.RideLive.Active do
   defp status_chip(:completed), do: {"Completed", :success}
   defp status_chip(:declined), do: {"Declined", :warning}
   defp status_chip(_), do: {"Cancelled", :neutral}
+
+  def handle_info({:payment_step, step}, socket) do
+    if socket.assigns.booking.status == :pending_payment and
+         is_nil(socket.assigns[:payment_check_message]) and
+         socket.assigns.payment_step < step do
+      {:noreply, Phoenix.Component.assign(socket, :payment_step, step)}
+    else
+      {:noreply, socket}
+    end
+  end
 
   def handle_info(:tick, socket) do
     booking = socket.assigns.booking
@@ -635,12 +674,14 @@ defmodule VirtualStageWeb.RideLive.Active do
       {:ok, _request} ->
         {:noreply,
          socket
+         |> cancel_payment_step_timers()
          |> Phoenix.Component.assign(:payment_check_message, nil)
          |> put_flash(:info, "Payment completed.")}
 
       {:error, {:mpesa_result, code, description}} ->
         {:noreply,
          socket
+         |> cancel_payment_step_timers()
          |> Phoenix.Component.assign(
            :payment_check_message,
            "M-Pesa reported: #{description} (#{code}). Try again."
@@ -650,6 +691,7 @@ defmodule VirtualStageWeb.RideLive.Active do
       {:error, {:checkout_failed, _request}} ->
         {:noreply,
          socket
+         |> cancel_payment_step_timers()
          |> Phoenix.Component.assign(
            :payment_check_message,
            "That M-Pesa payment failed. Resend the STK to retry."
@@ -660,6 +702,7 @@ defmodule VirtualStageWeb.RideLive.Active do
         if socket.assigns.booking.status == :pending_payment do
           {:noreply,
            socket
+           |> cancel_payment_step_timers()
            |> Phoenix.Component.assign(
              :payment_check_message,
              "No confirmation yet. Check your phone and try again."
@@ -686,9 +729,11 @@ defmodule VirtualStageWeb.RideLive.Active do
             {:ok, _booking} ->
               {:noreply,
                socket
+               |> cancel_payment_step_timers()
                |> reload()
                |> Phoenix.Component.assign(:pending_phone, phone)
                |> Phoenix.Component.assign(:payment_check_message, nil)
+               |> schedule_payment_steps()
                |> put_flash(:info, "New STK push sent to #{phone}.")}
 
             {:error, _} ->
@@ -837,51 +882,45 @@ defmodule VirtualStageWeb.RideLive.Active do
             </p>
 
             <ol id="mpesa-progress" class="mt-4 space-y-2 text-left" aria-live="polite">
-              <li class="flex items-start gap-3 rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-brand-cyan/20">
-                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand-cyan text-white">
-                  <.icon name="hero-check" class="size-3.5" />
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-xs font-bold text-slate-900">Processing</span>
-                  <span class="block text-[10px] text-slate-500">Checkout created</span>
-                </span>
-              </li>
-
-              <li class="flex items-start gap-3 rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-brand-cyan/20">
-                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand-cyan text-white">
-                  <.icon name="hero-check" class="size-3.5" />
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-xs font-bold text-slate-900">
-                    STK Push Sent To Your Phone
+              <%= for {step, title, hint} <- [
+                {1, "Processing", "Checkout created"},
+                {2, "STK Push Sent To Your Phone", @pending_phone},
+                {3, "Enter Your MPESA PIN", "Check your phone now"},
+                {4, "Waiting Payment Confirmation", "Safaricom is confirming your payment"}
+              ] do %>
+                <% state = step_state(step, @payment_step) %>
+                <li class={[
+                  "flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1 transition-all duration-500",
+                  state == :done && "bg-white/70 ring-brand-cyan/20",
+                  state == :active && "bg-white ring-brand-cyan/40",
+                  state == :pending && "bg-white/50 ring-slate-200"
+                ]}>
+                  <span class={[
+                    "grid size-6 shrink-0 place-items-center rounded-full transition-colors duration-500",
+                    state in [:done, :active] && "bg-brand-cyan text-white",
+                    state == :pending && "bg-slate-200 text-slate-500"
+                  ]}>
+                    <%= case state do %>
+                      <% :done -> %>
+                        <.icon name="hero-check" class="size-3.5" />
+                      <% :active -> %>
+                        <span class="size-2.5 animate-pulse rounded-full bg-white"></span>
+                      <% :pending -> %>
+                        <span class="size-2 rounded-full bg-slate-300"></span>
+                    <% end %>
                   </span>
-                  <span class="block truncate text-[10px] text-slate-500">{@pending_phone}</span>
-                </span>
-              </li>
-
-              <li class="flex items-start gap-3 rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/40">
-                <span class="mt-1.5 grid size-6 shrink-0 place-items-center rounded-full bg-brand-cyan text-white">
-                  <span class="size-2.5 animate-pulse rounded-full bg-white"></span>
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-xs font-bold text-slate-900">Enter Your MPESA PIN</span>
-                  <span class="block text-[10px] text-slate-500">Check your phone now</span>
-                </span>
-              </li>
-
-              <li class="flex items-start gap-3 rounded-2xl bg-white/60 px-3 py-2.5 ring-1 ring-brand-cyan/20">
-                <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-callout-navy text-white">
-                  <.icon name="hero-arrow-path" class="size-3.5 animate-spin" />
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-xs font-bold text-slate-900">
-                    Waiting Payment Confirmation
+                  <span class="min-w-0">
+                    <span class={[
+                      "block text-xs font-bold transition-colors duration-500",
+                      state == :pending && "text-slate-500",
+                      state != :pending && "text-slate-900"
+                    ]}>
+                      {title}
+                    </span>
+                    <span class="block truncate text-[10px] text-slate-500">{hint}</span>
                   </span>
-                  <span class="block text-[10px] text-slate-500">
-                    Safaricom is confirming your payment
-                  </span>
-                </span>
-              </li>
+                </li>
+              <% end %>
 
               <li class={[
                 "flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1",

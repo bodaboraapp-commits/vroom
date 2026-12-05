@@ -1167,7 +1167,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             id="pay-stage-fee-button"
             phx-click="pay_stage_fee"
             phx-value-source={@payment.method}
-            phx-disable-with="Processing..."
             class={[
               "mt-5 min-h-12 w-full rounded-full px-4 text-sm font-bold text-white shadow-sm transition",
               @payment.method == :free_credit && "bg-emerald-600 hover:brightness-105",
