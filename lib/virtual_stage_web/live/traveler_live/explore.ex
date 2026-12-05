@@ -207,12 +207,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
     else
       fee = Billing.traveler_fee(length(seats))
 
-      method =
-        cond do
-          user.free_traveler_credits > 0 -> :free_credit
-          Decimal.compare(user.wallet_balance_kes, fee) != :lt -> :wallet
-          true -> :mpesa
-        end
+      # M-Pesa is the default; coins and wallet remain one tap away.
+      method = :mpesa
 
       {:noreply,
        assign(socket, :payment, %{

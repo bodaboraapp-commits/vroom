@@ -135,6 +135,30 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert has_element?(view, "#wallet-topup-modal")
   end
 
+  test "M-Pesa is the default even when the traveler has coins and wallet balance",
+       %{conn: conn, trip: trip} do
+    traveler =
+      Fixtures.user!(%{
+        full_name: "Loaded Rider",
+        wallet_balance_kes: Decimal.new("500.00"),
+        free_traveler_credits: 3
+      })
+
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    render_click(view, "match")
+    render_click(view, "select_seat", %{"seat" => "front_left"})
+    render_click(view, "confirm_seats")
+
+    assert render(view) =~ "Lipa Na M-Pesa"
+    assert has_element?(view, "#payment-method-coins")
+    assert has_element?(view, "#payment-method-wallet")
+
+    # Coins can still be chosen explicitly.
+    render_click(view, "select_payment_method", %{"method" => "free_credit"})
+    assert has_element?(view, "#payment-method-coins")
+  end
+
   test "the bottom navigation uses single-tap links", %{conn: conn, traveler: traveler} do
     {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
 
