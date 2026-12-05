@@ -616,6 +616,32 @@ defmodule VirtualStageWeb.RideLive.Active do
     end
   end
 
+  # Demo-only: confirms the current checkout exactly like the Daraja webhook.
+  # Needed where the sandbox STK push is accepted but never delivered to a real
+  # phone, so no callback ever arrives.
+  def handle_event("simulate_payment", _params, socket) do
+    if socket.assigns[:payment_demo] do
+      case socket.assigns.booking.mpesa_checkout_request_id do
+        nil ->
+          {:noreply, put_flash(socket, :error, "There is no M-Pesa checkout to simulate.")}
+
+        checkout_request_id ->
+          case Billing.simulate_checkout(checkout_request_id) do
+            {:ok, _} ->
+              {:noreply,
+               socket
+               |> reload()
+               |> put_flash(:info, "Demo M-Pesa payment confirmed.")}
+
+            {:error, _} ->
+              {:noreply, put_flash(socket, :error, "Could not simulate that payment.")}
+          end
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Payment simulation is disabled in production.")}
+    end
+  end
+
   def handle_event("pending_phone", %{"phone" => phone}, socket) do
     {:noreply, Phoenix.Component.assign(socket, :pending_phone, phone)}
   end
@@ -835,6 +861,16 @@ defmodule VirtualStageWeb.RideLive.Active do
               class="mt-2 min-h-10 w-full text-[11px] font-semibold text-brand-cyan-deep underline underline-offset-4"
             >
               I have paid - check status
+            </button>
+
+            <button
+              :if={@payment_demo}
+              type="button"
+              id="simulate-mpesa-payment"
+              phx-click="simulate_payment"
+              class="mt-2 min-h-10 w-full rounded-full bg-amber-100 py-2.5 text-[11px] font-bold text-amber-900 ring-1 ring-amber-200"
+            >
+              Simulate successful M-Pesa payment (demo)
             </button>
 
             <p class="mt-1.5 text-center text-[10px] text-muted">
