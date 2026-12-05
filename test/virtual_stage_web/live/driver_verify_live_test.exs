@@ -10,6 +10,19 @@ defmodule VirtualStageWeb.DriverVerifyLiveTest do
     |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => role})
   end
 
+  test "the ID card flips between the front and rear frame", %{conn: conn} do
+    driver = Fixtures.user!(%{full_name: "Flip Driver"})
+
+    {:ok, view, html} = live(sign_in(conn, driver, "driver"), "/driver/verify")
+
+    assert html =~ "ID front"
+    assert html =~ "Flip to ID rear"
+
+    html = render_click(view, "flip_id")
+    assert html =~ "Flip to ID front"
+    assert html =~ "ID rear"
+  end
+
   test "a driver can submit the demo verification and an admin can AI-approve it", %{conn: conn} do
     driver = Fixtures.user!(%{full_name: "Demo Driver"})
     admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})

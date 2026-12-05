@@ -31,6 +31,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
       |> assign(:demo_photos, false)
       |> assign(:head_left, false)
       |> assign(:head_right, false)
+      |> assign(:id_side, :front)
       |> allow_upload(:id_front,
         accept: ~w(.jpg .jpeg .png .webp),
         max_entries: 1,
@@ -61,6 +62,11 @@ defmodule VirtualStageWeb.DriverVerifyLive do
 
   def handle_event("validate_upload", _params, socket),
     do: {:noreply, assign(socket, :error, nil)}
+
+  def handle_event("flip_id", _params, socket) do
+    side = if socket.assigns.id_side == :front, do: :back, else: :front
+    {:noreply, assign(socket, :id_side, side)}
+  end
 
   def handle_event("cancel_upload", %{"upload" => upload, "ref" => ref}, socket) do
     {:noreply, cancel_upload(socket, String.to_existing_atom(upload), ref)}
@@ -260,24 +266,24 @@ defmodule VirtualStageWeb.DriverVerifyLive do
           <.link navigate="/driver" class="grid size-10 place-items-center rounded-full bg-white/15">
             <.icon name="hero-arrow-left" class="size-4" />
           </.link>
-          
+
           <span class="rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold">
             Demo verification
           </span>
         </div>
-        
+
         <h1 class="mt-5 font-display text-2xl leading-tight font-extrabold">
           Verify to drive
         </h1>
-        
+
         <p class="mt-1.5 max-w-[330px] text-sm leading-snug text-white/80">
           ID, selfie, car and a quick liveness check. Our AI reviewer checks everything
           before your verified badge is switched on.
         </p>
-        
+
         <div class="mt-4 h-1.5 rounded-full bg-white/25"></div>
       </div>
-      
+
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-10">
         <p
           :if={@error}
@@ -285,7 +291,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
         >
           {@error}
         </p>
-        
+
         <%= if @step == :id do %>
           <.verification_step
             title="Your National ID"
@@ -293,12 +299,13 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             icon="hero-identification"
           >
             <form id="verification-form" phx-change="validate_upload">
-              <div class="grid gap-3 sm:grid-cols-2">
-                <.upload_card upload={@uploads.id_front} label="ID front" kind={:id_front} />
-                <.upload_card upload={@uploads.id_back} label="ID rear" kind={:id_back} />
-              </div>
+              <.id_upload_frame
+                front_upload={@uploads.id_front}
+                back_upload={@uploads.id_back}
+                side={@id_side}
+              />
             </form>
-            
+
             <button
               type="button"
               phx-click="next_id"
@@ -308,7 +315,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             </button>
           </.verification_step>
         <% end %>
-        
+
         <%= if @step == :selfie do %>
           <.verification_step
             title="Take a selfie"
@@ -318,10 +325,10 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             <form id="selfie-upload-form" phx-change="validate_upload">
               <.upload_card upload={@uploads.selfie} label="Driver selfie" kind={:selfie} />
             </form>
-             <.step_actions back={:id} next="next_selfie" next_label="Continue to car photo" />
+            <.step_actions back={:id} next="next_selfie" next_label="Continue to car photo" />
           </.verification_step>
         <% end %>
-        
+
         <%= if @step == :car_plate do %>
           <.verification_step
             title="Car + number plate"
@@ -331,10 +338,10 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             <form id="car-upload-form" phx-change="validate_upload">
               <.upload_card upload={@uploads.car_plate} label="Car and plate" kind={:car_plate} />
             </form>
-             <.step_actions back={:selfie} next="next_car_plate" next_label="Start liveness check" />
+            <.step_actions back={:selfie} next="next_car_plate" next_label="Start liveness check" />
           </.verification_step>
         <% end %>
-        
+
         <%= if @step == :liveness do %>
           <.verification_step
             title="Quick liveness check"
@@ -346,7 +353,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
                 <span class="absolute inset-0 animate-ping rounded-full bg-brand-cyan/10"></span>
                 <.icon name="hero-user-circle" class="relative size-16 text-brand-cyan-deep" />
               </div>
-              
+
               <div class="mt-5 grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -362,7 +369,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
                     class="mr-1 inline size-4"
                   /> Turned left
                 </button>
-                
+
                 <button
                   type="button"
                   phx-click="turn_right"
@@ -378,12 +385,12 @@ defmodule VirtualStageWeb.DriverVerifyLive do
                   /> Turned right
                 </button>
               </div>
-              
+
               <p class="mt-3 text-[11px] text-muted">
                 Simulated liveness - no camera or biometric data is stored.
               </p>
             </div>
-            
+
             <button
               type="button"
               phx-click="next_liveness"
@@ -393,7 +400,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             </button>
           </.verification_step>
         <% end %>
-        
+
         <%= if @step == :review do %>
           <.verification_step
             title="Review submission"
@@ -432,17 +439,17 @@ defmodule VirtualStageWeb.DriverVerifyLive do
                 <% end %>
               <% end %>
             </div>
-            
+
             <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
               <div class="rounded-xl bg-emerald-50 px-3 py-2 font-semibold text-emerald-700">
                 <.icon name="hero-check" class="mr-1 inline size-3.5" /> Head turns
               </div>
-              
+
               <div class="rounded-xl bg-emerald-50 px-3 py-2 font-semibold text-emerald-700">
                 <.icon name="hero-check" class="mr-1 inline size-3.5" /> ID captured
               </div>
             </div>
-            
+
             <button
               type="button"
               phx-click="submit"
@@ -451,13 +458,13 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             >
               Submit for AI review
             </button>
-            
+
             <p class="mt-2 text-center text-[10px] text-muted">
               Demo only. In production this is a Smile ID + vehicle registry check.
             </p>
           </.verification_step>
         <% end %>
-        
+
         <%= if @step == :pending do %>
           <.status_step
             tone="pending"
@@ -472,7 +479,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             Back to driver dashboard
           </.link>
         <% end %>
-        
+
         <%= if @step == :approved do %>
           <.status_step
             tone="approved"
@@ -487,7 +494,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             Start driving
           </.link>
         <% end %>
-        
+
         <%= if @step == :rejected do %>
           <.status_step
             tone="rejected"
@@ -506,7 +513,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             Retry verification
           </button>
         <% end %>
-        
+
         <div
           :if={@step in [:id, :selfie, :car_plate]}
           class="mt-5 rounded-2xl bg-app-mist p-3.5 text-center"
@@ -514,7 +521,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
           <p class="text-[11px] leading-relaxed text-muted">
             In a hurry? The demo can use sample ID, selfie and car photos and skip the captures.
           </p>
-          
+
           <button
             type="button"
             phx-click="use_demo"
@@ -540,15 +547,67 @@ defmodule VirtualStageWeb.DriverVerifyLive do
         <div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
           <.icon name={@icon} class="size-5" />
         </div>
-        
+
         <div>
           <h2 class="font-display text-base font-bold text-brand-slate">{@title}</h2>
-          
+
           <p class="mt-0.5 text-xs leading-relaxed text-muted">{@hint}</p>
         </div>
       </div>
-      
+
       <div class="mt-4">{render_slot(@inner_block)}</div>
+    </div>
+    """
+  end
+
+  attr :front_upload, :any, required: true
+  attr :back_upload, :any, required: true
+  attr :side, :atom, required: true
+
+  defp id_upload_frame(assigns) do
+    ~H"""
+    <div class="mx-auto w-full max-w-[360px]">
+      <div class="relative aspect-[1.586/1] w-full [perspective:1200px]">
+        <div class={[
+          "absolute inset-0 transition-transform duration-500 [transform-style:preserve-3d]",
+          @side == :back && "[transform:rotateY(180deg)]"
+        ]}>
+          <div class="absolute inset-0 [backface-visibility:hidden]">
+            <.id_face upload={@front_upload} label="ID front" kind={:id_front} />
+          </div>
+
+          <div class="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]">
+            <.id_face upload={@back_upload} label="ID rear" kind={:id_back} />
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-3 flex justify-center">
+        <button
+          type="button"
+          phx-click="flip_id"
+          class="inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-brand-cyan-deep ring-1 ring-brand-cyan/30 transition hover:bg-brand-cyan-soft"
+        >
+          <.icon name="hero-arrow-path" class="size-4" />
+          {if @side == :back, do: "Flip to ID front", else: "Flip to ID rear"}
+        </button>
+      </div>
+
+      <div class="mt-2 flex justify-center gap-4 text-[10px] font-medium">
+        <span class={if(@front_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
+          {if @front_upload.entries == [], do: "Front not added", else: "Front added"}
+        </span>
+        <span class={if(@back_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
+          {if @back_upload.entries == [], do: "Rear not added", else: "Rear added"}
+        </span>
+      </div>
+
+      <p :for={error <- @front_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
+        Front: {upload_error_text(error)}
+      </p>
+      <p :for={error <- @back_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
+        Rear: {upload_error_text(error)}
+      </p>
     </div>
     """
   end
@@ -557,11 +616,56 @@ defmodule VirtualStageWeb.DriverVerifyLive do
   attr :label, :string, required: true
   attr :kind, :atom, required: true
 
+  defp id_face(assigns) do
+    ~H"""
+    <div class="relative h-full w-full overflow-hidden rounded-[1.25rem] border-2 border-dashed border-brand-cyan/40 bg-white shadow-[0_18px_40px_-30px_rgba(15,23,42,0.5)]">
+      <%= if @upload.entries == [] do %>
+        <.live_file_input
+          upload={@upload}
+          capture="environment"
+          class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+        />
+
+        <div class="pointer-events-none flex h-full flex-col items-center justify-center px-4 text-center">
+          <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
+            <.icon name="hero-identification" class="size-5" />
+          </span>
+          <p class="mt-2 text-xs font-bold text-brand-slate">{@label}</p>
+          <p class="mt-0.5 text-[10px] text-muted">Tap to capture or upload</p>
+        </div>
+      <% else %>
+        <%= for entry <- @upload.entries do %>
+          <img
+            src={live_img_preview(entry)}
+            class="absolute inset-0 h-full w-full object-cover"
+            alt={@label}
+          />
+
+          <div class="absolute inset-x-0 top-0 flex justify-between bg-gradient-to-b from-slate-950/65 to-transparent px-3 py-2">
+            <span class="rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold tracking-wide text-brand-slate uppercase">
+              {@label}
+            </span>
+            <button
+              type="button"
+              phx-click="cancel_upload"
+              phx-value-upload={@kind}
+              phx-value-ref={entry.ref}
+              class="rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold text-rose-700"
+            >
+              Remove
+            </button>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+    """
+  end
+
   defp upload_card(assigns) do
     ~H"""
     <div class="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
       <p class="text-xs font-semibold text-brand-slate">{@label}</p>
-      
+
       <%= if @upload.entries == [] do %>
         <div class="mt-2 rounded-xl border border-dashed border-slate-300 bg-app-mist px-3 py-5 text-center">
           <.live_file_input
@@ -590,7 +694,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
           </div>
         <% end %>
       <% end %>
-      
+
       <p :for={error <- @upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
         {upload_error_text(error)}
       </p>
@@ -613,7 +717,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
       >
         Back
       </button>
-      
+
       <button
         type="button"
         phx-click={@next}
@@ -651,14 +755,14 @@ defmodule VirtualStageWeb.DriverVerifyLive do
           ></span> <.icon :if={@tone == "approved"} name="hero-check-badge" class="size-6" />
           <.icon :if={@tone == "rejected"} name="hero-x-mark" class="size-6" />
         </span>
-        
+
         <div>
           <h2 class="font-display text-lg font-extrabold text-brand-slate">{@title}</h2>
-          
+
           <p class="mt-0.5 text-xs leading-relaxed text-slate-600">{@message}</p>
         </div>
       </div>
-      
+
       <div :if={@verification} class="mt-4 grid grid-cols-4 gap-1.5">
         <%= for kind <- ~w(id-front id-back selfie car-plate) do %>
           <img
@@ -668,7 +772,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
           />
         <% end %>
       </div>
-      
+
       <div
         :if={@verification && @verification.ai_review != %{}}
         class="mt-4 rounded-2xl bg-white/70 p-3 text-xs"
@@ -676,7 +780,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
         <p class="font-semibold text-brand-slate">
           AI review - {round((@verification.ai_confidence || 0) * 100)}% confidence
         </p>
-        
+
         <div class="mt-2 grid grid-cols-2 gap-1 text-[11px] text-slate-600">
           <span>ID match passed</span> <span>Face match passed</span>
           <span>Plate readable passed</span> <span>Liveness passed</span>
