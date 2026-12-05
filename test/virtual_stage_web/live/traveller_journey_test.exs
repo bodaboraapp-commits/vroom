@@ -186,7 +186,7 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
 
     assert ride_path =~ ~r{^/rides/}
     {:ok, _ride_view, ride_html} = live(conn, ride_path)
-    assert ride_html =~ "Waiting for M-Pesa confirmation"
+    assert ride_html =~ "Waiting Payment Confirmation"
 
     booking = Repo.one!(from(b in Booking, where: b.trip_id == ^trip.id))
 

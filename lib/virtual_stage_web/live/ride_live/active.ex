@@ -380,6 +380,17 @@ defmodule VirtualStageWeb.RideLive.Active do
     {:noreply, reload(socket)}
   end
 
+  def handle_info({:booking_cancelled, _booking}, socket) do
+    socket = reload(socket)
+
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       "Payment was not confirmed in time. The seat was released - please try again."
+     )}
+  end
+
   def handle_info({:booking_payment_pending, _booking}, socket) do
     {:noreply, reload(socket)}
   end
@@ -622,19 +633,38 @@ defmodule VirtualStageWeb.RideLive.Active do
 
     case result do
       {:ok, _request} ->
-        {:noreply, put_flash(socket, :info, "M-Pesa confirmed your payment.")}
+        {:noreply,
+         socket
+         |> Phoenix.Component.assign(:payment_check_message, nil)
+         |> put_flash(:info, "Payment completed.")}
 
       {:error, {:mpesa_result, code, description}} ->
-        {:noreply, put_flash(socket, :error, "M-Pesa reported: #{description} (#{code}).")}
+        {:noreply,
+         socket
+         |> Phoenix.Component.assign(
+           :payment_check_message,
+           "M-Pesa reported: #{description} (#{code}). Try again."
+         )
+         |> put_flash(:error, "Payment not completed.")}
 
       {:error, {:checkout_failed, _request}} ->
         {:noreply,
-         put_flash(socket, :error, "That M-Pesa payment failed. Resend the STK to retry.")}
+         socket
+         |> Phoenix.Component.assign(
+           :payment_check_message,
+           "That M-Pesa payment failed. Resend the STK to retry."
+         )
+         |> put_flash(:error, "Payment not completed.")}
 
       _ ->
         if socket.assigns.booking.status == :pending_payment do
           {:noreply,
-           put_flash(socket, :info, "No confirmation yet. Check your phone and try again.")}
+           socket
+           |> Phoenix.Component.assign(
+             :payment_check_message,
+             "No confirmation yet. Check your phone and try again."
+           )
+           |> put_flash(:info, "No confirmation yet.")}
         else
           {:noreply, socket}
         end
@@ -658,6 +688,7 @@ defmodule VirtualStageWeb.RideLive.Active do
                socket
                |> reload()
                |> Phoenix.Component.assign(:pending_phone, phone)
+               |> Phoenix.Component.assign(:payment_check_message, nil)
                |> put_flash(:info, "New STK push sent to #{phone}.")}
 
             {:error, _} ->
@@ -784,7 +815,7 @@ defmodule VirtualStageWeb.RideLive.Active do
           role="status"
           aria-live="polite"
         >
-          <div class="p-5 text-center">
+          <div class="p-5">
             <div class="relative mx-auto grid size-20 place-items-center">
               <span class="absolute size-20 animate-ping rounded-full bg-brand-cyan/25"></span>
               <span class="relative grid size-14 place-items-center rounded-full bg-brand-cyan text-white">
@@ -792,39 +823,112 @@ defmodule VirtualStageWeb.RideLive.Active do
               </span>
             </div>
 
-            <p class="mt-3 font-display text-xl font-extrabold text-slate-900">Check your phone</p>
+            <p class="mt-3 text-center font-display text-xl font-extrabold text-slate-900">
+              Complete your M-Pesa payment
+            </p>
 
-            <p class="mt-1 text-sm leading-relaxed text-brand-slate">
-              Safaricom sent an STK push to <span class="font-bold text-slate-900">{@pending_phone}</span>. Enter your M-Pesa PIN to confirm the
+            <p class="mt-1 text-center text-sm leading-relaxed text-brand-slate">
+              Safaricom sent an STK push to <span class="font-bold text-slate-900">{@pending_phone}</span>.
+              Enter your M-Pesa PIN to confirm the
               <span class="font-bold text-slate-900">{VirtualStageWeb.ViewModels.money(
                 @booking.traveler_fee_paid_kes
               )}</span>
               stage fee.
             </p>
 
-            <div class="mt-4 space-y-2 text-left">
-              <div class="flex items-center gap-2 rounded-2xl bg-white/70 px-3 py-2.5 text-xs font-semibold text-slate-900 ring-1 ring-brand-cyan/20">
-                <span class="grid size-6 place-items-center rounded-full bg-brand-cyan text-white">
+            <ol id="mpesa-progress" class="mt-4 space-y-2 text-left" aria-live="polite">
+              <li class="flex items-start gap-3 rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-brand-cyan/20">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand-cyan text-white">
                   <.icon name="hero-check" class="size-3.5" />
                 </span>
-                STK push sent to your phone
-              </div>
+                <span class="min-w-0">
+                  <span class="block text-xs font-bold text-slate-900">Processing</span>
+                  <span class="block text-[10px] text-slate-500">Checkout created</span>
+                </span>
+              </li>
 
-              <div class="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-xs font-bold text-slate-900 ring-1 ring-brand-cyan/40">
-                <span class="size-2.5 animate-pulse rounded-full bg-brand-cyan"></span>
-                Enter your M-Pesa PIN
-              </div>
+              <li class="flex items-start gap-3 rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-brand-cyan/20">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand-cyan text-white">
+                  <.icon name="hero-check" class="size-3.5" />
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-xs font-bold text-slate-900">
+                    STK Push Sent To Your Phone
+                  </span>
+                  <span class="block truncate text-[10px] text-slate-500">{@pending_phone}</span>
+                </span>
+              </li>
 
-              <div class="flex items-center gap-2 rounded-2xl bg-white/50 px-3 py-2.5 text-xs font-semibold text-slate-500">
-                <span class="size-2.5 rounded-full bg-slate-300"></span>
-                Waiting for Safaricom confirmation...
-              </div>
-            </div>
+              <li class="flex items-start gap-3 rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/40">
+                <span class="mt-1.5 grid size-6 shrink-0 place-items-center rounded-full bg-brand-cyan text-white">
+                  <span class="size-2.5 animate-pulse rounded-full bg-white"></span>
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-xs font-bold text-slate-900">Enter Your MPESA PIN</span>
+                  <span class="block text-[10px] text-slate-500">Check your phone now</span>
+                </span>
+              </li>
 
-            <div class="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-callout-navy px-3 py-2.5 text-xs font-semibold text-white">
-              <.icon name="hero-arrow-path" class="size-4 animate-spin text-brand-cyan" />
-              Waiting for M-Pesa confirmation
-            </div>
+              <li class="flex items-start gap-3 rounded-2xl bg-white/60 px-3 py-2.5 ring-1 ring-brand-cyan/20">
+                <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-callout-navy text-white">
+                  <.icon name="hero-arrow-path" class="size-3.5 animate-spin" />
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-xs font-bold text-slate-900">
+                    Waiting Payment Confirmation
+                  </span>
+                  <span class="block text-[10px] text-slate-500">
+                    Safaricom is confirming your payment
+                  </span>
+                </span>
+              </li>
+
+              <li class={[
+                "flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1",
+                @payment_check_message && "bg-rose-50 ring-rose-200",
+                !@payment_check_message && "bg-white/50 ring-slate-200"
+              ]}>
+                <span class={[
+                  "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full",
+                  @payment_check_message && "bg-rose-600 text-white",
+                  !@payment_check_message && "bg-slate-300 text-white"
+                ]}>
+                  <.icon
+                    name={if @payment_check_message, do: "hero-x-mark", else: "hero-clock"}
+                    class="size-3.5"
+                  />
+                </span>
+                <span class="min-w-0">
+                  <span class={[
+                    "block text-xs font-bold",
+                    @payment_check_message && "text-rose-700",
+                    !@payment_check_message && "text-slate-500"
+                  ]}>
+                    {if @payment_check_message, do: "Payment not completed", else: "Payment Completed"}
+                  </span>
+
+                  <span :if={@payment_check_message} class="mt-0.5 block text-[10px] text-rose-600">
+                    {@payment_check_message}
+                  </span>
+
+                  <span
+                    :if={!@payment_check_message}
+                    class="mt-0.5 block text-[10px] text-slate-500"
+                  >
+                    We'll update this page automatically
+                  </span>
+
+                  <button
+                    :if={@payment_check_message}
+                    type="button"
+                    phx-click="check_mpesa"
+                    class="mt-1.5 rounded-full bg-rose-600 px-3 py-1 text-[10px] font-bold text-white"
+                  >
+                    Try again
+                  </button>
+                </span>
+              </li>
+            </ol>
 
             <form
               id="stk-resend-form"
@@ -845,10 +949,9 @@ defmodule VirtualStageWeb.RideLive.Active do
                 inputmode="tel"
                 class="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
               />
-
               <button
                 type="submit"
-                phx-disable-with="Sending STK…"
+                phx-disable-with="Sending STKÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦"
                 class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
               >
                 Resend STK to this number
@@ -871,6 +974,25 @@ defmodule VirtualStageWeb.RideLive.Active do
               This page updates when Safaricom confirms the STK push.
             </p>
           </div>
+        </div>
+
+        <div
+          :if={@booking.status == :cancelled}
+          class="rounded-3xl bg-rose-50 p-5 text-center ring-1 ring-rose-200"
+          role="status"
+        >
+          <p class="font-display text-lg font-extrabold text-rose-800">Payment not completed</p>
+
+          <p class="mt-1 text-sm text-rose-700">
+            The M-Pesa confirmation did not arrive, so the seat was released and no stage fee was taken.
+          </p>
+
+          <.link
+            navigate="/explore"
+            class="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-brand-slate px-5 text-sm font-semibold text-white"
+          >
+            Find another stage
+          </.link>
         </div>
 
         <div

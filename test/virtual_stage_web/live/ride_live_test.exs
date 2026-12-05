@@ -83,10 +83,12 @@ defmodule VirtualStageWeb.RideLiveTest do
 
     {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
-    assert html =~ "Check your phone"
-    assert html =~ "Enter your M-Pesa PIN"
-    assert html =~ "Waiting for Safaricom confirmation"
-    assert html =~ "Waiting for M-Pesa confirmation"
+    assert html =~ "Complete your M-Pesa payment"
+    assert html =~ "Processing"
+    assert html =~ "STK Push Sent To Your Phone"
+    assert html =~ "Enter Your MPESA PIN"
+    assert html =~ "Waiting Payment Confirmation"
+    assert html =~ "Payment Completed"
     assert html =~ "+254711000999"
   end
 
