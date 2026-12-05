@@ -40,7 +40,7 @@ defmodule VirtualStageWeb.RoleRouting do
         "/onboarding?role=driver"
 
       user.kyc_status != :verified ->
-        "/verify?next=driver"
+        "/driver/verify"
 
       is_nil(Transit.get_vehicle_for(user)) or is_nil(user.pochi_phone_number) ->
         "/onboarding?role=driver"

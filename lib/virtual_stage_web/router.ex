@@ -66,6 +66,7 @@ defmodule VirtualStageWeb.Router do
       # driver modules
       live "/driver/create", DriverLive.CreateTrip, :new
       live "/driver", DriverLive.Dashboard, :index
+      live "/driver/verify", DriverVerifyLive, :index
 
       # admin modules
       live "/admin", AdminLive.Dashboard, :index
@@ -75,6 +76,7 @@ defmodule VirtualStageWeb.Router do
       live "/admin/stages", AdminLive.Stages, :index
       live "/admin/driving", AdminLive.Driving, :index
       live "/admin/vehicles", AdminLive.Vehicles, :index
+      live "/admin/verifications", AdminLive.Verifications, :index
       live "/admin/riding", AdminLive.Riding, :index
       live "/admin/bookings", AdminLive.Bookings, :index
       live "/admin/pricing", AdminLive.Pricing, :index
@@ -88,6 +90,8 @@ defmodule VirtualStageWeb.Router do
 
     # --- controllers --------------------------------------------------------
     get "/avatars/:id", AvatarController, :show
+    get "/verifications/:id/:kind", VerificationController, :show
+    get "/driver-photo/:user_id", VerificationController, :vehicle_photo
     get "/ride", SessionController, :ride
     get "/auth/confirm", SessionController, :confirm
     get "/admin/esg_report.csv", AdminReportController, :export_esg

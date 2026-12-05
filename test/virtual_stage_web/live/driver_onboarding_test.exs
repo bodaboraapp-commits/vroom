@@ -87,7 +87,7 @@ defmodule VirtualStageWeb.DriverOnboardingTest do
 
     _vehicle = Fixtures.vehicle!(driver)
 
-    assert {:error, {:live_redirect, %{to: "/verify?next=driver"}}} =
+    assert {:error, {:live_redirect, %{to: "/driver/verify"}}} =
              live(sign_in_driver(conn, driver), "/onboarding?role=driver")
   end
 

@@ -138,7 +138,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
   defp setup_path(user) do
     cond do
       user.kyc_status != :verified ->
-        "/verify?next=driver"
+        "/driver/verify"
 
       is_nil(Transit.get_vehicle_for(user)) or is_nil(user.pochi_phone_number) ->
         "/onboarding?role=driver"
@@ -208,7 +208,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
           <.link
             navigate={
               if @user.kyc_status != :verified,
-                do: "/verify?next=driver",
+                do: "/driver/verify",
                 else: "/onboarding?role=driver"
             }
             class="font-semibold underline"

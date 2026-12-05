@@ -8,7 +8,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, Transit}
+  alias VirtualStage.{Accounts, Transit, Verifications}
   alias VirtualStage.Accounts.User
   alias VirtualStage.Transit.Vehicle
   alias VirtualStageWeb.PreviewComponents, as: PC
@@ -40,7 +40,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
         mount_form(socket, user, vehicle, role, :pochi)
 
       role == "driver" and user.kyc_status != :verified ->
-        {:ok, push_navigate(socket, to: "/verify?next=driver")}
+        {:ok, push_navigate(socket, to: "/driver/verify")}
 
       role == "driver" ->
         {:ok,
@@ -58,6 +58,13 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
   end
 
   defp mount_form(socket, user, vehicle, role, step) do
+    verified_photo_url = Verifications.verified_vehicle_photo_url(user.id)
+
+    vehicle_attrs =
+      if is_nil(vehicle) and verified_photo_url,
+        do: %{"car_photo_url" => verified_photo_url},
+        else: %{}
+
     {:ok,
      socket
      |> assign(:page_title, "Set up your profile")
@@ -66,10 +73,11 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
      |> assign(:role, role)
      |> assign(:step, step)
      |> assign(:vehicle, vehicle)
+     |> assign(:verified_photo_url, verified_photo_url)
      |> assign(:profile_form, to_form(User.profile_changeset(user, %{}), as: :profile))
      |> assign(
        :vehicle_form,
-       to_form(Vehicle.changeset(vehicle || %Vehicle{}, %{}), as: :vehicle)
+       to_form(Vehicle.changeset(vehicle || %Vehicle{}, vehicle_attrs), as: :vehicle)
      )
      |> assign(:selected_vibes, user.vibe_tags || [])
      |> assign(:error, nil)
@@ -125,7 +133,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
               case next_driver_step(user) do
                 :driver -> {:noreply, assign(socket, :step, :driver)}
                 :pochi -> {:noreply, assign(socket, :step, :pochi)}
-                :verify -> {:noreply, push_navigate(socket, to: "/verify?next=driver")}
+                :verify -> {:noreply, push_navigate(socket, to: "/driver/verify")}
                 :done -> {:noreply, push_navigate(socket, to: "/driver")}
               end
 
@@ -140,6 +148,11 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
   end
 
   def handle_event("save_vehicle", %{"vehicle" => params}, socket) do
+    params =
+      if socket.assigns[:verified_photo_url],
+        do: Map.put(params, "car_photo_url", socket.assigns.verified_photo_url),
+        else: params
+
     result =
       case socket.assigns.vehicle do
         nil -> Transit.create_vehicle(socket.assigns.user, params)
@@ -158,7 +171,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
              |> put_flash(:info, "Vehicle saved. One last step: your Pochi number.")}
 
           :verify ->
-            {:noreply, push_navigate(socket, to: "/verify?next=driver")}
+            {:noreply, push_navigate(socket, to: "/driver/verify")}
 
           :done ->
             {:noreply, push_navigate(socket, to: "/driver")}
@@ -178,7 +191,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
         target =
           cond do
             is_nil(Transit.get_vehicle_for(user)) -> "/onboarding?role=driver"
-            user.kyc_status != :verified -> "/verify?next=driver"
+            user.kyc_status != :verified -> "/driver/verify"
             true -> "/driver/create"
           end
 
@@ -259,13 +272,16 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
             <PC.brand_mark class="size-11 text-brand-cyan-deep" />
             <VirtualStageWeb.BrandComponents.wordmark class="text-xl text-white" />
           </div>
+
           <span class="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
             {step_label(@step)}
           </span>
         </div>
+
         <h1 class="mt-5 font-display text-2xl leading-tight font-extrabold tracking-tight">
           {step_title(@step)}
         </h1>
+
         <p class="mt-1.5 text-sm leading-snug text-white/85">{step_subtitle(@step)}</p>
       </div>
 
@@ -279,25 +295,29 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
             class="space-y-4"
           >
             <.input field={@profile_form[:full_name]} label="Full name" placeholder="Wanjiku Kamau" />
-
             <div>
               <label for="profile-gender" class="mb-1.5 block text-xs font-semibold text-brand-slate">
                 Gender
               </label>
+
               <select
                 id="profile-gender"
                 name="profile[gender]"
                 class="min-h-12 w-full rounded-2xl border border-slate-200 bg-app-mist px-3 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
               >
                 <option value="">Prefer not to say</option>
+
                 <option value="female">Female</option>
+
                 <option value="male">Male</option>
+
                 <option value="other">Other</option>
               </select>
             </div>
 
             <div>
               <p class="mb-2 text-xs font-semibold text-brand-slate">Commuter vibes</p>
+
               <div class="flex flex-wrap gap-2">
                 <%= for vibe <- @vibe_tags do %>
                   <button
@@ -329,12 +349,9 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
                     src={@user.avatar_url}
                     alt="Current profile photo"
                     class="size-14 rounded-2xl object-cover ring-1 ring-slate-200"
-                  />
-                  <span class="text-xs text-muted">Current photo</span>
+                  /> <span class="text-xs text-muted">Current photo</span>
                 </div>
-
                 <.live_file_input upload={@uploads.avatar} class="block w-full text-xs" />
-
                 <p class="mt-2 text-[11px] leading-relaxed text-muted">
                   Upload a clear passport-style photo. JPG, PNG or WebP, up to 2 MB.
                 </p>
@@ -350,7 +367,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
 
             <button
               type="submit"
-              phx-disable-with="Saving…"
+              phx-disable-with="Saving..."
               class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
             >
               Save profile
@@ -363,6 +380,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
             <p class="flex items-center gap-2 font-semibold">
               <.icon name="hero-car" class="size-4 text-brand-cyan-deep" /> Drive with Vroom
             </p>
+
             <p class="mt-1 text-xs leading-relaxed text-brand-slate/80">
               Listing a trip is free. You only pay the driver stage fee when you
               accept a match. Fuel money is paid to you directly at the stage.
@@ -379,7 +397,22 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
                 placeholder="KDA 123X"
               />
             </div>
+
+            <div :if={@verified_photo_url} class="rounded-2xl bg-app-mist p-3 ring-1 ring-slate-200">
+              <p class="text-xs font-semibold text-brand-slate">Car photo</p>
+
+              <img
+                src={@verified_photo_url}
+                alt="Car photo from driver verification"
+                class="mt-2 h-28 w-full rounded-xl object-cover ring-1 ring-slate-200"
+              /> <input type="hidden" name="vehicle[car_photo_url]" value={@verified_photo_url} />
+              <p class="mt-1.5 text-[10px] text-muted">
+                AI-selected from your driver verification - this photo is used on your stage cards.
+              </p>
+            </div>
+
             <.input
+              :if={is_nil(@verified_photo_url)}
               field={@vehicle_form[:car_photo_url]}
               label="Car photo URL"
               placeholder="/images/logo.svg"
@@ -391,10 +424,9 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
               min="1"
               max="4"
             />
-
             <button
               type="submit"
-              phx-disable-with="Saving…"
+              phx-disable-with="Saving..."
               class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
             >
               Save vehicle
@@ -415,6 +447,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
             <p class="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
               <.icon name="hero-banknotes" class="size-4" /> Lipa na Pochi
             </p>
+
             <p class="mt-2 text-sm text-white/75">
               Travelers pay your fuel share straight to this number after the
               handshake PIN. It stays hidden until the physical meetup.
@@ -425,6 +458,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
             <label for="pochi-phone" class="block text-xs font-semibold text-brand-slate">
               Pochi la Biashara number
             </label>
+
             <input
               id="pochi-phone"
               type="tel"
@@ -436,10 +470,9 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
               class="min-h-14 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
               required
             />
-
             <button
               type="submit"
-              phx-disable-with="Saving…"
+              phx-disable-with="Saving..."
               class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
             >
               Finish driver setup
@@ -465,7 +498,7 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
   end
 
   defp step_label(:profile), do: "Step 1 of 3"
-  defp step_label(:driver), do: "Step 2 of 3 · optional"
+  defp step_label(:driver), do: "Step 2 of 3 - optional"
   defp step_label(:pochi), do: "Step 3 of 3"
 
   defp step_title(:profile), do: "Tell us who is riding."

@@ -6,7 +6,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, Transit}
+  alias VirtualStage.{Accounts, Transit, Verifications}
   alias VirtualStage.Accounts.User
   alias VirtualStage.Transit.Vehicle
   alias VirtualStageWeb.PreviewComponents, as: PC
@@ -16,18 +16,29 @@ defmodule VirtualStageWeb.SettingsLive.Index do
   def mount(_params, _session, socket) do
     user = socket.assigns.current_user
     vehicle = Transit.get_vehicle_for(user)
+    verified_photo_url = Verifications.verified_vehicle_photo_url(user.id)
 
     {:ok,
      socket
      |> assign(:page_title, "Settings")
      |> assign(:user, user)
      |> assign(:vehicle, vehicle)
+     |> assign(:verified_photo_url, verified_photo_url)
      |> assign(:vibe_tags, @vibe_tags)
      |> assign(:selected_vibes, user.vibe_tags || [])
      |> assign(:profile_form, to_form(User.profile_changeset(user, %{}), as: :profile))
      |> assign(
        :vehicle_form,
-       to_form(Vehicle.changeset(vehicle || %Vehicle{}, %{}), as: :vehicle)
+       to_form(
+         Vehicle.changeset(
+           vehicle || %Vehicle{},
+           if(is_nil(vehicle) and verified_photo_url,
+             do: %{"car_photo_url" => verified_photo_url},
+             else: %{}
+           )
+         ),
+         as: :vehicle
+       )
      )
      |> assign(:editing_name, false)
      |> assign(:vapid_public_key, VirtualStage.Services.Push.public_key())
@@ -92,6 +103,11 @@ defmodule VirtualStageWeb.SettingsLive.Index do
   end
 
   def handle_event("save_vehicle", %{"vehicle" => params}, socket) do
+    params =
+      if socket.assigns[:verified_photo_url],
+        do: Map.put(params, "car_photo_url", socket.assigns.verified_photo_url),
+        else: params
+
     result =
       case socket.assigns.vehicle do
         nil -> Transit.create_vehicle(socket.assigns.user, params)
@@ -170,6 +186,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h1 class="font-display text-xl font-extrabold">{@user.full_name}</h1>
+
               <button
                 :if={!@editing_name}
                 id="start-name-edit"
@@ -180,16 +197,17 @@ defmodule VirtualStageWeb.SettingsLive.Index do
                 Edit name
               </button>
             </div>
+
             <p class="text-xs text-white/80">
-              {@user.phone_number} · {if @user.kyc_status == :verified,
+              {@user.phone_number} - {if @user.kyc_status == :verified,
                 do: "Verified",
                 else: "Unverified"}
             </p>
+
             <VirtualStageWeb.UiComponents.eco_badge
               user={@user}
               class="mt-2 bg-white/20 text-white ring-white/30"
             />
-
             <form
               :if={@editing_name}
               id="name-edit-form"
@@ -206,11 +224,12 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               />
               <button
                 type="submit"
-                phx-disable-with="Saving…"
+                phx-disable-with="Saving..."
                 class="min-h-10 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate shadow-sm"
               >
                 Save
               </button>
+
               <button
                 type="button"
                 phx-click="cancel_name_edit"
@@ -226,6 +245,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28">
         <section>
           <h2 class="font-display text-base font-bold text-brand-slate">Profile</h2>
+
           <.form
             for={@profile_form}
             id="settings-profile-form"
@@ -237,6 +257,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               <label for="settings-pochi" class="mb-1.5 block text-xs font-semibold text-brand-slate">
                 Lipa na Pochi number
               </label>
+
               <input
                 id="settings-pochi"
                 type="tel"
@@ -251,6 +272,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
 
             <div>
               <p class="mb-2 text-xs font-semibold text-brand-slate">Commuter vibes</p>
+
               <div class="flex flex-wrap gap-2">
                 <%= for vibe <- @vibe_tags do %>
                   <button
@@ -273,7 +295,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
 
             <button
               type="submit"
-              phx-disable-with="Saving…"
+              phx-disable-with="Saving..."
               class="min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
             >
               Save profile
@@ -284,10 +306,12 @@ defmodule VirtualStageWeb.SettingsLive.Index do
         <section :if={@role == "driver"} class="mt-6">
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold text-brand-slate">Vehicle</h2>
+
             <span class="rounded-full bg-app-mist px-2.5 py-1 text-xs text-muted">
               {if @vehicle, do: "Registered", else: "Optional"}
             </span>
           </div>
+
           <.form
             for={@vehicle_form}
             id="settings-vehicle-form"
@@ -303,7 +327,22 @@ defmodule VirtualStageWeb.SettingsLive.Index do
                 placeholder="KDA 123X"
               />
             </div>
+
+            <div :if={@verified_photo_url} class="rounded-2xl bg-app-mist p-3 ring-1 ring-slate-200">
+              <p class="text-xs font-semibold text-brand-slate">Car photo</p>
+
+              <img
+                src={@verified_photo_url}
+                alt="Car photo from driver verification"
+                class="mt-2 h-28 w-full rounded-xl object-cover ring-1 ring-slate-200"
+              /> <input type="hidden" name="vehicle[car_photo_url]" value={@verified_photo_url} />
+              <p class="mt-1.5 text-[10px] text-muted">
+                AI-selected from your driver verification - this photo is used on your stage cards.
+              </p>
+            </div>
+
             <.input
+              :if={is_nil(@verified_photo_url)}
               field={@vehicle_form[:car_photo_url]}
               label="Car photo URL"
               placeholder="/images/logo.svg"
@@ -326,11 +365,14 @@ defmodule VirtualStageWeb.SettingsLive.Index do
 
         <section class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Notifications</h2>
+
           <div class="mt-2 flex items-center justify-between rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <div>
               <p class="text-sm font-semibold text-brand-slate">Match & PIN alerts</p>
+
               <p class="text-xs text-muted">Web push, SMS fallback when the app is closed.</p>
             </div>
+
             <button
               id="push-subscribe"
               type="button"
@@ -371,7 +413,6 @@ defmodule VirtualStageWeb.SettingsLive.Index do
           Sign out
         </a>
       </div>
-
       <PC.bottom_nav active={:home} role={@role} />
     </div>
     """

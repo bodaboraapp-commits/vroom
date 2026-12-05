@@ -1,0 +1,48 @@
+defmodule VirtualStageWeb.DriverVerifyLiveTest do
+  use VirtualStageWeb.ConnCase
+
+  import Phoenix.LiveViewTest
+
+  alias VirtualStage.{Accounts, Fixtures, Verifications}
+
+  defp sign_in(conn, user, role \\ nil) do
+    conn
+    |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => role})
+  end
+
+  test "a driver can submit the demo verification and an admin can AI-approve it", %{conn: conn} do
+    driver = Fixtures.user!(%{full_name: "Demo Driver"})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
+
+    {:ok, view, _html} = live(sign_in(conn, driver, "driver"), "/driver/verify")
+
+    assert has_element?(view, "#verification-form")
+    assert has_element?(view, "button", "Use sample demo photos")
+
+    render_click(view, "use_demo")
+    assert render(view) =~ "Submit for AI review"
+
+    render_click(view, "submit")
+    assert render(view) =~ "Verification submitted"
+
+    verification = Verifications.latest_for_user(driver.id)
+    assert verification.status == :pending
+    assert Accounts.get_user(driver.id).kyc_status == :pending
+
+    {:ok, admin_view, _html} =
+      live(sign_in(conn, admin), "/admin/verifications")
+
+    assert has_element?(admin_view, "#verification-#{verification.id}")
+    render_click(admin_view, "run_ai", %{"id" => verification.id})
+    send(admin_view.pid, {:ai_review, verification.id})
+
+    html = render(admin_view)
+    assert html =~ "AI findings"
+    assert html =~ "Approve driver"
+
+    render_click(admin_view, "approve", %{"id" => verification.id})
+
+    assert Verifications.get_verification!(verification.id).status == :approved
+    assert Accounts.get_user(driver.id).kyc_status == :verified
+  end
+end

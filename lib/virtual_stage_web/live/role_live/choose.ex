@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
   Post-OTP role chooser: the commuter picks a travel view (rider or driver) and
   the app splits into the matching experience.
 
-  No role is persisted â€” the choice is a navigation decision. The bottom menus,
+  No role is persisted — the choice is a navigation decision. The bottom menus,
   settings and the landing page let a commuter switch view at any time.
   """
 
@@ -189,7 +189,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
 
             <p class="mt-1 text-sm leading-relaxed text-slate-600">
               Publish virtual stages on your route, open the seats you want to fill
-              and accept matches. Listing is free â€” you pay a fee only on a match.
+              and accept matches. Listing is free — you pay a fee only on a match.
             </p>
 
             <ul class="mt-3 space-y-1.5">
@@ -246,7 +246,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
         </div>
 
         <p class="mt-auto pt-6 text-center text-[11px] leading-relaxed text-muted">
-          Verified drivers only Â· 4-digit meetup PIN Â· Vroom never holds
+          Verified drivers only · 4-digit meetup PIN · Vroom never holds
           your fuel money.
         </p>
       </div>

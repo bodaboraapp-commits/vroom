@@ -218,6 +218,25 @@ defmodule VirtualStage.Accounts do
     |> Repo.update()
   end
 
+  @doc "Clears identity verification so the driver must repeat the process."
+  def reset_kyc(%User{} = user) do
+    case user
+         |> User.kyc_changeset(%{kyc_status: :unverified, kyc_provider_ref: nil})
+         |> Repo.update() do
+      {:ok, updated} ->
+        Phoenix.PubSub.broadcast(
+          VirtualStage.PubSub,
+          "kyc:#{updated.id}",
+          {:kyc_updated, updated}
+        )
+
+        {:ok, updated}
+
+      error ->
+        error
+    end
+  end
+
   def mark_kyc(%User{} = user, status, provider_ref \\ nil)
       when status in [:pending, :verified, :failed] do
     user
@@ -254,6 +273,8 @@ defmodule VirtualStage.Accounts do
 
   defp cast_kyc_status(status) when status in ["verified", :verified, "approved", "Approved"],
     do: {:ok, :verified}
+
+  defp cast_kyc_status(status) when status in ["pending", :pending], do: {:ok, :pending}
 
   defp cast_kyc_status(status) when status in ["failed", :failed, "rejected", "Rejected"],
     do: {:ok, :failed}
