@@ -26,7 +26,12 @@ defmodule VirtualStageWeb.PreviewLive do
     %{key: :explore, icon: "hero-map", title: "Explore", hint: "Swipe deck + AI commute parser"},
     %{key: :seats, icon: "hero-car", title: "Seat map", hint: "RHD top-down seat picker"},
     %{key: :ride, icon: "hero-key", title: "Handshake", hint: "PIN → Lipa na Pochi reveal"},
-    %{key: :drive, icon: "hero-truck", title: "Driver", hint: "Incoming request + PIN keypad"},
+    %{
+      key: :drive,
+      icon: "hero-steering-wheel",
+      title: "Driver",
+      hint: "Incoming request + PIN keypad"
+    },
     %{
       key: :create,
       icon: "hero-plus",

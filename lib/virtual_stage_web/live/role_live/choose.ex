@@ -121,7 +121,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
           >
             <div class="flex items-start justify-between gap-3">
               <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-                <.icon name="hero-user-group" class="size-6" />
+                <.icon name="hero-walking" class="size-6" />
               </span>
 
               <span class="inline-flex items-center gap-1 rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep">
@@ -167,7 +167,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
           >
             <div class="flex items-start justify-between gap-3">
               <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-callout-navy text-brand-cyan">
-                <.icon name="hero-truck" class="size-6" />
+                <.icon name="hero-steering-wheel" class="size-6" />
               </span>
 
               <span class={[

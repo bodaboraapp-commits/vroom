@@ -109,7 +109,7 @@ defmodule VirtualStageWeb.Layouts do
             </p>
             <.desktop_nav_link
               href="/driver"
-              icon="hero-truck"
+              icon="hero-steering-wheel"
               label="Driver dashboard"
               active={@section == :drive}
             />
@@ -181,19 +181,25 @@ defmodule VirtualStageWeb.Layouts do
             />
             <.desktop_nav_link
               href="/admin/driving"
-              icon="hero-truck"
+              icon="hero-steering-wheel"
               label="Driving"
               active={@section == :driving}
             />
             <.desktop_nav_link
               href="/admin/vehicles"
-              icon="hero-truck"
+              icon="hero-steering-wheel"
               label="Vehicles"
               active={@section == :vehicles}
             />
             <.desktop_nav_link
+              href="/admin/verifications"
+              icon="hero-shield-check"
+              label="Verification"
+              active={@section == :verifications}
+            />
+            <.desktop_nav_link
               href="/admin/riding"
-              icon="hero-user-group"
+              icon="hero-walking"
               label="Riding"
               active={@section == :riding}
             />
