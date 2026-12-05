@@ -185,6 +185,13 @@ defmodule VirtualStage.Verifications do
              end) do
           {:ok, {deleted, updated_user}} ->
             Phoenix.PubSub.broadcast(@pubsub, "driver_verifications", {:docs_deleted, user_id})
+
+            Phoenix.PubSub.broadcast(
+              @pubsub,
+              "driver_verification:#{user_id}",
+              {:verification_status, :reset, nil}
+            )
+
             {:ok, deleted, updated_user}
 
           {:error, _reason, _value, _changes} ->

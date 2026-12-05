@@ -58,4 +58,31 @@ defmodule VirtualStageWeb.DriverVerifyLiveTest do
     assert Verifications.get_verification!(verification.id).status == :approved
     assert Accounts.get_user(driver.id).kyc_status == :verified
   end
+
+  test "deleting a submission removes it and resets the driver's open verification page", %{
+    conn: conn
+  } do
+    driver = Fixtures.user!(%{full_name: "Reset Driver"})
+    admin = Fixtures.user!(%{full_name: "Vroom Admin", role: :admin})
+
+    {:ok, verification} =
+      Verifications.submit(driver, %{
+        "id_front" => <<1>>,
+        "id_front_type" => "image/png",
+        "liveness" => %{"left" => true, "right" => true}
+      })
+
+    {:ok, driver_view, _html} = live(sign_in(conn, driver, "driver"), "/driver/verify")
+    assert render(driver_view) =~ "Verification submitted"
+
+    {:ok, admin_view, _html} = live(sign_in(conn, admin), "/admin/verifications")
+    render_click(admin_view, "ask_delete", %{"id" => verification.id})
+
+    assert {:error, {:live_redirect, %{to: "/admin/verifications"}}} =
+             render_click(admin_view, "delete_docs", %{"id" => verification.id})
+
+    assert Verifications.list_verifications() == []
+    assert Accounts.get_user(driver.id).kyc_status == :unverified
+    assert render(driver_view) =~ "verification was reset"
+  end
 end

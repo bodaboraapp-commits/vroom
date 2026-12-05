@@ -77,4 +77,24 @@ defmodule VirtualStage.VerificationsTest do
     assert rejected.status == :rejected
     assert Accounts.get_user(driver.id).kyc_status == :failed
   end
+
+  test "deleting a driver's documents removes the submission and resets onboarding" do
+    driver = Fixtures.user!(%{full_name: "Reset Driver"})
+    vehicle = Fixtures.vehicle!(driver)
+
+    {:ok, _verification} =
+      Verifications.submit(driver, %{
+        "id_front" => <<1>>,
+        "id_front_type" => "image/png",
+        "liveness" => %{"left" => true, "right" => true}
+      })
+
+    assert {:ok, deleted, updated_user} = Verifications.delete_docs_for_user(driver.id)
+    assert deleted == 1
+    assert updated_user.kyc_status == :unverified
+    assert Verifications.list_verifications() == []
+
+    assert VirtualStage.Repo.get!(VirtualStage.Transit.Vehicle, vehicle.id).car_photo_url ==
+             "/images/logo.svg"
+  end
 end

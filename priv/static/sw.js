@@ -7,7 +7,7 @@
  *    rebuilt CSS/JS bundle is never stale while offline support still works.
  *  - LiveView socket/poll traffic and non-GET requests are never intercepted.
  */
-const CACHE_VERSION = "virtual-stage-v6"
+const CACHE_VERSION = "virtual-stage-v7"
 const APP_SHELL = [
   "/login",
   "/offline.html",

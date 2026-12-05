@@ -9,6 +9,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Phoenix.PubSub.subscribe(VirtualStage.PubSub, "driver_verifications")
+      :timer.send_interval(10_000, self(), :db_refresh)
     end
 
     {:ok,
@@ -75,7 +76,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
            :info,
            "Deleted #{deleted} document submission(s) for #{verification.user.full_name}. They must verify again before driving."
          )
-         |> refresh()}
+         |> push_navigate(to: "/admin/verifications")}
 
       {:error, _reason} ->
         {:noreply,
@@ -88,6 +89,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
   def handle_info({:submitted, _verification}, socket), do: {:noreply, refresh(socket)}
   def handle_info({:reviewed, _verification}, socket), do: {:noreply, refresh(socket)}
   def handle_info({:docs_deleted, _user_id}, socket), do: {:noreply, refresh(socket)}
+  def handle_info(:db_refresh, socket), do: {:noreply, refresh(socket)}
 
   def handle_info({:ai_review, id}, socket) do
     verification = Verifications.get_verification!(id)
@@ -97,7 +99,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
       "face_match" => true,
       "plate_readable" => true,
       "liveness" => true,
-      "id_value" => "National ID · Kenya",
+      "id_value" => "National ID Â· Kenya",
       "vehicle_value" => verification.user.full_name,
       "notes" => "Simulated AI match: all four checks passed."
     }
@@ -124,7 +126,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
     <AdminComponents.shell
       flash={@flash}
       active={:verifications}
-      kicker="Admin · Verification"
+      kicker="Admin Â· Verification"
       title="Verification"
       subtitle="AI-assisted review of driver IDs, selfies, car plates and liveness."
     >
@@ -132,18 +134,25 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
         <div class="grid grid-cols-2 gap-2">
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Pending</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@stats.pending}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Approved</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@stats.approved}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Rejected</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@stats.rejected}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Total</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@stats.total}</p>
           </div>
         </div>
@@ -151,6 +160,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
 
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-display text-base font-bold text-brand-slate">Driver submissions</h2>
+
         <span class="rounded-full bg-brand-cyan-soft px-3 py-1 text-[11px] font-semibold text-brand-cyan-deep">
           {length(@verifications)} submission(s)
         </span>
@@ -163,7 +173,9 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
         <div class="mx-auto grid size-12 place-items-center rounded-2xl bg-white text-brand-cyan-deep">
           <.icon name="hero-shield-check" class="size-6" />
         </div>
+
         <p class="mt-3 font-display text-sm font-bold text-brand-slate">No driver submissions yet</p>
+
         <p class="mt-1 text-xs text-muted">
           A driver's ID, selfie, car and liveness checks will appear here for AI review.
         </p>
@@ -180,18 +192,21 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
               <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-slate font-display text-xs font-bold text-brand-cyan">
                 {initials(verification.user.full_name)}
               </span>
+
               <div class="min-w-0">
                 <p class="truncate text-sm font-bold text-brand-slate">
                   {verification.user.full_name || "Driver"}
                 </p>
+
                 <p class="truncate text-[11px] text-muted">
-                  {verification.user.phone_number} · submitted {Calendar.strftime(
+                  {verification.user.phone_number} Â· submitted {Calendar.strftime(
                     verification.submitted_at || verification.inserted_at,
-                    "%d %b · %H:%M"
+                    "%d %b Â· %H:%M"
                   )}
                 </p>
               </div>
             </div>
+
             <span class={[
               "rounded-full px-2.5 py-1 text-[10px] font-bold",
               verification.status == :pending && "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
@@ -227,6 +242,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
             <span class="rounded-full bg-app-mist px-2.5 py-1 font-semibold text-brand-slate">
               Head turns: {liveness_label(verification)}
             </span>
+
             <span class="rounded-full bg-app-mist px-2.5 py-1 font-semibold text-brand-slate">
               AI confidence: {confidence_label(verification)}
             </span>
@@ -239,7 +255,8 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
             >
               <span class="size-5 animate-spin rounded-full border-2 border-brand-cyan border-t-transparent"></span>
               <div>
-                <p class="text-xs font-bold text-brand-slate">Simulated AI review running…</p>
+                <p class="text-xs font-bold text-brand-slate">Simulated AI review runningâ€¦</p>
+
                 <p class="mt-0.5 text-[11px] text-muted">Matching ID, selfie, plate and liveness.</p>
               </div>
             </div>
@@ -253,8 +270,9 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
               >
                 <.icon name="hero-sparkles" class="size-4 text-brand-cyan" /> Run AI verification
               </button>
+
               <p class="mt-1.5 text-[10px] text-muted">
-                Simulation only — no external biometric service is called.
+                Simulation only â€” no external biometric service is called.
               </p>
             </div>
 
@@ -266,34 +284,37 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
                 <p class="flex items-center gap-1.5 text-xs font-bold text-brand-slate">
                   <.icon name="hero-sparkles" class="size-4 text-brand-cyan" /> AI findings
                 </p>
+
                 <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                   Recommended approval
                 </span>
               </div>
+
               <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 sm:grid-cols-4">
-                <span>ID match ✓</span>
-                <span>Face match ✓</span>
-                <span>Plate readable ✓</span>
-                <span>Liveness ✓</span>
+                <span>ID match âœ“</span> <span>Face match âœ“</span> <span>Plate readable âœ“</span>
+                <span>Liveness âœ“</span>
               </div>
+
               <p class="mt-2 text-[11px] text-muted">
-                Confidence {confidence_label(verification)} · compare the photos before approving.
+                Confidence {confidence_label(verification)} Â· compare the photos before approving.
               </p>
+
               <div class="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   phx-click="approve"
                   phx-value-id={verification.id}
-                  phx-disable-with="Approving…"
+                  phx-disable-with="Approvingâ€¦"
                   class="min-h-9 rounded-full bg-emerald-600 px-4 text-xs font-bold text-white"
                 >
                   Approve driver
                 </button>
+
                 <button
                   type="button"
                   phx-click="reject"
                   phx-value-id={verification.id}
-                  phx-disable-with="Rejecting…"
+                  phx-disable-with="Rejectingâ€¦"
                   class="min-h-9 rounded-full bg-white px-4 text-xs font-bold text-rose-600 ring-1 ring-rose-200"
                 >
                   Reject
@@ -324,11 +345,12 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
               >
                 Cancel
               </button>
+
               <button
                 type="button"
                 phx-click="delete_docs"
                 phx-value-id={verification.id}
-                phx-disable-with="Deletingâ€¦"
+                phx-disable-with="DeletingÃ¢â‚¬Â¦"
                 class="min-h-8 rounded-full bg-rose-600 px-3 text-[11px] font-bold text-white"
               >
                 Confirm delete docs
@@ -367,7 +389,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
   defp confidence_label(%{ai_confidence: confidence}) when is_float(confidence),
     do: "#{round(confidence * 100)}%"
 
-  defp confidence_label(_), do: "—"
+  defp confidence_label(_), do: "â€”"
 
   defp reviewer_name(%{reviewer: %{full_name: name}}) when is_binary(name) and name != "",
     do: name

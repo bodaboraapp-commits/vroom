@@ -14,6 +14,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
 
     if connected?(socket) do
       Transit.subscribe_driver(user.id)
+      Phoenix.PubSub.subscribe(VirtualStage.PubSub, "driver_verification:#{user.id}")
     end
 
     {:ok,
@@ -112,6 +113,13 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
 
   def handle_event("goto", %{"screen" => screen}, socket) do
     {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  end
+
+  def handle_info({:verification_status, :reset, _verification}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:info, "Your driver verification was reset. Please submit it again.")
+     |> push_navigate(to: "/driver/verify")}
   end
 
   def handle_info({event, _booking}, socket)

@@ -53,6 +53,10 @@ defmodule VirtualStageWeb.DriverVerifyLive do
         max_file_size: 8_000_000
       )
 
+    # Keep this page honest with the database even when an admin resets the
+    # verification from another server/instance (pubsub does not cross nodes).
+    if connected?(socket), do: :timer.send_interval(5_000, self(), :db_refresh)
+
     {:ok, socket}
   end
 
@@ -187,12 +191,59 @@ defmodule VirtualStageWeb.DriverVerifyLive do
      |> assign(:user, user)}
   end
 
+  def handle_info({:verification_status, :reset, _verification}, socket) do
+    {:noreply,
+     socket
+     |> assign(:step, :id)
+     |> assign(:latest, nil)
+     |> assign(:verification, nil)
+     |> assign(:demo_photos, false)
+     |> assign(:head_left, false)
+     |> assign(:head_right, false)
+     |> assign(:error, "Your verification was reset by Vroom. Start again with fresh documents.")}
+  end
+
   def handle_info({:verification_status, :rejected, verification}, socket) do
     {:noreply,
      socket
      |> assign(:step, :rejected)
      |> assign(:latest, verification)
      |> assign(:verification, verification)}
+  end
+
+  # Safety net: if the reset broadcast was missed (admin on another server node)
+  # the page notices the row is gone on the next poll and starts fresh.
+  def handle_info(:db_refresh, socket) do
+    latest = Verifications.latest_for_user(socket.assigns.user.id)
+
+    cond do
+      is_nil(latest) and not is_nil(socket.assigns.latest) ->
+        {:noreply,
+         socket
+         |> assign(:step, :id)
+         |> assign(:latest, nil)
+         |> assign(:verification, nil)
+         |> assign(:demo_photos, false)
+         |> assign(:head_left, false)
+         |> assign(:head_right, false)
+         |> assign(
+           :error,
+           "Your verification was reset by Vroom. Start again with fresh documents."
+         )}
+
+      is_nil(latest) ->
+        {:noreply, socket}
+
+      latest.id != socket.assigns.latest.id or latest.status != socket.assigns.latest.status ->
+        {:noreply,
+         socket
+         |> assign(:latest, latest)
+         |> assign(:verification, latest)
+         |> assign(:step, step_for(latest))}
+
+      true ->
+        {:noreply, socket}
+    end
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}

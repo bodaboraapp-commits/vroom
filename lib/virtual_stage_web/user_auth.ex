@@ -181,6 +181,16 @@ defmodule VirtualStageWeb.UserAuth do
       match?(%User{role: :admin}, user) ->
         {:cont, socket}
 
+      socket.view in [VirtualStageWeb.DriverLive.Dashboard, VirtualStageWeb.DriverLive.CreateTrip] and
+          user.kyc_status != :verified ->
+        {:halt,
+         socket
+         |> Phoenix.LiveView.put_flash(
+           :info,
+           "Your driver verification was reset. Complete it again to keep driving."
+         )
+         |> redirect(to: "/driver/verify")}
+
       is_nil(required) ->
         {:cont, socket}
 
