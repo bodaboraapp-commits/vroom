@@ -7,13 +7,16 @@
 // Firebase is loaded lazily on the first tap so the commuter app shell and ride
 // screens never download the auth SDK during normal navigation.
 
-import {initializeApp, deleteApp} from "firebase/app"
-import {
-  RecaptchaVerifier,
-  getAuth,
-  signInWithPhoneNumber,
-  signOut,
-} from "firebase/auth"
+let firebasePromise = null
+
+function loadFirebase() {
+  if (!firebasePromise) {
+    firebasePromise = Promise.all([import("firebase/app"), import("firebase/auth")]).then(
+      ([app, auth]) => ({...app, ...auth}),
+    )
+  }
+  return firebasePromise
+}
 
 const normalizePhone = (raw) => {
   const digits = (raw || "").replace(/[^\d+]/g, "")
@@ -28,6 +31,7 @@ const normalizePhone = (raw) => {
 const FirebaseLogin = {
   mounted() {
     this.config = JSON.parse(this.el.dataset.firebaseConfig)
+    this.firebase = null
     this.app = null
     this.auth = null
     this.recaptcha = null
@@ -41,11 +45,24 @@ const FirebaseLogin = {
     this.phoneLabel = this.el.querySelector("[data-firebase-phone-label]")
     this.errorEls = [...this.el.querySelectorAll("[data-firebase-error]")]
     this.statusEl = this.el.querySelector("[data-firebase-status]")
+    this.agreeInput = this.el.querySelector("[data-firebase-agree]")
+    this.sendButton = this.el.querySelector("[data-firebase-send]")
 
     this.onSend = () => this.sendCode()
     this.onVerify = () => this.verifyCode()
     this.onChangePhone = () => this.showPhone()
-    this.onSms = () => this.pushEvent("use_sms", {phone: this.phoneInput?.value || ""})
+    this.onSms = () => {
+      if (this.agreeInput && !this.agreeInput.checked) {
+        this.setError("Please agree to the travel terms to continue.")
+        this.agreeInput.focus()
+        return
+      }
+      this.pushEvent("use_sms", {phone: this.phoneInput?.value || "", accepted: true})
+    }
+    this.onAgree = () => {
+      this.setError("")
+      this.updateSendButton()
+    }
 
     this.el.querySelector("[data-firebase-send]")?.addEventListener("click", this.onSend)
     this.el.querySelector("[data-firebase-verify]")?.addEventListener("click", this.onVerify)
@@ -53,6 +70,8 @@ const FirebaseLogin = {
       .querySelector("[data-firebase-change-phone]")
       ?.addEventListener("click", this.onChangePhone)
     this.el.querySelector("[data-firebase-sms]")?.addEventListener("click", this.onSms)
+    this.agreeInput?.addEventListener("change", this.onAgree)
+    this.updateSendButton()
 
     this.handleEvent("firebase_error", ({ message }) => {
       this.setError(message || "Sign in failed. Try again.")
@@ -60,15 +79,27 @@ const FirebaseLogin = {
     })
   },
 
+  updateSendButton() {
+    if (this.sendButton) this.sendButton.disabled = !(this.agreeInput?.checked ?? false)
+  },
+
   async sendCode() {
+    if (this.agreeInput && !this.agreeInput.checked) {
+      this.setError("Please agree to the travel terms to continue.")
+      this.agreeInput.focus()
+      return
+    }
     this.setError("")
     this.setBusy(true)
-    this.setStatus("Sending codeâ€¦")
+    this.setStatus("Sending code…")
 
     try {
+      const firebase = await loadFirebase()
+      this.firebase = firebase
+
       if (!this.app || !this.auth) {
-        this.app = initializeApp(this.config, `vroom-rider-${Date.now()}`)
-        this.auth = getAuth(this.app)
+        this.app = firebase.initializeApp(this.config, `vroom-rider-${Date.now()}`)
+        this.auth = firebase.getAuth(this.app)
       }
 
       const phone = normalizePhone(this.phoneInput.value)
@@ -76,12 +107,12 @@ const FirebaseLogin = {
 
       if (!this.recaptcha) {
         const container = this.el.querySelector("[data-recaptcha-container]")
-        this.recaptcha = new RecaptchaVerifier(this.auth, container, {
+        this.recaptcha = new firebase.RecaptchaVerifier(this.auth, container, {
           size: "invisible",
         })
       }
 
-      this.confirmation = await signInWithPhoneNumber(this.auth, phone, this.recaptcha)
+      this.confirmation = await firebase.signInWithPhoneNumber(this.auth, phone, this.recaptcha)
       this.phoneStep.classList.add("hidden")
       this.otpStep.classList.remove("hidden")
       this.codeInput.focus()
@@ -123,7 +154,7 @@ const FirebaseLogin = {
     container.id = `recaptcha-visible-${Date.now()}`
     host.replaceChildren(container)
 
-    this.recaptcha = new RecaptchaVerifier(this.auth, container, {size: "normal"})
+    this.recaptcha = new this.firebase.RecaptchaVerifier(this.auth, container, {size: "normal"})
     this.recaptcha.render().catch(() => {})
   },
 
@@ -135,12 +166,12 @@ const FirebaseLogin = {
 
     this.setError("")
     this.setBusy(true)
-    this.setStatus("Verifying your numberâ€¦")
+    this.setStatus("Verifying your number…")
 
     try {
       const result = await this.confirmation.confirm(this.codeInput.value)
       const idToken = await result.user.getIdToken(true)
-      this.setStatus("Signed in. Loading your stagesâ€¦")
+      this.setStatus("Signed in. Loading your stages…")
       this.pushEvent("firebase_login", { id_token: idToken })
     } catch (error) {
       this.setError(this.messageFor(error))
@@ -164,6 +195,7 @@ const FirebaseLogin = {
     this.el.querySelectorAll("button").forEach((button) => {
       button.disabled = busy
     })
+    if (!busy) this.updateSendButton()
   },
 
   setStatus(message) {
@@ -200,7 +232,7 @@ const FirebaseLogin = {
       return "Firebase could not verify this browser. Try again, or use SMS instead."
     if (code.includes("network"))
       return "Network problem. Check your connection and retry."
-    const detail = [code, error?.message].filter(Boolean).join(" — ")
+    const detail = [code, error?.message].filter(Boolean).join(" â€” ")
     return `Could not complete sign in${detail ? ` (${detail})` : ""}. Try again.`
   },
 
@@ -211,10 +243,15 @@ const FirebaseLogin = {
       .querySelector("[data-firebase-change-phone]")
       ?.removeEventListener("click", this.onChangePhone)
     this.el.querySelector("[data-firebase-sms]")?.removeEventListener("click", this.onSms)
+    this.agreeInput?.removeEventListener("change", this.onAgree)
     this.resetRecaptcha()
 
-    if (this.auth) signOut(this.auth).catch(() => {})
-    if (this.app) deleteApp(this.app).catch(() => {})
+    loadFirebase()
+      .then((firebase) => {
+        if (this.auth) firebase.signOut(this.auth).catch(() => {})
+        if (this.app) firebase.deleteApp(this.app).catch(() => {})
+      })
+      .catch(() => {})
   },
 }
 
