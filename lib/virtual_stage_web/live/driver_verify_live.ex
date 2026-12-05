@@ -323,7 +323,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             icon="hero-user-circle"
           >
             <form id="selfie-upload-form" phx-change="validate_upload">
-              <.upload_card upload={@uploads.selfie} label="Driver selfie" kind={:selfie} />
+              <.selfie_upload_frame upload={@uploads.selfie} />
             </form>
             <.step_actions back={:id} next="next_selfie" next_label="Continue to car photo" />
           </.verification_step>
@@ -566,48 +566,62 @@ defmodule VirtualStageWeb.DriverVerifyLive do
 
   defp id_upload_frame(assigns) do
     ~H"""
-    <div class="mx-auto w-full max-w-[360px]">
-      <div class="relative aspect-[1.586/1] w-full [perspective:1200px]">
-        <div class={[
-          "absolute inset-0 transition-transform duration-500 [transform-style:preserve-3d]",
-          @side == :back && "[transform:rotateY(180deg)]"
-        ]}>
-          <div class="absolute inset-0 [backface-visibility:hidden]">
-            <.id_face upload={@front_upload} label="ID front" kind={:id_front} />
-          </div>
+    <div class="mx-auto w-full max-w-[420px] rounded-[32px] bg-white p-4 shadow-[0_22px_60px_-32px_rgba(15,23,42,0.45)] ring-1 ring-slate-100">
+      <div class="relative px-2 pt-2">
+        <span class="pointer-events-none absolute -top-1 -left-1 z-20 size-9 rounded-tl-2xl border-t-4 border-l-4 border-brand-slate"></span>
+        <span class="pointer-events-none absolute -top-1 -right-1 z-20 size-9 rounded-tr-2xl border-t-4 border-r-4 border-brand-slate"></span>
+        <span class="pointer-events-none absolute -bottom-1 -left-1 z-20 size-9 rounded-bl-2xl border-b-4 border-l-4 border-brand-slate"></span>
+        <span class="pointer-events-none absolute -right-1 -bottom-1 z-20 size-9 rounded-br-2xl border-r-4 border-b-4 border-brand-slate"></span>
 
-          <div class="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]">
-            <.id_face upload={@back_upload} label="ID rear" kind={:id_back} />
+        <div class="relative aspect-[1.586/1] w-full [perspective:1200px]">
+          <div class={[
+            "absolute inset-0 transition-transform duration-500 [transform-style:preserve-3d]",
+            @side == :back && "[transform:rotateY(180deg)]"
+          ]}>
+            <div class="absolute inset-0 [backface-visibility:hidden]">
+              <.id_face upload={@front_upload} label="ID front" kind={:id_front} />
+            </div>
+
+            <div class="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]">
+              <.id_face upload={@back_upload} label="ID rear" kind={:id_back} />
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="mt-3 flex justify-center">
-        <button
-          type="button"
-          phx-click="flip_id"
-          class="inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-brand-cyan-deep ring-1 ring-brand-cyan/30 transition hover:bg-brand-cyan-soft"
-        >
-          <.icon name="hero-arrow-path" class="size-4" />
-          {if @side == :back, do: "Flip to ID front", else: "Flip to ID rear"}
-        </button>
-      </div>
+        <div class="mt-3 flex justify-center">
+          <button
+            type="button"
+            phx-click="flip_id"
+            class="inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-brand-cyan-deep ring-1 ring-brand-cyan/30 transition hover:bg-brand-cyan-soft"
+          >
+            <.icon name="hero-arrow-path" class="size-4" />
+            {if @side == :back, do: "Flip to ID front", else: "Flip to ID rear"}
+          </button>
+        </div>
 
-      <div class="mt-2 flex justify-center gap-4 text-[10px] font-medium">
-        <span class={if(@front_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
-          {if @front_upload.entries == [], do: "Front not added", else: "Front added"}
-        </span>
-        <span class={if(@back_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
-          {if @back_upload.entries == [], do: "Rear not added", else: "Rear added"}
-        </span>
-      </div>
+        <div class="mt-2 flex justify-center gap-4 text-[10px] font-medium">
+          <span class={if(@front_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
+            {if @front_upload.entries == [], do: "Front not added", else: "Front added"}
+          </span>
+          <span class={if(@back_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
+            {if @back_upload.entries == [], do: "Rear not added", else: "Rear added"}
+          </span>
+        </div>
 
-      <p :for={error <- @front_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
-        Front: {upload_error_text(error)}
-      </p>
-      <p :for={error <- @back_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
-        Rear: {upload_error_text(error)}
-      </p>
+        <p :for={error <- @front_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
+          Front: {upload_error_text(error)}
+        </p>
+        <p :for={error <- @back_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
+          Rear: {upload_error_text(error)}
+        </p>
+
+        <p class="mt-3 text-center font-display text-base font-extrabold text-brand-slate">
+          Capture document
+        </p>
+        <p class="text-center text-[11px] text-muted">
+          Place your National ID inside the frame. Capture both sides.
+        </p>
+      </div>
     </div>
     """
   end
@@ -657,6 +671,66 @@ defmodule VirtualStageWeb.DriverVerifyLive do
           </div>
         <% end %>
       <% end %>
+    </div>
+    """
+  end
+
+  attr :upload, :any, required: true
+
+  defp selfie_upload_frame(assigns) do
+    ~H"""
+    <div class="mx-auto w-full max-w-[360px] rounded-[32px] bg-white p-4 shadow-[0_22px_60px_-32px_rgba(15,23,42,0.45)] ring-1 ring-slate-100">
+      <div class="relative mx-auto aspect-[4/5] w-full max-w-[280px] overflow-hidden rounded-[46%] bg-app-mist ring-1 ring-slate-200">
+        <%= if @upload.entries == [] do %>
+          <.live_file_input
+            upload={@upload}
+            capture="user"
+            class="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
+          />
+
+          <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
+            <span class="grid size-20 place-items-center rounded-full bg-white text-brand-cyan-deep shadow-lg shadow-slate-900/10">
+              <.icon name="hero-user-circle" class="size-12" />
+            </span>
+            <p class="mt-5 font-display text-lg font-extrabold text-brand-slate">Capture selfie</p>
+            <p class="mt-1 text-xs text-muted">Tap to open the camera</p>
+          </div>
+        <% else %>
+          <%= for entry <- @upload.entries do %>
+            <img
+              src={live_img_preview(entry)}
+              class="absolute inset-0 h-full w-full object-cover"
+              alt="Selfie preview"
+            />
+
+            <button
+              type="button"
+              phx-click="cancel_upload"
+              phx-value-upload={:selfie}
+              phx-value-ref={entry.ref}
+              class="absolute inset-x-4 bottom-4 z-20 rounded-full bg-white/90 py-2 text-[10px] font-bold text-rose-700 shadow"
+            >
+              Remove photo
+            </button>
+          <% end %>
+        <% end %>
+
+        <span class="pointer-events-none absolute inset-3 z-10 rounded-[46%] border-2 border-brand-cyan/70"></span>
+      </div>
+
+      <p class="mt-4 text-center font-display text-base font-extrabold text-brand-slate">
+        Capture selfie
+      </p>
+      <p class="mt-1 text-center text-[11px] text-muted">
+        Face the light, keep your whole face inside the oval.
+      </p>
+
+      <p
+        :for={error <- @upload.errors}
+        class="mt-2 text-center text-[10px] font-semibold text-rose-600"
+      >
+        {upload_error_text(error)}
+      </p>
     </div>
     """
   end
