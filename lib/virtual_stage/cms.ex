@@ -26,9 +26,13 @@ defmodule VirtualStage.Cms do
     Repo.all(from c in Content, order_by: [asc: c.section, asc: c.key])
   end
 
+  @content_cache_key {__MODULE__, :content_map}
+
   def content_map do
-    list_contents()
-    |> Map.new(fn content -> {content.key, content.value || ""} end)
+    VirtualStage.Cache.fetch(@content_cache_key, 60_000, fn ->
+      list_contents()
+      |> Map.new(fn content -> {content.key, content.value || ""} end)
+    end)
   end
 
   def tagline, do: brand().tagline
@@ -91,6 +95,7 @@ defmodule VirtualStage.Cms do
   defp clean(_value), do: nil
 
   def update_contents(values) when is_map(values) do
+    VirtualStage.Cache.invalidate(@content_cache_key)
     contents = list_contents()
 
     contents

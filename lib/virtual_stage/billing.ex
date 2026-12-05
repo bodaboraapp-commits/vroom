@@ -14,11 +14,17 @@ defmodule VirtualStage.Billing do
 
   ## Platform settings
 
+  @settings_cache_key {__MODULE__, :platform_settings}
+
   def get_settings do
-    Repo.get(PlatformSetting, 1) || %PlatformSetting{id: 1}
+    VirtualStage.Cache.fetch(@settings_cache_key, 60_000, fn ->
+      Repo.get(PlatformSetting, 1) || %PlatformSetting{id: 1}
+    end)
   end
 
   def update_settings(%PlatformSetting{} = settings, attrs) do
+    VirtualStage.Cache.invalidate(@settings_cache_key)
+
     settings
     |> PlatformSetting.changeset(attrs)
     |> Repo.insert_or_update()
@@ -241,7 +247,9 @@ defmodule VirtualStage.Billing do
             purpose: :wallet_topup,
             amount_kes: amount,
             checkout_request_id: checkout_id,
-            merchant_request_id: checkout[:merchant_request_id]
+            merchant_request_id: checkout[:merchant_request_id],
+            response_payload: Map.get(checkout, :response_payload),
+            initiated_at: DateTime.utc_now()
           })
           |> Repo.insert()
           |> case do
@@ -250,6 +258,7 @@ defmodule VirtualStage.Billing do
           end
 
         {:error, reason} ->
+          record_failed_checkout(user.id, :wallet_topup, amount, nil, reason)
           {:error, reason}
       end
     end
@@ -280,7 +289,9 @@ defmodule VirtualStage.Billing do
           purpose: :traveler_fee,
           amount_kes: booking.traveler_fee_paid_kes,
           checkout_request_id: checkout_id,
-          merchant_request_id: checkout[:merchant_request_id]
+          merchant_request_id: checkout[:merchant_request_id],
+          response_payload: Map.get(checkout, :response_payload),
+          initiated_at: DateTime.utc_now()
         })
         |> Repo.insert()
         |> case do
@@ -289,6 +300,14 @@ defmodule VirtualStage.Billing do
         end
 
       {:error, reason} ->
+        record_failed_checkout(
+          user.id,
+          :traveler_fee,
+          booking.traveler_fee_paid_kes,
+          booking.id,
+          reason
+        )
+
         {:error, reason}
     end
   end
@@ -374,17 +393,94 @@ defmodule VirtualStage.Billing do
     Ecto.NoResultsError -> {:error, :unknown_checkout_request}
   end
 
-  def fail_checkout(checkout_request_id) do
+  @doc """
+  Marks a pending checkout as failed, storing the Daraja/webhook failure detail.
+  Accepts the raw callback map (optional) so `error_code`/`error_message` and
+  `response_payload` explain the failure.
+  """
+  def fail_checkout(checkout_request_id, details \\ %{}) do
     case Repo.get_by(MpesaCheckoutRequest, checkout_request_id: checkout_request_id) do
       nil ->
         {:error, :unknown_checkout_request}
 
       request ->
+        attrs =
+          %{status: :failed}
+          |> Map.merge(failure_attrs(details))
+
         request
-        |> Ecto.Changeset.change(status: :failed)
+        |> MpesaCheckoutRequest.changeset(attrs)
         |> Repo.update()
     end
   end
+
+  @doc """
+  Best-effort audit row for an STK push that Daraja rejected before issuing a
+  checkout id (Daraja returns `requestId`/`errorCode`/`errorMessage` instead).
+  """
+  def record_failed_checkout(user_id, purpose, amount_kes, booking_id \\ nil, reason) do
+    {error_code, error_message, request_id, payload} = failure_details(reason)
+
+    %MpesaCheckoutRequest{}
+    |> MpesaCheckoutRequest.changeset(%{
+      user_id: user_id,
+      booking_id: booking_id,
+      purpose: purpose,
+      amount_kes: amount_kes,
+      status: :failed,
+      merchant_request_id: request_id,
+      error_code: error_code,
+      error_message: error_message,
+      response_payload: payload,
+      initiated_at: DateTime.utc_now()
+    })
+    |> Repo.insert()
+  rescue
+    _ -> {:error, :record_failed_checkout}
+  end
+
+  defp failure_details({:stk_rejected, %{} = details}) do
+    {
+      details[:error_code],
+      details[:error_message],
+      details[:request_id],
+      details[:response_payload]
+    }
+  end
+
+  defp failure_details({:stk_failed, %{} = details}) do
+    {
+      details[:error_code],
+      details[:error_message],
+      details[:request_id],
+      details[:response_payload]
+    }
+  end
+
+  defp failure_details(:mpesa_auth_failed) do
+    {"auth", "Could not obtain a Daraja OAuth token", nil, nil}
+  end
+
+  defp failure_details(reason) do
+    {nil, inspect(reason), nil, nil}
+  end
+
+  defp failure_attrs(%{} = details) do
+    error_code = details["errorCode"] || details["ResultCode"] || details["error_code"]
+    error_message = details["errorMessage"] || details["ResultDesc"] || details["error_message"]
+
+    %{
+      error_code: coerce_string(error_code),
+      error_message: coerce_string(error_message),
+      response_payload: details
+    }
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Map.new()
+  end
+
+  defp coerce_string(nil), do: nil
+  defp coerce_string(value) when is_binary(value), do: value
+  defp coerce_string(value), do: to_string(value)
 
   defp mark_checkout_success(request, receipt) do
     request
