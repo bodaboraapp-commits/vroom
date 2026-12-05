@@ -533,6 +533,39 @@ defmodule VirtualStage.Billing do
   end
 
   @doc """
+  Reconciles a pending STK checkout by asking Daraja for its result. This keeps
+  payments flowing when Safaricom's callback is delayed or never reaches the app.
+  """
+  def reconcile_checkout(checkout_request_id) do
+    case get_checkout_request(checkout_request_id) do
+      nil ->
+        {:error, :unknown_checkout_request}
+
+      %{status: :success} = request ->
+        {:ok, request}
+
+      %{status: :failed} = request ->
+        {:error, {:checkout_failed, request}}
+
+      %{status: :pending} = request ->
+        if VirtualStage.Integrations.payment_configured?() do
+          case Services.Payments.Daraja.query_stk(checkout_request_id) do
+            {:ok, %{result_code: 0}} ->
+              confirm_checkout(checkout_request_id, request.receipt)
+
+            {:ok, %{result_code: code, result_desc: description}} ->
+              {:error, {:mpesa_result, code, description}}
+
+            {:error, reason} ->
+              {:error, reason}
+          end
+        else
+          {:error, :payments_not_configured}
+        end
+    end
+  end
+
+  @doc """
   Dev-only helper used by the "simulate M-Pesa" button. Mirrors the Daraja
   webhook so the full STK flow can be exercised without Safaricom credentials.
   """

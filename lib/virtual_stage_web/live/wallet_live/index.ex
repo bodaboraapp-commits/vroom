@@ -67,6 +67,10 @@ defmodule VirtualStageWeb.WalletLive.Index do
   end
 
   def handle_event("check_mpesa", _params, socket) do
+    if socket.assigns.checkout do
+      Billing.reconcile_checkout(socket.assigns.checkout.checkout_request_id)
+    end
+
     case socket.assigns.checkout &&
            Billing.get_checkout_request(socket.assigns.checkout.checkout_request_id) do
       %{status: :success} ->

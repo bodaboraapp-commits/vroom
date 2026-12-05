@@ -609,12 +609,35 @@ defmodule VirtualStageWeb.RideLive.Active do
   end
 
   def handle_event("check_mpesa", _params, socket) do
+    booking = socket.assigns.booking
+
+    result =
+      if booking.mpesa_checkout_request_id do
+        Billing.reconcile_checkout(booking.mpesa_checkout_request_id)
+      else
+        {:error, :unknown_checkout_request}
+      end
+
     socket = reload(socket)
 
-    if socket.assigns.booking.status == :pending_payment do
-      {:noreply, put_flash(socket, :info, "No confirmation yet. Check your phone and try again.")}
-    else
-      {:noreply, socket}
+    case result do
+      {:ok, _request} ->
+        {:noreply, put_flash(socket, :info, "M-Pesa confirmed your payment.")}
+
+      {:error, {:mpesa_result, code, description}} ->
+        {:noreply, put_flash(socket, :error, "M-Pesa reported: #{description} (#{code}).")}
+
+      {:error, {:checkout_failed, _request}} ->
+        {:noreply,
+         put_flash(socket, :error, "That M-Pesa payment failed. Resend the STK to retry.")}
+
+      _ ->
+        if socket.assigns.booking.status == :pending_payment do
+          {:noreply,
+           put_flash(socket, :info, "No confirmation yet. Check your phone and try again.")}
+        else
+          {:noreply, socket}
+        end
     end
   end
 

@@ -111,6 +111,68 @@ defmodule VirtualStage.Services.Payments.Daraja do
     {__MODULE__, :token, config[:base_url], config[:consumer_key]}
   end
 
+  @doc """
+  Queries an STK Push result. Used as a fallback when Safaricom's callback does
+  not reach the app, so a completed payment can still be reconciled.
+  """
+  def query_stk(checkout_request_id) do
+    config = VirtualStage.Integrations.payment_config()
+
+    with {:ok, token} <- access_token(config) do
+      timestamp =
+        Calendar.strftime(DateTime.add(DateTime.utc_now(), 3 * 3600, :second), "%Y%m%d%H%M%S")
+
+      password = Base.encode64("#{config[:shortcode]}#{config[:passkey]}#{timestamp}")
+
+      payload = %{
+        BusinessShortCode: config[:shortcode],
+        Password: password,
+        Timestamp: timestamp,
+        CheckoutRequestID: checkout_request_id
+      }
+
+      case Req.post(config[:base_url] <> "/mpesa/stkpushquery/v1/query",
+             json: payload,
+             headers: [{"Authorization", "Bearer " <> token}],
+             receive_timeout: 20_000,
+             connect_options: [transport_opts: [cacertfile: ca_bundle()]]
+           ) do
+        {:ok, %{status: 200, body: body}} when is_map(body) ->
+          case body["ResultCode"] do
+            nil ->
+              {:error, :query_pending}
+
+            code ->
+              {:ok,
+               %{
+                 result_code: parse_result_code(code),
+                 result_desc: body["ResultDesc"] || "",
+                 raw: body
+               }}
+          end
+
+        {:ok, %{status: status, body: body}} ->
+          Logger.warning("[M-PESA] STK query failed (#{status}): #{inspect(body)}")
+          {:error, {:query_failed, status, body}}
+
+        {:error, reason} ->
+          Logger.warning("[M-PESA] STK query error: #{inspect(reason)}")
+          {:error, reason}
+      end
+    end
+  end
+
+  defp parse_result_code(code) when is_integer(code), do: code
+
+  defp parse_result_code(code) when is_binary(code) do
+    case Integer.parse(code) do
+      {value, _} -> value
+      :error -> -1
+    end
+  end
+
+  defp parse_result_code(_), do: -1
+
   defp access_token(config) do
     now = System.monotonic_time(:second)
     token_key = token_key(config)
