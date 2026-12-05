@@ -9,6 +9,7 @@ defmodule VirtualStageWeb.Layouts do
   use VirtualStageWeb, :html
 
   alias Phoenix.LiveView.JS
+  alias VirtualStage.Accounts
   alias VirtualStageWeb.PreviewComponents
 
   embed_templates "layouts/*"
@@ -30,6 +31,19 @@ defmodule VirtualStageWeb.Layouts do
     role = assigns[:role]
     admin_mode? = admin? and is_nil(role)
     other_role = if role == "driver", do: "traveler", else: "driver"
+
+    # A view switch is only meaningful once the commuter has deliberately
+    # completed driver registration and is therefore genuinely both a rider
+    # and a driver. New accounts stay in one view by default.
+    both_roles? =
+      admin? or
+        case assigns[:current_user] do
+          %{role: :user} = user ->
+            profile_complete?(user) and Accounts.driver_ready?(user)
+
+          _ ->
+            false
+        end
 
     switch_href =
       if admin?, do: "/choose-role", else: "/auth/role?role=#{other_role}"
@@ -57,6 +71,7 @@ defmodule VirtualStageWeb.Layouts do
         not admin_mode? and (role == "driver" or (is_nil(role) and not admin?))
       )
       |> assign(:role_label, role_label(admin?, role))
+      |> assign(:show_switch?, both_roles?)
       |> assign(:switch_href, switch_href)
       |> assign(:switch_label, switch_label)
 
@@ -230,6 +245,7 @@ defmodule VirtualStageWeb.Layouts do
             </div>
           </div>
           <a
+            :if={@show_switch?}
             href={@switch_href}
             class="mt-3 flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-cyan/15 text-xs font-semibold text-brand-cyan ring-1 ring-brand-cyan/25 transition hover:bg-brand-cyan/25"
           >
@@ -325,6 +341,10 @@ defmodule VirtualStageWeb.Layouts do
   defp role_label(false, "driver"), do: "Driver account"
   defp role_label(false, "traveler"), do: "Rider account"
   defp role_label(false, _role), do: "Verified commuter"
+
+  defp profile_complete?(%{full_name: full_name, vibe_tags: vibes}) do
+    full_name not in [nil, "", "New commuter"] and vibes not in [nil, []]
+  end
 
   defp section_for(title) do
     cond do

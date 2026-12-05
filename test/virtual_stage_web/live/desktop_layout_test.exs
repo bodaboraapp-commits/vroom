@@ -43,6 +43,20 @@ defmodule VirtualStageWeb.DesktopLayoutTest do
     refute html =~ "Find a stage"
   end
 
+  test "a rider-only account cannot switch into driver view", %{conn: conn, user: user} do
+    {:ok, _view, html} = live(sign_in(conn, user), "/wallet")
+
+    refute html =~ "Switch to driver view"
+  end
+
+  test "a registered driver can switch between rider and driver views", %{conn: conn} do
+    %{driver: driver} = Fixtures.driver!()
+
+    {:ok, _view, html} = live(sign_in(conn, driver, "traveler"), "/wallet")
+
+    assert html =~ "Switch to driver view"
+  end
+
   test "the login screen is a split layout on desktop", %{conn: conn} do
     {:ok, _view, html} = live(conn, "/login")
 
