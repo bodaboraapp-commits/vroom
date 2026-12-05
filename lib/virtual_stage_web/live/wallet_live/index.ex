@@ -206,10 +206,10 @@ defmodule VirtualStageWeb.WalletLive.Index do
             />
             <button
               type="submit"
-              phx-disable-with="Sending STK pushÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦"
+              phx-disable-with="Sending…"
               class="min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white shadow-md"
             >
-              Send STK push
+              Lipa Na M-Pesa
             </button>
           </form>
 

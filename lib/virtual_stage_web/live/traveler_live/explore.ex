@@ -1187,9 +1187,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                 "Pay #{money(@payment.fee)} KES from wallet"
 
               :mpesa ->
-                if @payments_live?,
-                  do: "Send M-Pesa STK push",
-                  else: "Send M-Pesa STK push"
+                "Lipa Na M-Pesa"
             end}
           </button>
 
@@ -1248,7 +1246,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               phx-disable-with="Sending STK push..."
               class="min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white"
             >
-              Send M-Pesa STK push
+              Lipa Na M-Pesa
             </button>
           </div>
 

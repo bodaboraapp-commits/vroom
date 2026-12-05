@@ -372,10 +372,10 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             :if={!@topup[:checkout]}
             type="button"
             phx-click="topup"
-            phx-disable-with="Sending STK pushÃ¢â‚¬Â¦"
+            phx-disable-with="Sending…"
             class="mt-4 min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white"
           >
-            Send M-Pesa STK push
+            Lipa Na M-Pesa
           </button>
 
           <button
