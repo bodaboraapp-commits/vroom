@@ -198,6 +198,20 @@ defmodule VirtualStage.Accounts do
     |> Repo.update()
   end
 
+  @doc "Stores a passport/profile photo and points avatar_url at its public route."
+  def update_avatar(%User{} = user, data, content_type)
+      when is_binary(data) and is_binary(content_type) do
+    version = System.unique_integer([:positive])
+
+    user
+    |> Ecto.Changeset.change(
+      avatar_data: data,
+      avatar_content_type: content_type,
+      avatar_url: "/avatars/#{user.id}?v=#{version}"
+    )
+    |> Repo.update()
+  end
+
   def update_pochi(%User{} = user, pochi_phone_number) do
     user
     |> User.profile_changeset(%{pochi_phone_number: pochi_phone_number})

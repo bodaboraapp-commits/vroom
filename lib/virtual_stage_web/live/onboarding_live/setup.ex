@@ -72,7 +72,12 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
        to_form(Vehicle.changeset(vehicle || %Vehicle{}, %{}), as: :vehicle)
      )
      |> assign(:selected_vibes, user.vibe_tags || [])
-     |> assign(:error, nil)}
+     |> assign(:error, nil)
+     |> allow_upload(:avatar,
+       accept: ~w(.jpg .jpeg .png .webp),
+       max_entries: 1,
+       max_file_size: 2_000_000
+     )}
   end
 
   def handle_event("toggle_vibe", %{"vibe" => vibe}, socket) do
@@ -86,34 +91,51 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     {:noreply, assign(socket, :selected_vibes, selected)}
   end
 
+  def handle_event("validate_profile", %{"profile" => params}, socket) do
+    params = Map.put(params, "vibe_tags", socket.assigns.selected_vibes)
+
+    changeset =
+      socket.assigns.user
+      |> User.profile_changeset(params)
+      |> Map.put(:action, :validate)
+
+    {:noreply, assign(socket, :profile_form, to_form(changeset, as: :profile))}
+  end
+
   def handle_event("save_profile", %{"profile" => params}, socket) do
     params = Map.put(params, "vibe_tags", socket.assigns.selected_vibes)
 
-    case Accounts.update_profile(socket.assigns.user, params) do
-      {:ok, user} ->
-        socket =
-          socket
-          |> assign(:user, user)
-          |> put_flash(:info, "Profile saved. Karibu, #{first_name(user.full_name)}!")
+    if socket.assigns.uploads.avatar.errors != [] do
+      {:noreply, put_flash(socket, :error, "Use a JPG, PNG or WebP photo up to 2 MB.")}
+    else
+      {socket, user} = store_avatar(socket, socket.assigns.user)
 
-        cond do
-          socket.assigns[:role] == "traveler" ->
-            {:noreply, push_navigate(socket, to: "/explore")}
+      case Accounts.update_profile(user, params) do
+        {:ok, user} ->
+          socket =
+            socket
+            |> assign(:user, user)
+            |> put_flash(:info, "Profile saved. Karibu, #{first_name(user.full_name)}!")
 
-          socket.assigns[:role] == "driver" ->
-            case next_driver_step(user) do
-              :driver -> {:noreply, assign(socket, :step, :driver)}
-              :pochi -> {:noreply, assign(socket, :step, :pochi)}
-              :verify -> {:noreply, push_navigate(socket, to: "/verify?next=driver")}
-              :done -> {:noreply, push_navigate(socket, to: "/driver")}
-            end
+          cond do
+            socket.assigns[:role] == "traveler" ->
+              {:noreply, push_navigate(socket, to: "/explore")}
 
-          true ->
-            {:noreply, push_navigate(socket, to: "/choose-role")}
-        end
+            socket.assigns[:role] == "driver" ->
+              case next_driver_step(user) do
+                :driver -> {:noreply, assign(socket, :step, :driver)}
+                :pochi -> {:noreply, assign(socket, :step, :pochi)}
+                :verify -> {:noreply, push_navigate(socket, to: "/verify?next=driver")}
+                :done -> {:noreply, push_navigate(socket, to: "/driver")}
+              end
 
-      {:error, changeset} ->
-        {:noreply, assign(socket, :profile_form, to_form(changeset, as: :profile))}
+            true ->
+              {:noreply, push_navigate(socket, to: "/choose-role")}
+          end
+
+        {:error, changeset} ->
+          {:noreply, assign(socket, :profile_form, to_form(changeset, as: :profile))}
+      end
     end
   end
 
@@ -182,6 +204,29 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     {:noreply, push_navigate(socket, to: "/auth/role?role=traveler")}
   end
 
+  defp store_avatar(socket, user) do
+    results =
+      consume_uploaded_entries(socket, :avatar, fn %{path: path}, entry ->
+        {:ok, {File.read!(path), entry.client_type}}
+      end)
+
+    case results do
+      [{data, content_type}] ->
+        case Accounts.update_avatar(user, data, content_type) do
+          {:ok, updated} -> {socket, updated}
+          {:error, _} -> {socket, user}
+        end
+
+      _ ->
+        {socket, user}
+    end
+  end
+
+  defp upload_error_text(:too_large), do: "The photo is too large (maximum 2 MB)."
+  defp upload_error_text(:not_accepted), do: "Use a JPG, PNG or WebP photo."
+  defp upload_error_text(:too_many_files), do: "Choose one photo."
+  defp upload_error_text(_), do: "Could not upload that photo. Try again."
+
   defp next_driver_step(user) do
     cond do
       is_nil(Transit.get_vehicle_for(user)) -> :driver
@@ -226,7 +271,13 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-6 pt-7 pb-10">
         <div :if={@step == :profile} class="space-y-5">
-          <.form for={@profile_form} id="profile-form" phx-submit="save_profile" class="space-y-4">
+          <.form
+            for={@profile_form}
+            id="profile-form"
+            phx-submit="save_profile"
+            phx-change="validate_profile"
+            class="space-y-4"
+          >
             <.input field={@profile_form[:full_name]} label="Full name" placeholder="Wanjiku Kamau" />
 
             <div>
@@ -267,11 +318,35 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
               </div>
             </div>
 
-            <.input
-              field={@profile_form[:avatar_url]}
-              label="Avatar URL (optional)"
-              placeholder="/images/logo.svg"
-            />
+            <div>
+              <label class="mb-1.5 block text-xs font-semibold text-brand-slate">
+                Passport / profile photo
+              </label>
+
+              <div class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
+                <div :if={@user.avatar_url} class="mb-3 flex items-center gap-3">
+                  <img
+                    src={@user.avatar_url}
+                    alt="Current profile photo"
+                    class="size-14 rounded-2xl object-cover ring-1 ring-slate-200"
+                  />
+                  <span class="text-xs text-muted">Current photo</span>
+                </div>
+
+                <.live_file_input upload={@uploads.avatar} class="block w-full text-xs" />
+
+                <p class="mt-2 text-[11px] leading-relaxed text-muted">
+                  Upload a clear passport-style photo. JPG, PNG or WebP, up to 2 MB.
+                </p>
+
+                <p
+                  :for={error <- @uploads.avatar.errors}
+                  class="mt-1 text-[11px] font-semibold text-rose-600"
+                >
+                  {upload_error_text(error)}
+                </p>
+              </div>
+            </div>
 
             <button
               type="submit"

@@ -23,6 +23,8 @@ defmodule VirtualStage.Accounts.User do
     field :role, Ecto.Enum, values: [:user, :admin], default: :user
     field :gender, Ecto.Enum, values: @genders
     field :avatar_url, :string
+    field :avatar_data, :binary
+    field :avatar_content_type, :string
     field :vibe_tags, {:array, :string}, default: []
     field :ai_review_summary, :string
 

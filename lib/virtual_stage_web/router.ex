@@ -87,6 +87,7 @@ defmodule VirtualStageWeb.Router do
     end
 
     # --- controllers --------------------------------------------------------
+    get "/avatars/:id", AvatarController, :show
     get "/ride", SessionController, :ride
     get "/auth/confirm", SessionController, :confirm
     get "/admin/esg_report.csv", AdminReportController, :export_esg

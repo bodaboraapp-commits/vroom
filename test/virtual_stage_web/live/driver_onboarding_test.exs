@@ -27,13 +27,53 @@ defmodule VirtualStageWeb.DriverOnboardingTest do
 
     render_click(view, "toggle_vibe", %{"vibe" => "Chatty"})
 
+    render_submit(view, "save_profile", %{
+      "profile" => %{"full_name" => "New Driver", "gender" => "male"}
+    })
+
+    assert_redirect(view, "/driver")
+  end
+
+  test "saves an uploaded passport/profile photo", %{conn: conn} do
+    driver =
+      Fixtures.user!(%{
+        full_name: "New commuter",
+        vibe_tags: [],
+        kyc_status: :verified,
+        pochi_phone_number: "+254712999555"
+      })
+
+    _vehicle = Fixtures.vehicle!(driver)
+
+    {:ok, view, _html} = live(sign_in_driver(conn, driver), "/onboarding?role=driver")
+
+    upload =
+      file_input(view, "#profile-form", :avatar, [
+        %{
+          name: "passport.png",
+          content:
+            Base.decode64!(
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ),
+          type: "image/png"
+        }
+      ])
+
+    render_upload(upload, "passport.png")
+    render_click(view, "toggle_vibe", %{"vibe" => "Chatty"})
+
     view
     |> form("#profile-form", %{
-      profile: %{"full_name" => "New Driver", "gender" => "male", "avatar_url" => ""}
+      profile: %{"full_name" => "Photo Driver", "gender" => "male"}
     })
     |> render_submit()
 
     assert_redirect(view, "/driver")
+
+    saved = VirtualStage.Repo.get!(VirtualStage.Accounts.User, driver.id)
+    assert is_binary(saved.avatar_data)
+    assert saved.avatar_content_type == "image/png"
+    assert saved.avatar_url =~ "/avatars/#{driver.id}"
   end
 
   test "an otherwise complete driver is sent to verification", %{conn: conn} do
