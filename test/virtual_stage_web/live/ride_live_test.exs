@@ -84,7 +84,9 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ "Enter your M-Pesa PIN"
     assert html =~ "Waiting for Safaricom confirmation"
     assert html =~ "Waiting for M-Pesa confirmation"
-    assert html =~ "+254711000999"
+    # Stage fees always go to the traveler's own M-Pesa line, never a custom one.
+    assert html =~ traveler.phone_number
+    refute html =~ "+254711000999"
   end
 
   test "the traveler sees the driver's full contact details after acceptance",

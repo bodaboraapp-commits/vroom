@@ -27,6 +27,13 @@ defmodule VirtualStage.Integrations.IntegrationSetting do
     field :sandbox_callback_url, :string
     field :production_callback_url, :string
 
+    # Daraja Buy Goods keeps the store number as BusinessShortCode and the Till
+    # as PartyB, so they are stored separately from the shortcode.
+    field :sandbox_party_b, :string
+    field :production_party_b, :string
+    field :sandbox_transaction_type, :string
+    field :production_transaction_type, :string
+
     # Virtual fields let admins replace a key without ever reading it back.
     field :sandbox_key, :string, virtual: true
     field :production_key, :string, virtual: true
@@ -65,9 +72,23 @@ defmodule VirtualStage.Integrations.IntegrationSetting do
       :sandbox_shortcode,
       :production_shortcode,
       :sandbox_callback_url,
-      :production_callback_url
+      :production_callback_url,
+      :sandbox_party_b,
+      :production_party_b,
+      :sandbox_transaction_type,
+      :production_transaction_type
     ])
     |> validate_inclusion(:active_environment, ["sandbox", "production"])
+    |> validate_inclusion(
+      :sandbox_transaction_type,
+      ["CustomerPayBillOnline", "CustomerBuyGoodsOnline"],
+      allow_nil: true
+    )
+    |> validate_inclusion(
+      :production_transaction_type,
+      ["CustomerPayBillOnline", "CustomerBuyGoodsOnline"],
+      allow_nil: true
+    )
     |> validate_length(:sandbox_key, max: 4_096)
     |> validate_length(:production_key, max: 4_096)
   end

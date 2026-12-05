@@ -332,34 +332,44 @@ defmodule VirtualStage.Integrations do
     setting = integration_setting(:payments)
     environment = active_environment(:payments)
 
-    {key, secret, passkey, shortcode, callback_url, base_url} =
+    {key, secret, passkey, shortcode, party_b, transaction_type, callback_url, base_url} =
       case environment do
         :production ->
           {setting.production_key_encrypted, setting.production_secret_encrypted,
            setting.production_passkey_encrypted, setting.production_shortcode,
+           setting.production_party_b, setting.production_transaction_type,
            setting.production_callback_url, setting.production_base_url}
 
         :sandbox ->
           {setting.sandbox_key_encrypted, setting.sandbox_secret_encrypted,
-           setting.sandbox_passkey_encrypted, setting.sandbox_shortcode,
-           setting.sandbox_callback_url, setting.sandbox_base_url}
+           setting.sandbox_passkey_encrypted, setting.sandbox_shortcode, setting.sandbox_party_b,
+           setting.sandbox_transaction_type, setting.sandbox_callback_url,
+           setting.sandbox_base_url}
       end
 
     env = Application.get_env(:virtual_stage, :daraja, [])
+    shortcode = blank_to_nil(shortcode) || env[:shortcode]
 
     %{
       environment: environment,
       consumer_key: decrypt_or_nil(key) || env[:consumer_key],
       consumer_secret: decrypt_or_nil(secret) || env[:consumer_secret],
       passkey: decrypt_or_nil(passkey) || env[:passkey],
-      shortcode: blank_to_nil(shortcode) || env[:shortcode],
+      shortcode: shortcode,
+      # Buy Goods uses the Till as PartyB while BusinessShortCode stays the store
+      # shortcode. PayBill can keep PartyB == shortcode.
+      party_b: blank_to_nil(party_b) || env[:party_b] || shortcode,
+      transaction_type:
+        blank_to_nil(transaction_type) || env[:transaction_type] || "CustomerPayBillOnline",
       callback_url: blank_to_nil(callback_url) || env[:callback_url],
-      base_url: blank_to_nil(base_url) || env[:base_url] || "https://sandbox.safaricom.co.ke",
-      transaction_type: env[:transaction_type] || "CustomerPayBillOnline"
+      base_url: blank_to_nil(base_url) || env[:base_url] || payment_base_url(environment)
     }
   rescue
     _ -> %{}
   end
+
+  @doc "True while payments run against the Safaricom sandbox (charges KES 1)."
+  def payment_sandbox?, do: active_environment(:payments) == :sandbox
 
   def payment_key_status do
     setting = integration_setting(:payments)
@@ -442,6 +452,9 @@ defmodule VirtualStage.Integrations do
   end
 
   defp default_base_url(_provider), do: nil
+
+  defp payment_base_url(:production), do: "https://api.safaricom.co.ke"
+  defp payment_base_url(_environment), do: "https://sandbox.safaricom.co.ke"
 
   defp blank_to_nil(value) when is_binary(value) do
     if String.trim(value) == "", do: nil, else: String.trim(value)

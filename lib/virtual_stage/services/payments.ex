@@ -80,12 +80,20 @@ defmodule VirtualStage.Services.Payments.Daraja do
 
   require Logger
 
-  @token_key {__MODULE__, :token}
   @token_margin_seconds 60
 
   @impl true
   def stk_push(phone, amount, account_ref, description) do
     config = VirtualStage.Integrations.payment_config()
+
+    # Sandbox mode always charges KES 1 so testers can exercise the full STK
+    # flow on a real phone without moving the actual booking amount.
+    amount =
+      if config[:environment] == :sandbox do
+        Decimal.new(1)
+      else
+        amount
+      end
 
     with {:ok, token} <- access_token(config),
          {:ok, body} <- do_stk_push(config, token, phone, amount, account_ref, description) do
@@ -99,19 +107,24 @@ defmodule VirtualStage.Services.Payments.Daraja do
     end
   end
 
+  defp token_key(config) do
+    {__MODULE__, :token, config[:base_url], config[:consumer_key]}
+  end
+
   defp access_token(config) do
     now = System.monotonic_time(:second)
+    token_key = token_key(config)
 
-    case :persistent_term.get(@token_key, nil) do
+    case :persistent_term.get(token_key, nil) do
       %{token: token, expires_at: expires_at} when expires_at > now ->
         {:ok, token}
 
       _ ->
-        fetch_token(config)
+        fetch_token(config, token_key)
     end
   end
 
-  defp fetch_token(config) do
+  defp fetch_token(config, token_key) do
     auth = Base.encode64("#{config[:consumer_key]}:#{config[:consumer_secret]}")
 
     case Req.get(config[:base_url] <> "/oauth/v1/generate?grant_type=client_credentials",
@@ -129,7 +142,7 @@ defmodule VirtualStage.Services.Payments.Daraja do
             _ -> 3_599
           end
 
-        :persistent_term.put(@token_key, %{
+        :persistent_term.put(token_key, %{
           token: token,
           expires_at: System.monotonic_time(:second) + expires_in - @token_margin_seconds
         })
@@ -194,7 +207,7 @@ defmodule VirtualStage.Services.Payments.Daraja do
       TransactionType: config[:transaction_type] || "CustomerPayBillOnline",
       Amount: VirtualStage.Services.Payments.format_kes(amount),
       PartyA: msisdn,
-      PartyB: config[:shortcode],
+      PartyB: config[:party_b] || config[:shortcode],
       PhoneNumber: msisdn,
       CallBackURL: config[:callback_url],
       AccountReference: account_ref,

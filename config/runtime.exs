@@ -61,6 +61,7 @@ config :virtual_stage, :daraja,
   shortcode: System.get_env("DARAJA_SHORTCODE") || daraja_defaults[:shortcode],
   passkey: System.get_env("DARAJA_PASSKEY") || daraja_defaults[:passkey],
   callback_url: System.get_env("DARAJA_CALLBACK_URL") || daraja_defaults[:callback_url],
+  party_b: System.get_env("DARAJA_PARTY_B") || daraja_defaults[:party_b],
   transaction_type:
     System.get_env("DARAJA_TRANSACTION_TYPE") || daraja_defaults[:transaction_type] ||
       "CustomerPayBillOnline"

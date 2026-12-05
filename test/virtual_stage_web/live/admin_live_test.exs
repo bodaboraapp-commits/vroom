@@ -883,4 +883,49 @@ defmodule VirtualStageWeb.AdminLiveTest do
     filtered = render_click(view, "payment_filter", %{"filter" => "mpesa"})
     assert filtered =~ "No payments match this filter."
   end
+
+  test "admin can edit Daraja credentials and toggle sandbox/production", %{
+    conn: conn,
+    admin: admin
+  } do
+    {:ok, view, html} = live(sign_in(conn, admin), "/admin/integrations")
+
+    assert html =~ "Safaricom Daraja (M-Pesa)"
+    assert has_element?(view, "#payments-config-form")
+    assert has_element?(view, "#payments-save-button")
+    assert has_element?(view, "#payments-activate-production")
+
+    render_submit(view, "save_payments", %{
+      "integration" => %{
+        "sandbox_key" => "sandbox-key",
+        "sandbox_secret" => "sandbox-secret",
+        "sandbox_passkey" => "sandbox-passkey",
+        "sandbox_shortcode" => "174379",
+        "sandbox_party_b" => "174379",
+        "sandbox_transaction_type" => "CustomerPayBillOnline",
+        "sandbox_callback_url" => "https://example.com/webhooks/mpesa",
+        "production_key" => "production-key",
+        "production_secret" => "production-secret",
+        "production_passkey" => "production-passkey",
+        "production_shortcode" => "7084729",
+        "production_party_b" => "5145977",
+        "production_transaction_type" => "CustomerBuyGoodsOnline",
+        "production_callback_url" => "https://example.com/webhooks/mpesa"
+      }
+    })
+
+    sandbox_config = Integrations.payment_config()
+    assert sandbox_config.environment == :sandbox
+    assert sandbox_config.shortcode == "174379"
+    assert sandbox_config.party_b == "174379"
+    assert sandbox_config.transaction_type == "CustomerPayBillOnline"
+
+    render_click(element(view, "#payments-activate-production"))
+
+    assert Integrations.active_environment(:payments) == :production
+    production_config = Integrations.payment_config()
+    assert production_config.shortcode == "7084729"
+    assert production_config.party_b == "5145977"
+    assert production_config.transaction_type == "CustomerBuyGoodsOnline"
+  end
 end

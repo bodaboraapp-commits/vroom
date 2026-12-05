@@ -294,9 +294,11 @@ defmodule VirtualStage.Admin do
           "DARAJA_CONSUMER_KEY",
           "DARAJA_CONSUMER_SECRET",
           "DARAJA_SHORTCODE",
-          "DARAJA_PASSKEY"
+          "DARAJA_PASSKEY",
+          "DARAJA_PARTY_B",
+          "DARAJA_TRANSACTION_TYPE"
         ],
-        mode: mode(get_in(services, [:payments]))
+        mode: payment_mode()
       },
       %{
         key: :kyc,
@@ -342,6 +344,14 @@ defmodule VirtualStage.Admin do
   defp mode(nil), do: :missing
   defp mode(module) when is_atom(module), do: sandbox_mode(module)
   defp mode(_), do: :live
+
+  defp payment_mode do
+    cond do
+      not Integrations.payment_configured?() -> :missing
+      Integrations.active_environment(:payments) == :production -> :live
+      true -> :sandbox
+    end
+  end
 
   defp sandbox_mode(module) do
     label = module_label(module)

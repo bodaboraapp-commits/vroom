@@ -63,12 +63,16 @@ defmodule VirtualStage.IntegrationsTest do
                "sandbox_secret" => "sandbox-secret",
                "sandbox_passkey" => "sandbox-passkey",
                "sandbox_shortcode" => "174379",
+               "sandbox_party_b" => "174379",
+               "sandbox_transaction_type" => "CustomerPayBillOnline",
                "sandbox_base_url" => "https://sandbox.safaricom.co.ke",
                "sandbox_callback_url" => "https://example.com/webhooks/mpesa",
                "production_key" => "production-consumer-key",
                "production_secret" => "production-secret",
                "production_passkey" => "production-passkey",
-               "production_shortcode" => "600000",
+               "production_shortcode" => "7084729",
+               "production_party_b" => "5145977",
+               "production_transaction_type" => "CustomerBuyGoodsOnline",
                "production_base_url" => "https://api.safaricom.co.ke",
                "production_callback_url" => "https://example.com/webhooks/mpesa"
              })
@@ -76,16 +80,22 @@ defmodule VirtualStage.IntegrationsTest do
     config = Integrations.payment_config()
     assert Integrations.payment_configured?()
     assert Integrations.payment_key_status().sandbox
+    assert Integrations.payment_sandbox?()
     assert config.environment == :sandbox
     assert config.consumer_key == "sandbox-consumer-key"
     assert config.consumer_secret == "sandbox-secret"
     assert config.passkey == "sandbox-passkey"
     assert config.shortcode == "174379"
+    assert config.party_b == "174379"
+    assert config.transaction_type == "CustomerPayBillOnline"
 
     assert {:ok, _setting} = Integrations.activate_environment(:payments, "production")
     config = Integrations.payment_config()
+    refute Integrations.payment_sandbox?()
     assert config.environment == :production
     assert config.consumer_key == "production-consumer-key"
-    assert config.shortcode == "600000"
+    assert config.shortcode == "7084729"
+    assert config.party_b == "5145977"
+    assert config.transaction_type == "CustomerBuyGoodsOnline"
   end
 end

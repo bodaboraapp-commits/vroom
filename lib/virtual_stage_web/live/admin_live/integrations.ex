@@ -81,6 +81,26 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
     save_provider(socket, :ai, params)
   end
 
+  def handle_event("save_payments", %{"integration" => params}, socket) do
+    case Integrations.update_integration_setting(:payments, params) do
+      {:ok, _setting} ->
+        {:noreply,
+         socket
+         |> assign_provider(:payments)
+         |> refresh_integrations()
+         |> put_flash(:info, "Safaricom Daraja credentials saved.")}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply,
+         socket
+         |> assign(:payments_form, to_form(changeset, as: :integration))
+         |> put_flash(:error, "Check the Daraja fields and try again.")}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Could not save Daraja credentials.")}
+    end
+  end
+
   def handle_event(
         "activate_environment",
         %{"provider" => provider, "environment" => environment},
@@ -160,6 +180,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
     |> assign(:ai_vendors, Integrations.ai_vendors())
     |> assign_provider(:google_maps)
     |> assign_provider(:ai)
+    |> assign_provider(:payments)
   end
 
   defp assign_provider(socket, provider) do
@@ -173,10 +194,17 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
     setting = Integrations.integration_setting(provider)
     form = to_form(IntegrationSetting.changeset(setting, %{}), as: :integration)
 
+    key_status =
+      if provider == :payments do
+        Integrations.payment_key_status()
+      else
+        Integrations.key_status(provider)
+      end
+
     socket
     |> assign(:"#{prefix}_setting", setting)
     |> assign(:"#{prefix}_form", form)
-    |> assign(:"#{prefix}_key_status", Integrations.key_status(provider))
+    |> assign(:"#{prefix}_key_status", key_status)
   end
 
   defp refresh_integrations(socket) do
@@ -445,6 +473,204 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
     """
   end
 
+  attr :form, :map, required: true
+  attr :key_status, :map, required: true
+  attr :test_result, :map, default: nil
+
+  def payments_config_card(assigns) do
+    ~H"""
+    <details
+      id="payments-config-card"
+      class="group rounded-2xl bg-app-mist ring-1 ring-slate-100 transition open:bg-white open:ring-slate-200"
+    >
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-1.5 text-sm font-bold text-brand-slate">
+            Safaricom Daraja (M-Pesa)
+            <span class={[
+              "rounded-full px-2 py-0.5 text-[10px] font-bold",
+              @key_status.active == :production && "bg-emerald-50 text-emerald-700",
+              @key_status.active == :sandbox && "bg-amber-50 text-amber-700"
+            ]}>
+              {if @key_status.active == :production, do: "Production active", else: "Sandbox active"}
+            </span>
+          </p>
+
+          <p class="mt-0.5 text-[11px] text-muted">
+            STK Push for stage fees and wallet top-ups. Edit both environments; the toggle picks the live one.
+          </p>
+        </div>
+
+        <.icon
+          name="hero-chevron-down"
+          class="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
+        />
+      </summary>
+
+      <div class="border-t border-slate-100 px-3.5 pt-3 pb-3.5">
+        <div class="flex rounded-xl bg-app-mist p-1 ring-1 ring-slate-200">
+          <button
+            type="button"
+            id="payments-activate-sandbox"
+            phx-click="activate_environment"
+            phx-value-provider="payments"
+            phx-value-environment="sandbox"
+            class={[
+              "flex-1 rounded-lg px-3 py-2 text-xs font-bold transition",
+              @key_status.active == :sandbox && "bg-white text-brand-slate shadow-sm",
+              @key_status.active != :sandbox && "text-muted hover:text-brand-slate"
+            ]}
+          >
+            Sandbox · KES 1 test
+          </button>
+
+          <button
+            type="button"
+            id="payments-activate-production"
+            phx-click="activate_environment"
+            phx-value-provider="payments"
+            phx-value-environment="production"
+            class={[
+              "flex-1 rounded-lg px-3 py-2 text-xs font-bold transition",
+              @key_status.active == :production && "bg-white text-brand-slate shadow-sm",
+              @key_status.active != :production && "text-muted hover:text-brand-slate"
+            ]}
+          >
+            Production · real amount
+          </button>
+        </div>
+
+        <p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-relaxed font-semibold text-amber-900 ring-1 ring-amber-200">
+          In sandbox the app always charges <span class="font-bold">KES 1</span> to the traveler's
+          M-Pesa number. In production it charges the actual booking amount to the traveler's phone.
+        </p>
+
+        <.form
+          for={@form}
+          id="payments-config-form"
+          phx-submit="save_payments"
+          class="mt-3 space-y-3"
+        >
+          <div class="grid gap-3 xl:grid-cols-2">
+            <%= for env <- ["sandbox", "production"] do %>
+              <section class="rounded-2xl bg-app-mist p-3.5 ring-1 ring-slate-100">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-sm font-bold text-brand-slate">{String.capitalize(env)}</p>
+
+                  <span class={[
+                    "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                    @key_status[:"#{env}"] && "bg-emerald-50 text-emerald-700",
+                    !@key_status[:"#{env}"] && "bg-rose-50 text-rose-600"
+                  ]}>
+                    {if @key_status[:"#{env}"], do: "Ready", else: "Incomplete"}
+                  </span>
+                </div>
+
+                <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                  <.input
+                    field={@form[:"#{env}_key"]}
+                    id={"payments-#{env}-key"}
+                    type="password"
+                    label="Consumer key"
+                    placeholder="Leave blank to keep saved"
+                    autocomplete="off"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                  />
+                  <.input
+                    field={@form[:"#{env}_secret"]}
+                    id={"payments-#{env}-secret"}
+                    type="password"
+                    label="Consumer secret"
+                    placeholder="Leave blank to keep saved"
+                    autocomplete="off"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                  />
+                  <.input
+                    field={@form[:"#{env}_passkey"]}
+                    id={"payments-#{env}-passkey"}
+                    type="password"
+                    label="Passkey"
+                    placeholder="Leave blank to keep saved"
+                    autocomplete="off"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                  />
+                  <.input
+                    field={@form[:"#{env}_shortcode"]}
+                    id={"payments-#{env}-shortcode"}
+                    label="Business shortcode"
+                    placeholder="7084729"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                  />
+                  <.input
+                    field={@form[:"#{env}_party_b"]}
+                    id={"payments-#{env}-party-b"}
+                    label="Party B / Till number"
+                    placeholder="5145977"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
+                  />
+                  <.input
+                    field={@form[:"#{env}_transaction_type"]}
+                    id={"payments-#{env}-transaction-type"}
+                    type="select"
+                    label="Transaction type"
+                    prompt="Choose type"
+                    options={[
+                      {"PayBill (CustomerPayBillOnline)", "CustomerPayBillOnline"},
+                      {"Buy Goods (CustomerBuyGoodsOnline)", "CustomerBuyGoodsOnline"}
+                    ]}
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-brand-slate focus:border-brand-cyan focus:ring-0"
+                  />
+                  <.input
+                    field={@form[:"#{env}_callback_url"]}
+                    id={"payments-#{env}-callback-url"}
+                    label="Callback URL"
+                    placeholder="https://vroom.komiuta.com/webhooks/mpesa"
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0 sm:col-span-2"
+                  />
+                  <.input
+                    field={@form[:"#{env}_base_url"]}
+                    id={"payments-#{env}-base-url"}
+                    label="Base URL"
+                    placeholder={
+                      if env == "sandbox",
+                        do: "https://sandbox.safaricom.co.ke",
+                        else: "https://api.safaricom.co.ke"
+                    }
+                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0 sm:col-span-2"
+                  />
+                </div>
+              </section>
+            <% end %>
+          </div>
+
+          <AdminComponents.integration_test_status result={@test_result} />
+
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              id="payments-test-button"
+              phx-click="test_integration"
+              phx-value-provider="payments"
+              class="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
+            >
+              <.icon name="hero-bolt" class="size-3.5 text-brand-cyan-deep" /> Test connection
+            </button>
+
+            <button
+              type="submit"
+              id="payments-save-button"
+              phx-disable-with="Saving…"
+              class="min-h-10 flex-1 rounded-xl bg-brand-slate px-3 text-xs font-semibold text-white"
+            >
+              Save Daraja credentials
+            </button>
+          </div>
+        </.form>
+      </div>
+    </details>
+    """
+  end
+
   def render(assigns) do
     ~H"""
     <AdminComponents.shell
@@ -565,6 +791,11 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
             single_env?={true}
             ai?
             test_result={@test_results[:ai]}
+          />
+          <.payments_config_card
+            form={@payments_form}
+            key_status={@payments_key_status}
+            test_result={@test_results[:payments]}
           />
         </div>
         <details

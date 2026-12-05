@@ -280,9 +280,11 @@ defmodule VirtualStage.Billing do
   def create_traveler_fee_checkout(
         %User{} = user,
         %VirtualStage.Transit.Booking{} = booking,
-        phone \\ nil
+        _phone \\ nil
       ) do
-    phone = phone || user.phone_number
+    # Stage fees are always charged to the traveler's own M-Pesa line. In
+    # sandbox the amount is overridden to KES 1 inside the Daraja client.
+    phone = traveler_phone(booking, user)
     account_ref = "VS-" <> String.slice(booking.id, 0, 8)
 
     case Services.Payments.stk_push(
@@ -329,6 +331,12 @@ defmodule VirtualStage.Billing do
         {:error, reason}
     end
   end
+
+  defp traveler_phone(%{traveler: %{phone_number: phone}}, _user)
+       when is_binary(phone) and phone != "",
+       do: phone
+
+  defp traveler_phone(_booking, %User{phone_number: phone}), do: phone
 
   @doc """
   Applies a successful STK push exactly once. Idempotent under webhook retries.
