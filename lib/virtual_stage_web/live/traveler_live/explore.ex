@@ -298,56 +298,79 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         payment_phone: phone
       }
 
-      if source == :mpesa and not Accounts.valid_phone?(phone) do
-        {:noreply,
-         assign(socket, :payment, %{
-           payment
-           | method: :mpesa,
-             error: "Enter a valid M-Pesa number, for example +254712345678."
-         })}
-      else
-        case Transit.request_booking(socket.assigns.user, payment.trip_id, params) do
-          {:ok, {:pending_driver, booking}} ->
-            {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
+      cond do
+        source == :free_credit and socket.assigns.user.free_traveler_credits <= 0 ->
+          {:noreply,
+           assign(socket, :payment, %{
+             payment
+             | method: :free_credit,
+               error: "You don't have Vroom coins yet. Choose wallet or M-Pesa."
+           })}
 
-          {:ok, {:awaiting_payment, booking, _checkout}} ->
-            {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
+        source == :wallet and not payment.wallet_covers ->
+          shortfall = Decimal.sub(payment.fee, payment.balance)
 
-          {:error, {:insufficient_funds, _fee, _balance, :traveler}} ->
-            {:noreply,
-             assign(socket, :payment, %{
-               socket.assigns.payment
-               | error:
-                   "That payment method is not available right now. Try M-Pesa or top up your wallet."
-             })}
+          {:noreply,
+           socket
+           |> assign(:payment, %{
+             payment
+             | method: :wallet,
+               error:
+                 "Your wallet is short by #{Decimal.to_string(shortfall, :normal)} KES. Top up to pay from wallet."
+           })
+           |> assign(:topup, %{shortfall: shortfall})}
 
-          {:error, :seat_taken} ->
-            {:noreply,
-             socket
-             |> assign(:seat_error, "That seat was just taken. Pick another.")
-             |> assign(:payment, nil)
-             |> assign(:selected_trip, reload_selected_trip(socket, payment.trip_id))
-             |> assign(:selected_seats, [])}
+        source == :mpesa and not Accounts.valid_phone?(phone) ->
+          {:noreply,
+           assign(socket, :payment, %{
+             payment
+             | method: :mpesa,
+               error: "Enter a valid M-Pesa number, for example +254712345678."
+           })}
 
-          {:error, :already_booked} ->
-            {:noreply,
-             put_flash(socket, :error, "You already have an active booking on this stage.")}
+        true ->
+          case Transit.request_booking(socket.assigns.user, payment.trip_id, params) do
+            {:ok, {:pending_driver, booking}} ->
+              {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
 
-          {:error, {:payment_start_failed, :payments_not_configured}} ->
-            {:noreply,
-             assign(socket, :payment, %{
-               socket.assigns.payment
-               | error:
-                   "M-Pesa is not configured on this deployment. Choose a free credit or pay from your wallet."
-             })}
+            {:ok, {:awaiting_payment, booking, _checkout}} ->
+              {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
 
-          {:error, _reason} ->
-            {:noreply,
-             assign(socket, :payment, %{
-               socket.assigns.payment
-               | error: "Could not complete the payment. Try again."
-             })}
-        end
+            {:error, {:insufficient_funds, _fee, _balance, :traveler}} ->
+              {:noreply,
+               assign(socket, :payment, %{
+                 socket.assigns.payment
+                 | error:
+                     "That payment method is not available right now. Try M-Pesa or top up your wallet."
+               })}
+
+            {:error, :seat_taken} ->
+              {:noreply,
+               socket
+               |> assign(:seat_error, "That seat was just taken. Pick another.")
+               |> assign(:payment, nil)
+               |> assign(:selected_trip, reload_selected_trip(socket, payment.trip_id))
+               |> assign(:selected_seats, [])}
+
+            {:error, :already_booked} ->
+              {:noreply,
+               put_flash(socket, :error, "You already have an active booking on this stage.")}
+
+            {:error, {:payment_start_failed, :payments_not_configured}} ->
+              {:noreply,
+               assign(socket, :payment, %{
+                 socket.assigns.payment
+                 | error:
+                     "M-Pesa is not configured on this deployment. Choose Vroom coins or pay from your wallet."
+               })}
+
+            {:error, _reason} ->
+              {:noreply,
+               assign(socket, :payment, %{
+                 socket.assigns.payment
+                 | error: "Could not complete the payment. Try again."
+               })}
+          end
       end
     end
   end
@@ -1018,8 +1041,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
             <div class="mt-2 space-y-2">
               <button
-                :if={@payment.credits > 0}
                 type="button"
+                id="payment-method-coins"
                 phx-click="select_payment_method"
                 phx-value-method="free_credit"
                 class={[
@@ -1031,12 +1054,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                 <span class="flex items-center gap-3">
                   <.icon name="hero-sparkles" class="size-5 shrink-0 text-emerald-600" />
                   <span>
-                    <span class="block text-sm font-bold text-brand-slate">
-                      Free traveler credit
-                    </span>
+                    <span class="block text-sm font-bold text-brand-slate">Vroom coins</span>
 
                     <span class="block text-[11px] text-muted">
-                      {@payment.credits} available - no cash needed
+                      {@payment.credits} coins available - no cash needed
                     </span>
                   </span>
                 </span>
@@ -1056,8 +1077,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               </button>
 
               <button
-                :if={@payment.wallet_covers}
                 type="button"
+                id="payment-method-wallet"
                 phx-click="select_payment_method"
                 phx-value-method="wallet"
                 class={[
@@ -1071,7 +1092,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                   <span>
                     <span class="block text-sm font-bold text-brand-slate">Vroom wallet</span>
                     <span class="block text-[11px] text-muted">
-                      Balance {money(@payment.balance)} KES - instant
+                      {if @payment.wallet_covers,
+                        do: "Balance #{money(@payment.balance)} KES - instant",
+                        else:
+                          "Balance #{money(@payment.balance)} KES - short by #{money(Decimal.sub(@payment.fee, @payment.balance))} KES"}
                     </span>
                   </span>
                 </span>
@@ -1086,6 +1110,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
               <button
                 type="button"
+                id="payment-method-mpesa"
                 phx-click="select_payment_method"
                 phx-value-method="mpesa"
                 class={[
@@ -1143,6 +1168,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
           <button
             type="button"
+            id="pay-stage-fee-button"
             phx-click="pay_stage_fee"
             phx-value-source={@payment.method}
             phx-disable-with="Processing..."
@@ -1204,6 +1230,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
       <div
         :if={@topup}
+        id="wallet-topup-modal"
         class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 px-0 sm:px-4"
       >
         <div class="w-full max-w-[430px] rounded-t-[32px] bg-white px-5 pt-5 pb-8 shadow-2xl">

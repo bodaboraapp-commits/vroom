@@ -110,6 +110,31 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert booking.payment_source == :mpesa_stk
   end
 
+  test "wallet and Vroom coins stay available with zero balance",
+       %{conn: conn, trip: trip} do
+    traveler =
+      Fixtures.user!(%{
+        full_name: "Broke Rider",
+        wallet_balance_kes: Decimal.new("0.00"),
+        free_traveler_credits: 0
+      })
+
+    {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
+
+    render_click(view, "match")
+    render_click(view, "select_seat", %{"seat" => "front_left"})
+    render_click(view, "confirm_seats")
+
+    assert has_element?(view, "#payment-method-coins")
+    assert has_element?(view, "#payment-method-wallet")
+    assert has_element?(view, "#payment-method-mpesa")
+
+    render_click(view, "select_payment_method", %{"method" => "wallet"})
+    render_click(view, "pay_stage_fee", %{"source" => "wallet"})
+
+    assert has_element?(view, "#wallet-topup-modal")
+  end
+
   test "the bottom navigation uses single-tap links", %{conn: conn, traveler: traveler} do
     {:ok, view, _html} = live(sign_in(conn, traveler), "/explore")
 
