@@ -15,6 +15,7 @@ defmodule VirtualStageWeb.HealthCheck do
       Jason.encode!(%{
         status: "ok",
         service: "virtual-stage",
+        commit: System.get_env("RENDER_GIT_COMMIT") || System.get_env("GIT_COMMIT"),
         time: DateTime.utc_now() |> DateTime.to_iso8601()
       })
 

@@ -1,0 +1,52 @@
+name: Deploy Render production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-production
+  cancel-in-progress: true
+
+jobs:
+  verify-deploy:
+    name: Trigger and verify Render deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Trigger Render deploy hook (if configured)
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK" ]; then
+            echo "Triggering Render deploy hook"
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          else
+            echo "No RENDER_DEPLOY_HOOK secret; relying on Render auto-deploy"
+          fi
+
+      - name: Wait for the exact commit to serve in production
+        env:
+          TARGET_SHA: ${{ github.sha }}
+          HEALTH_URL: https://vroom-app-5ozw.onrender.com/health
+        run: |
+          for attempt in $(seq 1 80); do
+            body=$(curl -fsS --max-time 10 "$HEALTH_URL" 2>/dev/null || true)
+            actual=$(printf '%s' "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit", ""))' 2>/dev/null || true)
+
+            if [ "$actual" = "$TARGET_SHA" ]; then
+              echo "Production is serving commit $TARGET_SHA"
+              exit 0
+            fi
+
+            echo "Attempt $attempt/80: production commit '${actual:-unknown}', waiting for $TARGET_SHA"
+            sleep 15
+          done
+
+          echo "::error::Production did not serve commit $TARGET_SHA within 20 minutes. Check the Render deploy logs."
+          exit 1
