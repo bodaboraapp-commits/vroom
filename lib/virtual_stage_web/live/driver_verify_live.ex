@@ -64,8 +64,9 @@ defmodule VirtualStageWeb.DriverVerifyLive do
   defp step_for(%DriverVerification{status: :approved}), do: :approved
   defp step_for(_), do: :id
 
-  def handle_event("validate_upload", _params, socket),
-    do: {:noreply, assign(socket, :error, nil)}
+  def handle_event("validate_upload", _params, socket) do
+    {:noreply, socket |> assign(:error, nil) |> auto_flip_id()}
+  end
 
   def handle_event("flip_id", _params, socket) do
     side = if socket.assigns.id_side == :front, do: :back, else: :front
@@ -73,7 +74,12 @@ defmodule VirtualStageWeb.DriverVerifyLive do
   end
 
   def handle_event("cancel_upload", %{"upload" => upload, "ref" => ref}, socket) do
-    {:noreply, cancel_upload(socket, String.to_existing_atom(upload), ref)}
+    socket = cancel_upload(socket, String.to_existing_atom(upload), ref)
+
+    side =
+      if socket.assigns.uploads.id_front.entries == [], do: :front, else: socket.assigns.id_side
+
+    {:noreply, assign(socket, :id_side, side)}
   rescue
     _ -> {:noreply, socket}
   end
@@ -178,6 +184,17 @@ defmodule VirtualStageWeb.DriverVerifyLive do
      |> assign(:head_left, false)
      |> assign(:head_right, false)
      |> assign(:error, nil)}
+  end
+
+  defp auto_flip_id(socket) do
+    side =
+      cond do
+        socket.assigns.uploads.id_front.entries == [] -> :front
+        socket.assigns.id_side == :front -> :back
+        true -> socket.assigns.id_side
+      end
+
+    assign(socket, :id_side, side)
   end
 
   def handle_info({:verification_status, :approved, verification}, socket) do
@@ -617,62 +634,58 @@ defmodule VirtualStageWeb.DriverVerifyLive do
 
   defp id_upload_frame(assigns) do
     ~H"""
-    <div class="mx-auto w-full max-w-[420px] rounded-[32px] bg-white p-4 shadow-[0_22px_60px_-32px_rgba(15,23,42,0.45)] ring-1 ring-slate-100">
-      <div class="relative px-2 pt-2">
-        <span class="pointer-events-none absolute -top-1 -left-1 z-20 size-9 rounded-tl-2xl border-t-4 border-l-4 border-brand-slate"></span>
-        <span class="pointer-events-none absolute -top-1 -right-1 z-20 size-9 rounded-tr-2xl border-t-4 border-r-4 border-brand-slate"></span>
-        <span class="pointer-events-none absolute -bottom-1 -left-1 z-20 size-9 rounded-bl-2xl border-b-4 border-l-4 border-brand-slate"></span>
-        <span class="pointer-events-none absolute -right-1 -bottom-1 z-20 size-9 rounded-br-2xl border-r-4 border-b-4 border-brand-slate"></span>
+    <div class="mx-auto w-full max-w-[420px]">
+      <div class="relative aspect-[1.586/1] w-full [perspective:1200px]">
+        <div class={[
+          "absolute inset-0 transition-transform duration-500 [transform-style:preserve-3d]",
+          @side == :back && "[transform:rotateY(180deg)]"
+        ]}>
+          <div id="id-front-face" class="absolute inset-0 [backface-visibility:hidden]">
+            <.id_mockup upload={@front_upload} label="FRONT" kind={:id_front} />
+          </div>
 
-        <div class="relative aspect-[1.586/1] w-full [perspective:1200px]">
-          <div class={[
-            "absolute inset-0 transition-transform duration-500 [transform-style:preserve-3d]",
-            @side == :back && "[transform:rotateY(180deg)]"
-          ]}>
-            <div class="absolute inset-0 [backface-visibility:hidden]">
-              <.id_face upload={@front_upload} label="ID front" kind={:id_front} />
-            </div>
-
-            <div class="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]">
-              <.id_face upload={@back_upload} label="ID rear" kind={:id_back} />
-            </div>
+          <div
+            id="id-back-face"
+            class="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]"
+          >
+            <.id_mockup upload={@back_upload} label="BACK" kind={:id_back} />
           </div>
         </div>
-
-        <div class="mt-3 flex justify-center">
-          <button
-            type="button"
-            phx-click="flip_id"
-            class="inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-brand-cyan-deep ring-1 ring-brand-cyan/30 transition hover:bg-brand-cyan-soft"
-          >
-            <.icon name="hero-arrow-path" class="size-4" />
-            {if @side == :back, do: "Flip to ID front", else: "Flip to ID rear"}
-          </button>
-        </div>
-
-        <div class="mt-2 flex justify-center gap-4 text-[10px] font-medium">
-          <span class={if(@front_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
-            {if @front_upload.entries == [], do: "Front not added", else: "Front added"}
-          </span>
-          <span class={if(@back_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
-            {if @back_upload.entries == [], do: "Rear not added", else: "Rear added"}
-          </span>
-        </div>
-
-        <p :for={error <- @front_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
-          Front: {upload_error_text(error)}
-        </p>
-        <p :for={error <- @back_upload.errors} class="mt-1 text-[10px] font-semibold text-rose-600">
-          Rear: {upload_error_text(error)}
-        </p>
-
-        <p class="mt-3 text-center font-display text-base font-extrabold text-brand-slate">
-          Capture document
-        </p>
-        <p class="text-center text-[11px] text-muted">
-          Place your National ID inside the frame. Capture both sides.
-        </p>
       </div>
+
+      <div class="mt-3 flex items-center justify-center gap-4 text-[11px] font-medium">
+        <span class={if(@front_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
+          {if @front_upload.entries == [], do: "Front not added", else: "Front added"}
+        </span>
+
+        <span class={if(@back_upload.entries == [], do: "text-muted", else: "text-emerald-700")}>
+          {if @back_upload.entries == [], do: "Back not added", else: "Back added"}
+        </span>
+      </div>
+
+      <div class="mt-2 text-center">
+        <button
+          type="button"
+          phx-click="flip_id"
+          class="text-[11px] font-semibold text-brand-cyan-deep underline decoration-brand-cyan/40 underline-offset-4"
+        >
+          {if @side == :back, do: "View front instead", else: "View back instead"}
+        </button>
+      </div>
+
+      <p
+        :for={error <- @front_upload.errors}
+        class="mt-1 text-center text-[10px] font-semibold text-rose-600"
+      >
+        Front: {upload_error_text(error)}
+      </p>
+
+      <p
+        :for={error <- @back_upload.errors}
+        class="mt-1 text-center text-[10px] font-semibold text-rose-600"
+      >
+        Back: {upload_error_text(error)}
+      </p>
     </div>
     """
   end
@@ -681,35 +694,48 @@ defmodule VirtualStageWeb.DriverVerifyLive do
   attr :label, :string, required: true
   attr :kind, :atom, required: true
 
-  defp id_face(assigns) do
+  defp id_mockup(assigns) do
     ~H"""
-    <div class="relative h-full w-full overflow-hidden rounded-[1.25rem] border-2 border-dashed border-brand-cyan/40 bg-white shadow-[0_18px_40px_-30px_rgba(15,23,42,0.5)]">
+    <div class="relative h-full w-full overflow-hidden rounded-2xl border border-brand-cyan/30 bg-gradient-to-br from-brand-cyan-soft via-white to-white p-4 shadow-sm">
       <%= if @upload.entries == [] do %>
         <.live_file_input
           upload={@upload}
           capture="environment"
           class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
         />
+        <div class="pointer-events-none flex h-full flex-col justify-between">
+          <div class="flex items-center justify-between text-[9px] font-bold tracking-[0.16em] text-brand-cyan-deep/70">
+            <span>VROOM Ãƒâ€šÃ‚Â· KENYA</span> <span>NATIONAL ID</span>
+          </div>
 
-        <div class="pointer-events-none flex h-full flex-col items-center justify-center px-4 text-center">
-          <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
-            <.icon name="hero-identification" class="size-5" />
-          </span>
-          <p class="mt-2 text-xs font-bold text-brand-slate">{@label}</p>
-          <p class="mt-0.5 text-[10px] text-muted">Tap to capture or upload</p>
+          <div class="text-center">
+            <span class="mx-auto grid size-9 place-items-center rounded-xl bg-white text-brand-cyan-deep ring-1 ring-brand-cyan/20">
+              <.icon name="hero-identification" class="size-5" />
+            </span>
+
+            <p class="mt-2 font-display text-sm font-extrabold text-brand-slate">
+              Take a photo of ID
+            </p>
+
+            <p class="mt-0.5 font-display text-lg font-black tracking-[0.12em] text-brand-cyan-deep">
+              [{@label}]
+            </p>
+          </div>
+
+          <p class="text-center text-[9px] text-muted">Tap to open camera or upload</p>
         </div>
       <% else %>
         <%= for entry <- @upload.entries do %>
           <img
             src={live_img_preview(entry)}
             class="absolute inset-0 h-full w-full object-cover"
-            alt={@label}
+            alt={"ID #{@label}"}
           />
-
-          <div class="absolute inset-x-0 top-0 flex justify-between bg-gradient-to-b from-slate-950/65 to-transparent px-3 py-2">
-            <span class="rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold tracking-wide text-brand-slate uppercase">
-              {@label}
+          <div class="absolute inset-x-3 top-3 flex justify-between">
+            <span class="rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold text-brand-slate">
+              [{@label}]
             </span>
+
             <button
               type="button"
               phx-click="cancel_upload"
@@ -738,12 +764,13 @@ defmodule VirtualStageWeb.DriverVerifyLive do
             capture="user"
             class="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
           />
-
           <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
             <span class="grid size-20 place-items-center rounded-full bg-white text-brand-cyan-deep shadow-lg shadow-slate-900/10">
               <.icon name="hero-user-circle" class="size-12" />
             </span>
+
             <p class="mt-5 font-display text-lg font-extrabold text-brand-slate">Capture selfie</p>
+
             <p class="mt-1 text-xs text-muted">Tap to open the camera</p>
           </div>
         <% else %>
@@ -753,7 +780,6 @@ defmodule VirtualStageWeb.DriverVerifyLive do
               class="absolute inset-0 h-full w-full object-cover"
               alt="Selfie preview"
             />
-
             <button
               type="button"
               phx-click="cancel_upload"
@@ -772,6 +798,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
       <p class="mt-4 text-center font-display text-base font-extrabold text-brand-slate">
         Capture selfie
       </p>
+
       <p class="mt-1 text-center text-[11px] text-muted">
         Face the light, keep your whole face inside the oval.
       </p>
