@@ -32,7 +32,7 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
          |> assign(:otp, "")
          |> assign(:dev_code, nil)
          |> assign(:error, nil)
-         |> assign(:dev?, demo_or_dev?())}
+         |> assign(:dev?, demo_or_dev?() or admin_otp_demo?())}
     end
   end
 
@@ -126,7 +126,9 @@ defmodule VirtualStageWeb.AdminAuthLive.Login do
     end
   end
 
-  defp dev_or_test?, do: demo_or_dev?() or Mix.env() == :test
+  defp dev_or_test?, do: demo_or_dev?() or admin_otp_demo?() or Mix.env() == :test
+
+  defp admin_otp_demo?, do: Application.get_env(:virtual_stage, :admin_otp_demo, false)
 
   defp demo_or_dev? do
     Application.get_env(:virtual_stage, :demo_mode, false) or

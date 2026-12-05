@@ -94,6 +94,19 @@ if demo_mode? do
     routing: VirtualStage.Services.Routing.Offline
 end
 
+# Admin-only demo OTP (e.g. VROOM_ADMIN_OTP=1). Keeps /admin/login usable on a
+# host without SMS credentials by routing admin OTP SMS to the console logger and
+# showing the generated code on the admin sign-in screen. Other providers and
+# routes keep their normal production configuration.
+admin_otp_demo? = System.get_env("VROOM_ADMIN_OTP") in ["1", "true", "yes"]
+
+if admin_otp_demo? do
+  config :virtual_stage, :admin_otp_demo, true
+
+  services = Application.get_env(:virtual_stage, :services, [])
+  config :virtual_stage, :services, Keyword.put(services, :sms, VirtualStage.Services.Sms.Console)
+end
+
 config :virtual_stage, :ai,
   api_key: System.get_env("AI_API_KEY"),
   base_url: System.get_env("AI_BASE_URL") || "https://api.openai.com/v1",
