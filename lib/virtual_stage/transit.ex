@@ -1000,6 +1000,17 @@ defmodule VirtualStage.Transit do
     )
   end
 
+  @doc "Points a pending booking at a fresh STK checkout and payer number."
+  def update_pending_checkout(%Booking{} = booking, checkout_request_id, phone) do
+    booking
+    |> Booking.changeset(%{
+      mpesa_checkout_request_id: checkout_request_id,
+      payment_phone: phone,
+      status: :pending_payment
+    })
+    |> Repo.update()
+  end
+
   def get_booking_with_trip!(booking_id) do
     Repo.one!(
       from b in Booking,

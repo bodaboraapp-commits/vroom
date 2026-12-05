@@ -1,47 +1,56 @@
 defmodule VirtualStageWeb.RideLive.Active do
-  @moduledoc """
-  The physical meetup screen.
-
-  Security invariants enforced here:
-    * the traveler's 4 digit `meetup_pin` is only assigned when the viewer is the
-      traveler, never the driver;
-    * the driver's `pochi_phone_number` is only loaded into the traveler socket
-      after `pin_verified_at` is set.
-  """
-
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Chat, Impact, Integrations, Transit}
+  alias VirtualStage.{Billing, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
-  def mount(%{"id" => booking_id}, _session, socket) do
-    user = socket.assigns.current_user
+  defp traveler_anonymous_view(booking, role) do
+    traveler = booking.traveler
 
-    case safe_booking(booking_id) do
-      nil ->
-        {:ok,
-         socket
-         |> put_flash(:error, "That ride could not be found.")
-         |> push_navigate(to: fallback_path(socket))}
-
-      booking ->
-        mount_booking(socket, user, booking)
-    end
+    %{
+      name: traveler.full_name,
+      initials: VirtualStageWeb.ViewModels.initials(traveler.full_name),
+      tone: VirtualStageWeb.ViewModels.tone_for(traveler.id),
+      rating: decimal_float(traveler.rating_avg),
+      rides: traveler.rating_count,
+      verified: :erlang.==(traveler.kyc_status, :verified),
+      phone:
+        case :erlang.==(role, :driver) do
+          false -> nil
+          true -> traveler.phone_number
+        end
+    }
   end
 
-  # Both riders and drivers use this screen for their own booking; anything
-  # else (stranger, missing booking) goes back to that role's home screen.
-  defp fallback_path(socket) do
-    if socket.assigns[:role] == "driver", do: "/driver", else: "/explore"
+  defp seconds_left(%{status: :pending_driver, inserted_at: inserted_at})
+       when :erlang.not(:erlang.==(inserted_at, nil)) do
+    deadline = DateTime.add(inserted_at, :erlang.*(15, 60), :second)
+    :erlang.max(DateTime.diff(deadline, DateTime.utc_now(), :second), 0)
   end
 
-  defp safe_booking(booking_id) do
+  defp seconds_left(_ = _) do
+    0
+  end
+
+  defp schedule_tick(%{status: :pending_driver}) do
+    Process.send_after(:erlang.self(), :tick, 1000)
+  end
+
+  defp schedule_tick(%{status: :pending_payment}) do
+    Process.send_after(:erlang.self(), :refresh, 3000)
+  end
+
+  defp schedule_tick(_ = _) do
+    :ok
+  end
+
+  defp safe_booking(_ = booking_id) do
     case Ecto.UUID.cast(booking_id) do
       {:ok, uuid} ->
         try do
-          Transit.get_booking_with_trip!(uuid)
+          VirtualStage.Transit.get_booking_with_trip!(uuid)
         rescue
-          Ecto.NoResultsError -> nil
+          _ in [Ecto.NoResultsError] -> nil
         end
 
       :error ->
@@ -49,129 +58,361 @@ defmodule VirtualStageWeb.RideLive.Active do
     end
   end
 
-  defp mount_booking(socket, user, booking) do
-    if Transit.participant?(booking, user) do
-      if connected?(socket) do
-        Transit.subscribe(booking.id)
-        schedule_tick(booking)
+  defp reload(_ = socket) do
+    booking = VirtualStage.Transit.get_booking_with_trip!(socket.assigns.booking.id)
+    role = socket.assigns.role
+
+    Phoenix.LiveView.stream(
+      Phoenix.Component.assign(
+        Phoenix.Component.assign(
+          Phoenix.Component.assign(
+            Phoenix.Component.assign(
+              Phoenix.Component.assign(
+                Phoenix.Component.assign(
+                  Phoenix.Component.assign(
+                    Phoenix.Component.assign(socket, :booking, booking),
+                    :traveler_pin,
+                    case :erlang.==(role, :traveler) do
+                      false -> nil
+                      true -> booking.meetup_pin
+                    end
+                  ),
+                  :pochi,
+                  pochi_for(role, booking)
+                ),
+                :seconds_left,
+                seconds_left(booking)
+              ),
+              :driver_view,
+              driver_view(booking, role)
+            ),
+            :driver_contact,
+            driver_contact(booking, role)
+          ),
+          :traveler_view,
+          traveler_anonymous_view(booking, role)
+        ),
+        :receipt,
+        receipt_for(booking, socket.assigns.user)
+      ),
+      :messages,
+      VirtualStage.Chat.list_messages(booking),
+      reset: true
+    )
+  end
+
+  defp receipt_for(%{status: :completed} = booking, user) do
+    co2 =
+      case booking.co2_saved_kg do
+        x when :erlang.orelse(:erlang."=:="(x, false), :erlang."=:="(x, nil)) ->
+          Decimal.new("0.00")
+
+        x ->
+          x
       end
 
-      role = if Transit.is_driver?(booking, user), do: :driver, else: :traveler
+    case :erlang.==(Decimal.compare(co2, Decimal.new("0")), :gt) do
+      false ->
+        nil
 
-      {:ok,
-       socket
-       |> assign(:page_title, "Your ride")
-       |> assign(:user, user)
-       |> assign(:role, role)
-       |> assign(:booking, booking)
-       |> assign(:driver_view, driver_view(booking, role))
-       |> assign(:driver_contact, driver_contact(booking, role))
-       |> assign(:traveler_view, traveler_anonymous_view(booking, role))
-       |> assign(:receipt, receipt_for(booking, user))
-       |> assign(:traveler_pin, if(role == :traveler, do: booking.meetup_pin))
-       |> assign(:pochi, pochi_for(role, booking))
-       |> assign(:seconds_left, seconds_left(booking))
-       |> assign(:pin_buffer, "")
-       |> assign(:pin_error, nil)
-       |> assign(:chat_error, nil)
-       |> assign(:rating, 0)
-       |> assign(:rated?, false)
-       |> assign(:rating_error, nil)
-       |> assign(:topup, nil)
-       |> assign(:payment_simulated, false)
-       |> assign(
-         :payment_demo,
-         Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
-           Application.get_env(:virtual_stage, :demo_mode, false)
-       )
-       |> assign(:payments_live?, Integrations.payment_configured?())
-       |> assign(:payment_check_message, nil)
-       |> stream(:messages, Chat.list_messages(booking))}
-    else
-      {:ok,
-       socket
-       |> put_flash(:error, "That ride is not yours to view.")
-       |> push_navigate(to: fallback_path(socket))}
+      true ->
+        impact = VirtualStage.Impact.humanize_impact(user)
+
+        %{
+          co2: Decimal.round(co2, 2),
+          origin: booking.trip.origin_name,
+          destination: booking.trip.destination_name,
+          distance: booking.segment_distance_km,
+          seats: booking.seats_booked,
+          trees: impact.trees_equivalent,
+          total_kg: impact.co2_saved_kg,
+          share_text:
+            VirtualStage.Impact.share_text(
+              booking.trip.origin_name,
+              booking.trip.destination_name,
+              co2
+            )
+        }
     end
   end
 
-  ## Timer
-
-  defp schedule_tick(%{status: :pending_driver}) do
-    Process.send_after(self(), :tick, 1_000)
+  defp receipt_for(_booking, _user) do
+    nil
   end
 
-  defp schedule_tick(%{status: :pending_payment}) do
-    Process.send_after(self(), :refresh, 3_000)
+  defp pochi_for(:traveler, %{pin_verified_at: nil}) do
+    nil
   end
 
-  defp schedule_tick(_), do: :ok
+  defp pochi_for(:traveler, booking) do
+    %{
+      phone: booking.trip.driver.pochi_phone_number,
+      amount:
+        Decimal.to_integer(Decimal.mult(booking.trip.fuel_share_price_kes, booking.seats_booked)),
+      driver_name: booking.trip.driver.full_name
+    }
+  end
+
+  defp pochi_for(:driver, _booking) do
+    nil
+  end
+
+  defp nav_path("wallet", _) do
+    "/wallet"
+  end
+
+  defp nav_path("drive", _) do
+    "/driver"
+  end
+
+  defp nav_path("ride", user) do
+    case VirtualStage.Transit.active_ride_for(user) do
+      nil -> "/explore"
+      booking -> <<"/rides/", String.Chars.to_string(booking.id)::binary>>
+    end
+  end
+
+  defp nav_path(_, _) do
+    "/explore"
+  end
+
+  defp mount_booking(socket, user, booking) do
+    case VirtualStage.Transit.participant?(booking, user) do
+      x when :erlang.orelse(:erlang."=:="(x, false), :erlang."=:="(x, nil)) ->
+        {:ok,
+         Phoenix.LiveView.push_navigate(
+           Phoenix.LiveView.put_flash(socket, :error, "That ride is not yours to view."),
+           to: fallback_path(socket)
+         )}
+
+      _ ->
+        case Phoenix.LiveView.connected?(socket) do
+          x when :erlang.orelse(:erlang."=:="(x, false), :erlang."=:="(x, nil)) ->
+            nil
+
+          _ ->
+            VirtualStage.Transit.subscribe(booking.id)
+            schedule_tick(booking)
+        end
+
+        role =
+          case VirtualStage.Transit.is_driver?(booking, user) do
+            x when :erlang.orelse(:erlang."=:="(x, false), :erlang."=:="(x, nil)) -> :traveler
+            _ -> :driver
+          end
+
+        {:ok,
+         Phoenix.LiveView.stream(
+           Phoenix.Component.assign(
+             Phoenix.Component.assign(
+               Phoenix.Component.assign(
+                 Phoenix.Component.assign(
+                   Phoenix.Component.assign(
+                     Phoenix.Component.assign(
+                       Phoenix.Component.assign(
+                         Phoenix.Component.assign(
+                           Phoenix.Component.assign(
+                             Phoenix.Component.assign(
+                               Phoenix.Component.assign(
+                                 Phoenix.Component.assign(
+                                   Phoenix.Component.assign(
+                                     Phoenix.Component.assign(
+                                       Phoenix.Component.assign(
+                                         Phoenix.Component.assign(
+                                           Phoenix.Component.assign(
+                                             Phoenix.Component.assign(
+                                               Phoenix.Component.assign(
+                                                 Phoenix.Component.assign(
+                                                   Phoenix.Component.assign(
+                                                     Phoenix.Component.assign(
+                                                       socket,
+                                                       :page_title,
+                                                       "Your ride"
+                                                     ),
+                                                     :user,
+                                                     user
+                                                   ),
+                                                   :role,
+                                                   role
+                                                 ),
+                                                 :booking,
+                                                 booking
+                                               ),
+                                               :driver_view,
+                                               driver_view(booking, role)
+                                             ),
+                                             :driver_contact,
+                                             driver_contact(booking, role)
+                                           ),
+                                           :traveler_view,
+                                           traveler_anonymous_view(booking, role)
+                                         ),
+                                         :receipt,
+                                         receipt_for(booking, user)
+                                       ),
+                                       :traveler_pin,
+                                       case :erlang.==(role, :traveler) do
+                                         false -> nil
+                                         true -> booking.meetup_pin
+                                       end
+                                     ),
+                                     :pochi,
+                                     pochi_for(role, booking)
+                                   ),
+                                   :seconds_left,
+                                   seconds_left(booking)
+                                 ),
+                                 :pin_buffer,
+                                 ""
+                               ),
+                               :pin_error,
+                               nil
+                             ),
+                             :chat_error,
+                             nil
+                           ),
+                           :rating,
+                           0
+                         ),
+                         :rated?,
+                         false
+                       ),
+                       :rating_error,
+                       nil
+                     ),
+                     :topup,
+                     nil
+                   ),
+                   :payment_simulated,
+                   false
+                 ),
+                 :payment_demo,
+                 case :lists.member(Application.get_env(:virtual_stage, :environment), [
+                        :dev,
+                        :test
+                      ]) do
+                   false -> Application.get_env(:virtual_stage, :demo_mode, false)
+                   true -> true
+                 end
+               ),
+               :payments_live?,
+               VirtualStage.Integrations.payment_configured?()
+             ),
+             :payment_check_message,
+             nil
+           ),
+           :messages,
+           VirtualStage.Chat.list_messages(booking)
+         )}
+    end
+  end
+
+  def mount(%{"id" => booking_id}, _session, socket) do
+    user = socket.assigns.current_user
+
+    case safe_booking(booking_id) do
+      nil ->
+        {:ok,
+         Phoenix.LiveView.push_navigate(
+           Phoenix.LiveView.put_flash(socket, :error, "That ride could not be found."),
+           to: fallback_path(socket)
+         )}
+
+      booking ->
+        {:ok, mounted} = mount_booking(socket, user, booking)
+
+        {:ok,
+         Phoenix.Component.assign(mounted, :chip, status_chip(booking.status))
+         |> Phoenix.Component.assign(
+           :pending_phone,
+           mounted.assigns.booking.payment_phone || mounted.assigns.user.phone_number
+         )}
+    end
+  end
+
+  defp status_chip(:pending_payment), do: {"Awaiting payment", :warning}
+  defp status_chip(:pending_driver), do: {"Waiting for driver", :cyan}
+  defp status_chip(:accepted), do: {"Meetup pending PIN", :cyan}
+  defp status_chip(:in_transit), do: {"On the road", :success}
+  defp status_chip(:completed), do: {"Completed", :success}
+  defp status_chip(:declined), do: {"Declined", :warning}
+  defp status_chip(_), do: {"Cancelled", :neutral}
 
   def handle_info(:tick, socket) do
     booking = socket.assigns.booking
 
-    if booking.status == :pending_driver do
-      seconds = seconds_left(booking)
+    case :erlang.==(booking.status, :pending_driver) do
+      false ->
+        {:noreply, socket}
 
-      if seconds <= 0 do
-        # Let the Oban worker transition it; poll once more shortly after.
-        Process.send_after(self(), :refresh, 1_500)
-      else
-        Process.send_after(self(), :tick, 1_000)
-      end
+      true ->
+        seconds = seconds_left(booking)
 
-      {:noreply, assign(socket, :seconds_left, max(seconds, 0))}
-    else
-      {:noreply, socket}
+        case :erlang."=<"(seconds, 0) do
+          false -> Process.send_after(:erlang.self(), :tick, 1000)
+          true -> Process.send_after(:erlang.self(), :refresh, 1500)
+        end
+
+        {:noreply, Phoenix.Component.assign(socket, :seconds_left, :erlang.max(seconds, 0))}
     end
   end
 
   def handle_info(:refresh, socket) do
     socket = reload(socket)
 
-    if socket.assigns.booking.status == :pending_payment,
-      do: Process.send_after(self(), :refresh, 5_000)
+    case :erlang.==(socket.assigns.booking.status, :pending_payment) do
+      false -> nil
+      true -> Process.send_after(:erlang.self(), :refresh, 5000)
+    end
 
     {:noreply, socket}
   end
 
-  ## PubSub
+  def handle_info({:pin_verified, _booking}, socket) do
+    {:noreply, reload(socket)}
+  end
 
-  def handle_info({:pin_verified, _booking}, socket), do: {:noreply, reload(socket)}
+  def handle_info({:booking_created, _booking}, socket) do
+    {:noreply, reload(socket)}
+  end
 
-  def handle_info({:booking_created, _booking}, socket), do: {:noreply, reload(socket)}
+  def handle_info({:booking_payment_pending, _booking}, socket) do
+    {:noreply, reload(socket)}
+  end
 
-  def handle_info({:booking_payment_pending, _booking}, socket), do: {:noreply, reload(socket)}
-
-  def handle_info({:booking_accepted, _booking}, socket), do: {:noreply, reload(socket)}
+  def handle_info({:booking_accepted, _booking}, socket) do
+    {:noreply, reload(socket)}
+  end
 
   def handle_info({:booking_declined, _booking}, socket) do
     {:noreply,
-     socket
-     |> reload()
-     |> put_flash(:info, "This match was declined. Any stage fee was refunded automatically.")}
+     Phoenix.LiveView.put_flash(
+       reload(socket),
+       :info,
+       "This match was declined. Any stage fee was refunded automatically."
+     )}
   end
 
   def handle_info({:new_message, message}, socket) do
-    {:noreply, stream_insert(socket, :messages, message)}
+    {:noreply, Phoenix.LiveView.stream_insert(socket, :messages, message)}
   end
 
-  def handle_info({:booking_completed, _booking}, socket), do: {:noreply, reload(socket)}
-
-  ## Meetup PIN (driver keypad)
+  def handle_info({:booking_completed, _booking}, socket) do
+    {:noreply, reload(socket)}
+  end
 
   def handle_event("driver_pin_digit", %{"digit" => digit}, socket) do
-    buffer = socket.assigns.pin_buffer <> digit
+    buffer = <<socket.assigns.pin_buffer::binary, digit::binary>>
 
-    if String.length(buffer) > 4 do
-      {:noreply, socket}
-    else
-      {:noreply, assign(socket, :pin_buffer, buffer)}
+    case :erlang.>(String.length(buffer), 4) do
+      false -> {:noreply, Phoenix.Component.assign(socket, :pin_buffer, buffer)}
+      true -> {:noreply, socket}
     end
   end
 
   def handle_event("driver_pin_clear", _params, socket) do
-    {:noreply, socket |> assign(:pin_buffer, "") |> assign(:pin_error, nil)}
+    {:noreply,
+     Phoenix.Component.assign(Phoenix.Component.assign(socket, :pin_buffer, ""), :pin_error, nil)}
   end
 
   def handle_event("driver_pin_verify", _params, socket) do
@@ -183,7 +424,7 @@ defmodule VirtualStageWeb.RideLive.Active do
         _ -> nil
       end
 
-    case Transit.verify_meetup_pin(
+    case VirtualStage.Transit.verify_meetup_pin(
            socket.assigns.user,
            booking.id,
            socket.assigns.pin_buffer,
@@ -191,209 +432,246 @@ defmodule VirtualStageWeb.RideLive.Active do
          ) do
       {:ok, booking} ->
         {:noreply,
-         socket
-         |> assign(:booking, Transit.get_booking_with_trip!(booking.id))
-         |> assign(:pin_buffer, "")
-         |> assign(:pin_error, nil)
-         |> put_flash(:info, "PIN verified. Pochi card unlocked for the traveler.")}
+         Phoenix.LiveView.put_flash(
+           Phoenix.Component.assign(
+             Phoenix.Component.assign(
+               Phoenix.Component.assign(
+                 socket,
+                 :booking,
+                 VirtualStage.Transit.get_booking_with_trip!(booking.id)
+               ),
+               :pin_buffer,
+               ""
+             ),
+             :pin_error,
+             nil
+           ),
+           :info,
+           "PIN verified. Pochi card unlocked for the traveler."
+         )}
 
       {:error, {:invalid_pin, remaining}} ->
         {:noreply,
-         socket
-         |> assign(:pin_buffer, "")
-         |> assign(
+         Phoenix.Component.assign(
+           Phoenix.Component.assign(socket, :pin_buffer, ""),
            :pin_error,
-           "Wrong PIN. #{remaining} attempt(s) left before the match is locked."
+           <<"Wrong PIN. ", String.Chars.to_string(remaining)::binary,
+             " attempt(s) left before the match is locked.">>
          )}
 
       {:error, :pin_locked} ->
         {:noreply,
-         socket
-         |> assign(:pin_buffer, "")
-         |> assign(:pin_error, "Too many attempts. Support has been notified.")}
+         Phoenix.Component.assign(
+           Phoenix.Component.assign(socket, :pin_buffer, ""),
+           :pin_error,
+           "Too many attempts. Support has been notified."
+         )}
 
       {:error, :not_ready} ->
         {:noreply,
-         socket
-         |> assign(:pin_buffer, "")
-         |> assign(:pin_error, "This ride is not at the meetup stage yet.")}
+         Phoenix.Component.assign(
+           Phoenix.Component.assign(socket, :pin_buffer, ""),
+           :pin_error,
+           "This ride is not at the meetup stage yet."
+         )}
 
       {:error, :not_authorized} ->
-        {:noreply, put_flash(socket, :error, "Only the driver can verify the PIN.")}
+        {:noreply,
+         Phoenix.LiveView.put_flash(socket, :error, "Only the driver can verify the PIN.")}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, :pin_error, "Could not verify that PIN. Try again.")}
+        {:noreply,
+         Phoenix.Component.assign(socket, :pin_error, "Could not verify that PIN. Try again.")}
     end
   end
-
-  ## Chat
 
   def handle_event("send_message", %{"content" => content}, socket) do
     booking = socket.assigns.booking
 
-    case Chat.send_message(booking, socket.assigns.user, content) do
+    case VirtualStage.Chat.send_message(booking, socket.assigns.user, content) do
       {:ok, message} ->
-        {:noreply, socket |> assign(:chat_error, nil) |> stream_insert(:messages, message)}
+        {:noreply,
+         Phoenix.LiveView.stream_insert(
+           Phoenix.Component.assign(socket, :chat_error, nil),
+           :messages,
+           message
+         )}
 
       {:error, :not_authorized} ->
-        {:noreply, assign(socket, :chat_error, "You are not a participant in this ride.")}
+        {:noreply,
+         Phoenix.Component.assign(socket, :chat_error, "You are not a participant in this ride.")}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, :chat_error, "Message could not be sent.")}
+        {:noreply, Phoenix.Component.assign(socket, :chat_error, "Message could not be sent.")}
     end
   end
 
-  ## Driver accepts/declines inline
-
   def handle_event("accept", _params, socket) do
-    case Transit.accept_booking(socket.assigns.user, socket.assigns.booking.id) do
+    case VirtualStage.Transit.accept_booking(socket.assigns.user, socket.assigns.booking.id) do
       {:ok, _} ->
         {:noreply,
-         reload(socket) |> put_flash(:info, "Match accepted. Verify the PIN at the stage.")}
+         Phoenix.LiveView.put_flash(
+           reload(socket),
+           :info,
+           "Match accepted. Verify the PIN at the stage."
+         )}
 
       {:error, :insufficient_funds} = error ->
-        {:noreply, assign(socket, :topup, error)}
+        {:noreply, Phoenix.Component.assign(socket, :topup, error)}
 
       {:error, _} ->
-        {:noreply, socket |> reload() |> put_flash(:error, "Could not accept this match.")}
+        {:noreply,
+         Phoenix.LiveView.put_flash(reload(socket), :error, "Could not accept this match.")}
     end
   end
 
   def handle_event("decline", _params, socket) do
-    case Transit.decline_booking(socket.assigns.user, socket.assigns.booking.id) do
+    case VirtualStage.Transit.decline_booking(socket.assigns.user, socket.assigns.booking.id) do
       {:ok, _} ->
-        {:noreply, reload(socket) |> put_flash(:info, "Declined. The traveler was refunded.")}
+        {:noreply,
+         Phoenix.LiveView.put_flash(reload(socket), :info, "Declined. The traveler was refunded.")}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not decline this match.")}
+        {:noreply, Phoenix.LiveView.put_flash(socket, :error, "Could not decline this match.")}
     end
   end
 
-  ## Completion + rating
-
   def handle_event("complete", _params, socket) do
-    case Transit.complete_booking(socket.assigns.user, socket.assigns.booking.id) do
-      {:ok, _} -> {:noreply, reload(socket) |> put_flash(:info, "Ride completed. Asante!")}
-      {:error, _} -> {:noreply, put_flash(socket, :error, "Could not complete the ride.")}
+    case VirtualStage.Transit.complete_booking(socket.assigns.user, socket.assigns.booking.id) do
+      {:ok, _} ->
+        {:noreply, Phoenix.LiveView.put_flash(reload(socket), :info, "Ride completed. Asante!")}
+
+      {:error, _} ->
+        {:noreply, Phoenix.LiveView.put_flash(socket, :error, "Could not complete the ride.")}
     end
   end
 
   def handle_event("rate_star", %{"rating" => rating}, socket) do
-    {:noreply, assign(socket, :rating, String.to_integer(rating))}
+    {:noreply, Phoenix.Component.assign(socket, :rating, :erlang.binary_to_integer(rating))}
   end
 
   def handle_event("rate", %{"comment" => comment}, socket) do
     booking = socket.assigns.booking
     rating = socket.assigns.rating
 
-    if rating == 0 do
-      {:noreply, assign(socket, :rating_error, "Pick a star rating first.")}
-    else
-      case Transit.rate_booking(socket.assigns.user, booking, %{rating: rating, comment: comment}) do
-        {:ok, _review} ->
-          {:noreply,
-           socket
-           |> assign(:rated?, true)
-           |> assign(:rating_error, nil)
-           |> put_flash(:info, "Thanks! Your rating keeps the community trustworthy.")}
+    case :erlang.==(rating, 0) do
+      false ->
+        case VirtualStage.Transit.rate_booking(socket.assigns.user, booking, %{
+               rating: rating,
+               comment: comment
+             }) do
+          {:ok, _review} ->
+            {:noreply,
+             Phoenix.LiveView.put_flash(
+               Phoenix.Component.assign(
+                 Phoenix.Component.assign(socket, :rated?, true),
+                 :rating_error,
+                 nil
+               ),
+               :info,
+               "Thanks! Your rating keeps the community trustworthy."
+             )}
 
-        {:error, %Ecto.Changeset{}} ->
-          {:noreply, assign(socket, :rating_error, "You already rated this ride.")}
+          {:error, %Ecto.Changeset{}} ->
+            {:noreply,
+             Phoenix.Component.assign(socket, :rating_error, "You already rated this ride.")}
 
-        {:error, _} ->
-          {:noreply, assign(socket, :rating_error, "Could not save your rating.")}
-      end
+          {:error, _} ->
+            {:noreply,
+             Phoenix.Component.assign(socket, :rating_error, "Could not save your rating.")}
+        end
+
+      true ->
+        {:noreply, Phoenix.Component.assign(socket, :rating_error, "Pick a star rating first.")}
     end
   end
 
-  ## M-Pesa simulation for a pending payment
-
-  ## Live GPS (driver)
-
   def handle_event("location", %{"lat" => lat, "lng" => lng}, socket) do
-    if socket.assigns.role == :driver and
-         socket.assigns.booking.status in [:accepted, :in_transit] do
-      Transit.update_location(socket.assigns.booking.trip, lat, lng)
-      {:noreply, assign(socket, :last_location, {lat, lng})}
+    case (case :erlang.==(socket.assigns.role, :driver) do
+            false -> false
+            true -> :lists.member(socket.assigns.booking.status, [:accepted, :in_transit])
+          end) do
+      false ->
+        {:noreply, socket}
+
+      true ->
+        VirtualStage.Transit.update_location(socket.assigns.booking.trip, lat, lng)
+        {:noreply, Phoenix.Component.assign(socket, :last_location, {lat, lng})}
+    end
+  end
+
+  def handle_event("goto", %{"screen" => screen}, socket) do
+    {:noreply, Phoenix.LiveView.push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  end
+
+  def handle_event("simulate_payment", _params, socket) do
+    case socket.assigns.booking.mpesa_checkout_request_id do
+      nil ->
+        {:noreply, put_flash(socket, :error, "No M-Pesa checkout is attached to this booking.")}
+
+      checkout_id ->
+        case Billing.simulate_checkout(checkout_id) do
+          {:ok, _result} ->
+            socket = reload(socket)
+
+            if socket.assigns.booking.status == :pending_driver,
+              do: schedule_tick(socket.assigns.booking)
+
+            {:noreply, put_flash(socket, :info, "M-Pesa payment confirmed. Booking confirmed.")}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, "Could not confirm this M-Pesa payment.")}
+        end
+    end
+  end
+
+  def handle_event("check_mpesa", _params, socket) do
+    socket = reload(socket)
+
+    if socket.assigns.booking.status == :pending_payment do
+      {:noreply, put_flash(socket, :info, "No confirmation yet. Check your phone and try again.")}
     else
       {:noreply, socket}
     end
   end
 
-  def handle_event("goto", %{"screen" => screen}, socket) do
-    {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  def handle_event("pending_phone", %{"phone" => phone}, socket) do
+    {:noreply, Phoenix.Component.assign(socket, :pending_phone, phone)}
   end
 
-  defp nav_path("wallet", _), do: "/wallet"
-  defp nav_path("drive", _), do: "/driver"
+  def handle_event("resend_stk", %{"phone" => phone}, socket) do
+    phone = VirtualStage.Accounts.normalize_phone(phone)
+    booking = socket.assigns.booking
 
-  defp nav_path("ride", user) do
-    case Transit.active_ride_for(user) do
-      nil -> "/explore"
-      booking -> "/rides/#{booking.id}"
+    if VirtualStage.Accounts.valid_phone?(phone) do
+      case Billing.create_traveler_fee_checkout(socket.assigns.user, booking, phone) do
+        {:ok, checkout} ->
+          case Transit.update_pending_checkout(booking, checkout.checkout_request_id, phone) do
+            {:ok, _booking} ->
+              {:noreply,
+               socket
+               |> reload()
+               |> Phoenix.Component.assign(:pending_phone, phone)
+               |> put_flash(:info, "New STK push sent to #{phone}.")}
+
+            {:error, _} ->
+              {:noreply, put_flash(socket, :error, "Could not update the M-Pesa checkout.")}
+          end
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not start a new STK push.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Enter a valid M-Pesa number.")}
     end
   end
 
-  defp nav_path(_, _), do: "/explore"
-
-  defp reload(socket) do
-    booking = Transit.get_booking_with_trip!(socket.assigns.booking.id)
-    role = socket.assigns.role
-
-    socket
-    |> assign(:booking, booking)
-    |> assign(:traveler_pin, if(role == :traveler, do: booking.meetup_pin))
-    |> assign(:pochi, pochi_for(role, booking))
-    |> assign(:seconds_left, seconds_left(booking))
-    |> assign(:driver_view, driver_view(booking, role))
-    |> assign(:driver_contact, driver_contact(booking, role))
-    |> assign(:traveler_view, traveler_anonymous_view(booking, role))
-    |> assign(:receipt, receipt_for(booking, socket.assigns.user))
-    |> stream(:messages, Chat.list_messages(booking), reset: true)
-  end
-
-  defp receipt_for(%{status: :completed} = booking, user) do
-    co2 = booking.co2_saved_kg || Decimal.new("0.00")
-
-    if Decimal.compare(co2, Decimal.new("0")) == :gt do
-      impact = Impact.humanize_impact(user)
-
-      %{
-        co2: Decimal.round(co2, 2),
-        origin: booking.trip.origin_name,
-        destination: booking.trip.destination_name,
-        distance: booking.segment_distance_km,
-        seats: booking.seats_booked,
-        trees: impact.trees_equivalent,
-        total_kg: impact.co2_saved_kg,
-        share_text:
-          Impact.share_text(booking.trip.origin_name, booking.trip.destination_name, co2)
-      }
+  defp fallback_path(_ = socket) do
+    case :erlang.==(socket.assigns[:role], "driver") do
+      false -> "/explore"
+      true -> "/driver"
     end
   end
-
-  defp receipt_for(_booking, _user), do: nil
-
-  defp seconds_left(%{status: :pending_driver, inserted_at: inserted_at})
-       when not is_nil(inserted_at) do
-    deadline = DateTime.add(inserted_at, 15 * 60, :second)
-    max(DateTime.diff(deadline, DateTime.utc_now(), :second), 0)
-  end
-
-  defp seconds_left(_), do: 0
-
-  defp pochi_for(:traveler, %{pin_verified_at: nil}), do: nil
-
-  defp pochi_for(:traveler, booking) do
-    %{
-      phone: booking.trip.driver.pochi_phone_number,
-      amount:
-        Decimal.to_integer(Decimal.mult(booking.trip.fuel_share_price_kes, booking.seats_booked)),
-      driver_name: booking.trip.driver.full_name
-    }
-  end
-
-  defp pochi_for(:driver, _booking), do: nil
 
   defp driver_view(booking, _role) do
     driver = booking.trip.driver
@@ -404,18 +682,26 @@ defmodule VirtualStageWeb.RideLive.Active do
       tone: VirtualStageWeb.ViewModels.tone_for(driver.id),
       rating: decimal_float(driver.rating_avg),
       rides: driver.rating_count,
-      verified: driver.kyc_status == :verified,
-      vehicle: "#{booking.trip.vehicle.color} #{booking.trip.vehicle.make_model}",
+      verified: :erlang.==(driver.kyc_status, :verified),
+      vehicle:
+        <<String.Chars.to_string(booking.trip.vehicle.color)::binary, " ",
+          String.Chars.to_string(booking.trip.vehicle.make_model)::binary>>,
       plate: booking.trip.vehicle.license_plate,
       avatar: driver.avatar_url
     }
   end
 
-  # After a driver accepts, the traveler gets the driver's full contact card
-  # and is encouraged to agree the fuel share directly with them. The platform
-  # fee is already paid; off-platform arrangements are the users' responsibility.
   defp driver_contact(booking, :traveler)
-       when booking.status in [:pending_driver, :accepted, :in_transit, :completed] do
+       when :erlang.orelse(
+              :erlang.orelse(
+                :erlang.orelse(
+                  :erlang."=:="(booking.status, :pending_driver),
+                  :erlang."=:="(booking.status, :accepted)
+                ),
+                :erlang."=:="(booking.status, :in_transit)
+              ),
+              :erlang."=:="(booking.status, :completed)
+            ) do
     driver = booking.trip.driver
     vehicle = booking.trip.vehicle
 
@@ -425,55 +711,33 @@ defmodule VirtualStageWeb.RideLive.Active do
       tone: VirtualStageWeb.ViewModels.tone_for(driver.id),
       rating: decimal_float(driver.rating_avg),
       rides: driver.rating_count,
-      verified: driver.kyc_status == :verified,
+      verified: :erlang.==(driver.kyc_status, :verified),
       phone: driver.phone_number,
       pochi_phone: driver.pochi_phone_number,
-      vehicle: "#{vehicle.color} #{vehicle.make_model}",
+      vehicle:
+        <<String.Chars.to_string(vehicle.color)::binary, " ",
+          String.Chars.to_string(vehicle.make_model)::binary>>,
       plate: vehicle.license_plate
     }
   end
 
-  defp driver_contact(_booking, _role), do: nil
-
-  defp traveler_anonymous_view(booking, role) do
-    traveler = booking.traveler
-
-    %{
-      name: traveler.full_name,
-      initials: VirtualStageWeb.ViewModels.initials(traveler.full_name),
-      tone: VirtualStageWeb.ViewModels.tone_for(traveler.id),
-      rating: decimal_float(traveler.rating_avg),
-      rides: traveler.rating_count,
-      verified: traveler.kyc_status == :verified,
-      phone: if(role == :driver, do: traveler.phone_number)
-    }
+  defp driver_contact(_booking, _role) do
+    nil
   end
 
-  defp decimal_float(nil), do: 5.0
-  defp decimal_float(%Decimal{} = value), do: value |> Decimal.to_float() |> Float.round(1)
-  defp decimal_float(value) when is_number(value), do: value * 1.0
+  defp decimal_float(nil) do
+    5.0
+  end
 
-  defp status_chip(:pending_payment), do: {"Awaiting payment", :warning}
-  defp status_chip(:pending_driver), do: {"Waiting for driver", :cyan}
-  defp status_chip(:accepted), do: {"Meetup pending PIN", :cyan}
-  defp status_chip(:in_transit), do: {"On the road", :success}
-  defp status_chip(:completed), do: {"Completed", :success}
-  defp status_chip(:declined), do: {"Declined", :warning}
-  defp status_chip(_), do: {"Cancelled", :neutral}
+  defp decimal_float(%Decimal{} = value) do
+    Float.round(Decimal.to_float(value), 1)
+  end
+
+  defp decimal_float(_ = value) when :erlang.is_number(value) do
+    :erlang.*(value, 1.0)
+  end
 
   def render(assigns) do
-    assigns = assign(assigns, :chip, status_chip(assigns.booking.status))
-
-    assigns =
-      assign(
-        assigns,
-        :fuel_total,
-        Decimal.mult(assigns.booking.trip.fuel_share_price_kes, assigns.booking.seats_booked)
-      )
-
-    assigns =
-      assign(assigns, :chat_open?, assigns.booking.status in [:accepted, :in_transit, :completed])
-
     ~H"""
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
@@ -493,13 +757,14 @@ defmodule VirtualStageWeb.RideLive.Active do
             do: "Pick up " <> @traveler_view.name,
             else: "Your ride with " <> @driver_view.name}
         </h1>
+
         <p class="mt-1 text-sm text-white/80">
-          {@booking.trip.origin_name} → {@booking.trip.destination_name} · {VirtualStageWeb.ViewModels.time_hhmm(
+          {@booking.trip.origin_name} -> {@booking.trip.destination_name} - {VirtualStageWeb.ViewModels.time_hhmm(
             @booking.trip.departure_time
           )}
         </p>
 
-        <div class="mt-4 flex gap-2">
+        <div class="mt-4 flex flex-wrap gap-2">
           <PC.vibe_chip label={"Seat: " <> Enum.join(@booking.selected_seats, ", ")} tone={:glass} />
           <PC.vibe_chip label={"#{@booking.seats_booked} traveler(s)"} tone={:glass} />
           <PC.vibe_chip :if={@booking.trip.women_only} label="Women only" tone={:glass} />
@@ -514,17 +779,17 @@ defmodule VirtualStageWeb.RideLive.Active do
           aria-live="polite"
         >
           <div class="p-5 text-center">
-            <div class="relative mx-auto mt-4 grid size-20 place-items-center">
+            <div class="relative mx-auto grid size-20 place-items-center">
               <span class="absolute size-20 animate-ping rounded-full bg-brand-cyan/25"></span>
-              <span class="absolute size-16 rounded-full bg-brand-cyan/15"></span>
-              <span class="relative grid size-14 place-items-center rounded-full bg-brand-cyan text-white shadow-lg shadow-brand-cyan/30">
+              <span class="relative grid size-14 place-items-center rounded-full bg-brand-cyan text-white">
                 <.icon name="hero-device-phone-mobile" class="size-7" />
               </span>
             </div>
 
             <p class="mt-3 font-display text-xl font-extrabold text-slate-900">Check your phone</p>
+
             <p class="mt-1 text-sm leading-relaxed text-brand-slate">
-              Safaricom sent an STK push to <span class="font-bold text-slate-900">{@booking.payment_phone || @user.phone_number}</span>.
+              Safaricom sent an STK push to <span class="font-bold text-slate-900">{@pending_phone}</span>.
               Enter your M-Pesa PIN to confirm the
               <span class="font-bold text-slate-900">{VirtualStageWeb.ViewModels.money(
                 @booking.traveler_fee_paid_kes
@@ -533,37 +798,21 @@ defmodule VirtualStageWeb.RideLive.Active do
             </p>
 
             <div class="mt-4 space-y-2 text-left">
-              <div class="flex items-center justify-between gap-2 rounded-2xl bg-white/70 px-3 py-2.5 ring-1 ring-brand-cyan/20">
-                <span class="flex items-center gap-2.5 text-xs font-semibold text-slate-900">
-                  <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand-cyan text-white">
-                    <.icon name="hero-check" class="size-3.5" />
-                  </span>
-                  STK push sent to your phone
+              <div class="flex items-center gap-2 rounded-2xl bg-white/70 px-3 py-2.5 text-xs font-semibold text-slate-900 ring-1 ring-brand-cyan/20">
+                <span class="grid size-6 place-items-center rounded-full bg-brand-cyan text-white">
+                  <.icon name="hero-check" class="size-3.5" />
                 </span>
-                <span class="rounded-full bg-brand-cyan/10 px-2 py-0.5 text-[10px] font-bold text-brand-cyan-deep">+10</span>
+                STK push sent to your phone
               </div>
 
-              <div class="flex items-center justify-between gap-2 rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/40">
-                <span class="flex items-center gap-2.5 text-xs font-bold text-slate-900">
-                  <span class="relative grid size-6 shrink-0 place-items-center">
-                    <span class="absolute size-5 animate-ping rounded-full bg-brand-cyan/40"></span>
-                    <span class="relative grid size-5 place-items-center rounded-full bg-brand-cyan text-white">
-                      <.icon name="hero-lock-closed" class="size-3" />
-                    </span>
-                  </span>
-                  Enter your M-Pesa PIN
-                </span>
-                <span class="animate-pulse rounded-full bg-brand-cyan px-2 py-0.5 text-[10px] font-bold text-white">+10</span>
+              <div class="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-xs font-bold text-slate-900 ring-1 ring-brand-cyan/40">
+                <span class="size-2.5 animate-pulse rounded-full bg-brand-cyan"></span>
+                Enter your M-Pesa PIN
               </div>
 
-              <div class="flex items-center justify-between gap-2 rounded-2xl bg-white/50 px-3 py-2.5 ring-1 ring-brand-cyan/10">
-                <span class="flex items-center gap-2.5 text-xs font-semibold text-slate-500">
-                  <span class="grid size-6 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-500">
-                    <.icon name="hero-check-badge" class="size-3.5" />
-                  </span>
-                  Waiting for Safaricom confirmation…
-                </span>
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">+10</span>
+              <div class="flex items-center gap-2 rounded-2xl bg-white/50 px-3 py-2.5 text-xs font-semibold text-slate-500">
+                <span class="size-2.5 rounded-full bg-slate-300"></span>
+                Waiting for Safaricom confirmation...
               </div>
             </div>
 
@@ -572,7 +821,60 @@ defmodule VirtualStageWeb.RideLive.Active do
               Waiting for M-Pesa confirmation
             </div>
           </div>
+
+          <div class="border-t border-brand-cyan/20 bg-white/60 p-4">
+            <button
+              :if={@payment_demo}
+              type="button"
+              phx-click="simulate_payment"
+              phx-disable-with="Confirming..."
+              class="min-h-11 w-full rounded-full bg-callout-navy py-2.5 text-xs font-bold text-white"
+            >
+              Simulate M-Pesa confirmation
+            </button>
+
+            <form
+              id="stk-resend-form"
+              phx-submit="resend_stk"
+              phx-change="pending_phone"
+              class="mt-3 space-y-2"
+            >
+              <label for="stk-phone" class="block text-[11px] font-semibold text-brand-slate">
+                M-Pesa number for this STK push
+              </label>
+
+              <input
+                id="stk-phone"
+                type="tel"
+                name="phone"
+                value={@pending_phone}
+                autocomplete="tel"
+                inputmode="tel"
+                class="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+              />
+              <button
+                type="submit"
+                phx-disable-with="Sending STK..."
+                class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
+              >
+                Resend STK to this number
+              </button>
+            </form>
+
+            <button
+              type="button"
+              phx-click="check_mpesa"
+              class="mt-2 min-h-10 w-full text-[11px] font-semibold text-brand-cyan-deep underline underline-offset-4"
+            >
+              I have paid - check status
+            </button>
+
+            <p class="mt-1.5 text-center text-[10px] text-muted">
+              Demo only. In production this updates when Safaricom confirms the STK push.
+            </p>
+          </div>
         </div>
+
         <div
           :if={@booking.status == :pending_driver}
           class="rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100"
@@ -584,6 +886,7 @@ defmodule VirtualStageWeb.RideLive.Active do
                   do: "New match request",
                   else: "Waiting for the driver to accept"}
               </p>
+
               <p class="text-xs text-muted">
                 {if @role == :driver,
                   do: "You have 15 minutes to accept.",
@@ -597,11 +900,12 @@ defmodule VirtualStageWeb.RideLive.Active do
             <button
               type="button"
               phx-click="accept"
-              phx-disable-with="Accepting…"
+              phx-disable-with="Accepting..."
               class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
             >
               Accept match
             </button>
+
             <button
               type="button"
               phx-click="decline"
@@ -611,14 +915,12 @@ defmodule VirtualStageWeb.RideLive.Active do
             </button>
           </div>
 
-          <div
-            :if={@role == :traveler}
-            class="mt-4 border-t border-slate-200 pt-4"
-          >
+          <div :if={@role == :traveler} class="mt-4 border-t border-slate-200 pt-4">
             <div class="flex items-center justify-between gap-2">
               <p class="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
                 Your driver &amp; car
               </p>
+
               <span
                 :if={@driver_view.verified}
                 class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
@@ -638,26 +940,17 @@ defmodule VirtualStageWeb.RideLive.Active do
             </div>
 
             <div class="mt-3 grid grid-cols-2 gap-2">
-              <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
+              <div class="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
                 <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Car</p>
+
                 <p class="mt-0.5 text-xs font-semibold text-brand-slate">{@driver_view.vehicle}</p>
               </div>
-              <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
+
+              <div class="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
                 <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Plate</p>
+
                 <p class="mt-0.5 font-display text-xs font-bold tracking-wide text-brand-slate">
                   {@driver_view.plate}
-                </p>
-              </div>
-              <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
-                <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">
-                  Seats booked
-                </p>
-                <p class="mt-0.5 text-xs font-semibold text-brand-slate">{@booking.seats_booked}</p>
-              </div>
-              <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
-                <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Fuel share</p>
-                <p class="mt-0.5 text-xs font-semibold text-brand-slate">
-                  {VirtualStageWeb.ViewModels.money(@booking.trip.fuel_share_price_kes)} KES / seat
                 </p>
               </div>
             </div>
@@ -670,234 +963,177 @@ defmodule VirtualStageWeb.RideLive.Active do
             <div :if={@driver_contact} class="mt-3 space-y-2">
               <a
                 href={"tel:" <> @driver_contact.phone}
-                class="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-slate-50"
+                class="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
               >
                 <span class="flex items-center gap-2">
                   <.icon name="hero-phone" class="size-4 text-brand-cyan" /> Call driver
                 </span>
                 <span class="tabular-nums text-muted">{@driver_contact.phone}</span>
               </a>
-              <a
-                :if={@driver_contact.pochi_phone}
-                href={"tel:" <> @driver_contact.pochi_phone}
-                class="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-white px-3 text-xs font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-slate-50"
-              >
-                <span class="flex items-center gap-2">
-                  <.icon name="hero-banknotes" class="size-4 text-brand-cyan" /> Lipa na Pochi
-                </span>
-                <span class="tabular-nums text-muted">{@driver_contact.pochi_phone}</span>
-              </a>
             </div>
           </div>
         </div>
 
-        <div :if={@booking.status == :accepted and @role == :traveler} class="mt-4">
-          <div class="rounded-3xl bg-app-mist p-5 ring-1 ring-slate-100">
-            <p class="text-center text-xs font-semibold tracking-[0.16em] text-muted uppercase">
-              Handshake PIN
-            </p>
-            <PC.pin_boxes pin={@traveler_pin || "----"} class="mt-3" />
+        <div
+          :if={@booking.status in [:accepted, :in_transit]}
+          class="mt-4 rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100"
+        >
+          <div class="flex items-center justify-between">
+            <p class="font-display text-sm font-bold text-brand-slate">Handshake PIN</p>
+            <PC.status_pill label={elem(@chip, 0)} tone={elem(@chip, 1)} dot />
+          </div>
+
+          <div :if={@role == :traveler} class="mt-3">
+            <PC.pin_boxes pin={@traveler_pin || "----"} />
             <p class="mt-3 text-center text-xs leading-relaxed text-muted">
               Read this PIN to {@driver_view.name} at the stage. Only share it once
               you are inside the car and the plate {@driver_view.plate} matches.
             </p>
           </div>
-        </div>
 
-        <div
-          :if={@driver_contact}
-          class="mt-4 overflow-hidden rounded-3xl bg-callout-navy text-white shadow-sm"
-        >
-          <div class="p-5">
-            <div class="flex items-center justify-between gap-3">
-              <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
-                {if @booking.status == :pending_driver, do: "Driver contact", else: "Driver confirmed"}
-              </p>
-              <span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/25">
-                Accepted
-              </span>
-            </div>
+          <div :if={@role == :driver} class="mt-2">
+            <p class="text-xs font-semibold text-brand-slate">
+              Ask {@traveler_view.name} for their 4 digit PIN.
+            </p>
+            <PC.pin_boxes pin={@pin_buffer || "----"} class="mt-3" />
+            <p :if={@pin_error} class="mt-2 text-xs font-semibold text-rose-600">{@pin_error}</p>
 
-            <div class="mt-4 flex items-center gap-3">
-              <PC.avatar
-                initials={@driver_contact.initials}
-                tone={@driver_contact.tone}
-                size="lg"
-                ring
-              />
-              <div class="min-w-0">
-                <p class="truncate font-display text-lg font-bold">{@driver_contact.name}</p>
-                <PC.rating
-                  rating={@driver_contact.rating}
-                  rides={@driver_contact.rides}
-                  light
-                />
-              </div>
-            </div>
-
-            <div class="mt-4 grid grid-cols-2 gap-2 text-xs">
-              <div class="rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/10">
-                <p class="text-[10px] font-semibold tracking-wide text-white/50 uppercase">Vehicle</p>
-                <p class="mt-0.5 font-semibold text-white">{@driver_contact.vehicle}</p>
-              </div>
-              <div class="rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/10">
-                <p class="text-[10px] font-semibold tracking-wide text-white/50 uppercase">Plate</p>
-                <p class="mt-0.5 font-display font-bold tracking-wide text-white">
-                  {@driver_contact.plate}
-                </p>
-              </div>
-            </div>
-
-            <div class="mt-3 space-y-2">
-              <a
-                href={"tel:" <> @driver_contact.phone}
-                class="flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
+            <div class="mt-3 grid grid-cols-3 gap-2">
+              <button
+                :for={digit <- ~w(1 2 3 4 5 6 7 8 9 0)}
+                type="button"
+                phx-click="driver_pin_digit"
+                phx-value-digit={digit}
+                class="min-h-11 rounded-xl bg-white text-sm font-bold text-brand-slate ring-1 ring-slate-200"
               >
-                <span class="flex items-center gap-2">
-                  <.icon name="hero-phone" class="size-4 text-brand-cyan" /> Call driver
-                </span>
-                <span class="tabular-nums text-white/75">{@driver_contact.phone}</span>
-              </a>
-              <a
-                :if={@driver_contact.pochi_phone}
-                href={"tel:" <> @driver_contact.pochi_phone}
-                class="flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
-              >
-                <span class="flex items-center gap-2">
-                  <.icon name="hero-banknotes" class="size-4 text-brand-cyan" /> Lipa na Pochi
-                </span>
-                <span class="tabular-nums text-white/75">{@driver_contact.pochi_phone}</span>
-              </a>
+                {digit}
+              </button>
             </div>
 
-            <p class="mt-4 text-sm leading-relaxed text-white/80">
-              <span class="font-semibold text-white">You're connected.</span>
-              Agree the fuel share and settle directly with your driver outside the app.
-              Your booking fee is already paid to Vroom; any off-platform arrangement is
-              between you and the driver.
-              <a
-                href="/terms"
-                class="font-semibold text-brand-cyan underline underline-offset-2"
-              >Terms &amp; Conditions</a>
-              apply.
+            <div class="mt-2 flex gap-2">
+              <button
+                type="button"
+                phx-click="driver_pin_clear"
+                class="min-h-10 flex-1 rounded-full bg-white text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
+              >
+                Clear
+              </button>
+
+              <button
+                type="button"
+                phx-click="driver_pin_verify"
+                class="min-h-10 flex-1 rounded-full bg-brand-slate text-xs font-bold text-white"
+              >
+                Verify
+              </button>
+            </div>
+          </div>
+
+          <div :if={@pochi} class="mt-4 rounded-2xl bg-callout-navy p-4 text-white">
+            <p class="text-xs font-semibold text-brand-cyan">Lipa na Pochi</p>
+
+            <a
+              href={"tel:" <> @pochi.phone}
+              class="mt-1 block font-display text-lg font-bold tabular-nums"
+            >
+              {@pochi.phone}
+            </a>
+
+            <p class="mt-1 text-[11px] text-white/70">
+              Pay {@pochi.amount} KES fuel share directly to {@pochi.driver_name}.
             </p>
           </div>
         </div>
 
-        <div :if={@booking.status == :accepted and @role == :driver} class="mt-4">
-          <div class="rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100">
-            <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">Handshake PIN</p>
-            <p class="mt-1 text-sm text-brand-slate">
-              Ask {@traveler_view.name} for the 4 digit PIN and enter it below after
-              checking the traveler's face.
-            </p>
-            <PC.pin_keypad pin={@pin_buffer} error={@pin_error} class="mt-3" />
-          </div>
-        </div>
-
-        <div :if={@pochi} class="mt-4">
-          <PC.pochi_card
-            phone={@pochi.phone}
-            amount={@pochi.amount}
-            driver_name={@pochi.driver_name}
-            tracking={@booking.status == :in_transit}
-          />
-          <a
-            :if={@booking.status == :in_transit}
-            href={"/track/#{@booking.live_share_token}"}
-            class="mt-2 block min-h-11 rounded-full bg-app-mist py-2.5 text-center text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
-          >
-            Open live tracking
-          </a>
-        </div>
-
         <div
-          :if={@receipt}
-          id="green-receipt"
-          class="mt-4 rounded-3xl bg-brand-cyan-soft/70 p-4 ring-1 ring-brand-cyan/30"
+          :if={@driver_contact && @role == :traveler && @booking.status not in [:pending_driver]}
+          class="mt-4 overflow-hidden rounded-3xl bg-callout-navy p-4 text-white"
         >
-          <div class="flex items-center gap-2.5">
-            <span class="grid size-9 shrink-0 place-items-center rounded-2xl bg-brand-cyan text-base">
-              🌱
-            </span>
-            <div>
-              <p class="font-display text-sm font-bold text-brand-slate">Green receipt</p>
-              <p class="text-[11px] text-muted">Your impact from this shared ride</p>
-            </div>
-          </div>
-
-          <p class="mt-3 text-sm leading-relaxed text-brand-slate">
-            Awesome commute! You saved
-            <span class="font-bold text-brand-cyan-deep">{@receipt.co2} kg of CO₂</span>
-            today—removing a solo car from
-            <span class="font-semibold">{@receipt.origin} → {@receipt.destination}</span>
-            traffic.
+          <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
+            Driver confirmed
           </p>
 
-          <div class="mt-3 grid grid-cols-3 gap-2 text-center">
-            <div class="rounded-2xl bg-white px-2 py-2 ring-1 ring-brand-cyan/15">
-              <p class="font-display text-base font-bold tabular-nums text-brand-slate">
-                {@receipt.distance} km
-              </p>
-              <p class="text-[10px] text-muted">segment</p>
-            </div>
-            <div class="rounded-2xl bg-white px-2 py-2 ring-1 ring-brand-cyan/15">
-              <p class="font-display text-base font-bold tabular-nums text-brand-slate">
-                {@receipt.seats}
-              </p>
-              <p class="text-[10px] text-muted">seats shared</p>
-            </div>
-            <div class="rounded-2xl bg-white px-2 py-2 ring-1 ring-brand-cyan/15">
-              <p class="font-display text-base font-bold tabular-nums text-brand-slate">
-                {@receipt.trees}
-              </p>
-              <p class="text-[10px] text-muted">Karura tree(s)</p>
+          <div class="mt-3 flex items-center gap-3">
+            <PC.avatar initials={@driver_contact.initials} tone={@driver_contact.tone} size="lg" ring />
+            <div class="min-w-0">
+              <p class="truncate font-display text-lg font-bold">{@driver_contact.name}</p>
+              <PC.rating rating={@driver_contact.rating} rides={@driver_contact.rides} light />
             </div>
           </div>
+
+          <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
+              <p class="text-[10px] uppercase text-white/50">Vehicle</p>
+
+              <p class="mt-0.5 font-semibold">{@driver_contact.vehicle}</p>
+            </div>
+
+            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
+              <p class="text-[10px] uppercase text-white/50">Plate</p>
+
+              <p class="mt-0.5 font-bold">{@driver_contact.plate}</p>
+            </div>
+          </div>
+
+          <a
+            href={"tel:" <> @driver_contact.phone}
+            class="mt-3 flex min-h-11 items-center justify-between rounded-2xl bg-white/10 px-4 text-sm font-semibold"
+          >
+            <span><.icon name="hero-phone" class="mr-2 inline size-4 text-brand-cyan" /> Call driver</span>
+            <span class="tabular-nums text-white/75">{@driver_contact.phone}</span>
+          </a>
+
+          <a
+            :if={@driver_contact.pochi_phone}
+            href={"tel:" <> @driver_contact.pochi_phone}
+            class="mt-2 flex min-h-11 items-center justify-between rounded-2xl bg-white/10 px-4 text-sm font-semibold"
+          >
+            <span><.icon name="hero-banknotes" class="mr-2 inline size-4 text-brand-cyan" />
+            Lipa na Pochi</span>
+            <span class="tabular-nums text-white/75">{@driver_contact.pochi_phone}</span>
+          </a>
+
+          <p class="mt-3 text-xs leading-relaxed text-white/70">
+            Your booking fee is already paid to Vroom. Off-platform fuel arrangements are between you and the driver.
+            <a href="/terms" class="font-semibold text-brand-cyan underline underline-offset-2">Terms &amp; Conditions</a>
+            apply.
+          </p>
+        </div>
+
+        <div
+          :if={@receipt && @role == :traveler}
+          id="green-receipt"
+          class="mt-4 rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200"
+        >
+          <p class="flex items-center gap-2 font-display text-lg font-extrabold text-emerald-800">
+            <.icon name="hero-check-badge" class="size-5" /> Green receipt
+          </p>
+
+          <p class="mt-1 font-display text-base font-bold text-emerald-900">Awesome commute!</p>
+
+          <p class="mt-2 text-sm text-emerald-800">
+            You saved <span class="font-bold">{@receipt.co2} kg of CO2</span>
+            on {@receipt.origin} -> {@receipt.destination}.
+          </p>
 
           <div id="eco-share" phx-hook="EcoShare" data-share-text={@receipt.share_text} class="mt-3">
             <button
               type="button"
-              data-share
-              class="min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white shadow-sm transition active:scale-[0.98]"
+              class="min-h-11 w-full rounded-full bg-emerald-600 text-sm font-bold text-white"
             >
               Share my eco-impact
             </button>
           </div>
-
-          <p class="mt-2 text-center text-[10px] leading-relaxed text-muted">
-            Total lifetime: {Decimal.round(@receipt.total_kg, 1)} kg CO₂ saved · 20 kg = 1 Karura tree
-          </p>
         </div>
 
         <div
-          :if={@booking.status == :in_transit}
-          class="mt-4 rounded-3xl bg-app-mist p-4 text-sm ring-1 ring-slate-100"
-        >
-          <p class="font-display text-sm font-bold text-brand-slate">On the road</p>
-          <p class="mt-1 text-xs text-muted">
-            Pay {VirtualStageWeb.ViewModels.money(@fuel_total)} KES to {@driver_view.name} with
-            Lipa na Pochi. Vroom never holds the fuel money.
-          </p>
-          <button
-            :if={@role == :driver}
-            type="button"
-            phx-click="complete"
-            class="mt-3 min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
-          >
-            Mark ride complete
-          </button>
-        </div>
-
-        <div
-          :if={@booking.status == :completed and !@rated?}
+          :if={@booking.status == :completed && @role == :traveler && !@rated?}
           class="mt-4 rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100"
         >
           <p class="font-display text-sm font-bold text-brand-slate">
-            How was the ride with {if @role == :driver,
-              do: @traveler_view.name,
-              else: @driver_view.name}?
+            How was the ride with {@driver_view.name}?
           </p>
+
           <form id="rating-form" phx-submit="rate" class="mt-2 space-y-3">
             <div class="flex justify-center gap-1.5">
               <button
@@ -905,14 +1141,12 @@ defmodule VirtualStageWeb.RideLive.Active do
                 type="button"
                 phx-click="rate_star"
                 phx-value-rating={star}
-                class={[
-                  "grid size-11 place-items-center rounded-full transition",
-                  (star <= @rating && "bg-amber-100 text-amber-500") || "bg-white text-slate-300"
-                ]}
+                class="size-10 rounded-full bg-white text-lg text-amber-500 ring-1 ring-slate-200"
               >
-                <.icon name="hero-star" class="size-6" />
+                {star}
               </button>
             </div>
+
             <input
               type="text"
               name="comment"
@@ -920,6 +1154,7 @@ defmodule VirtualStageWeb.RideLive.Active do
               class="min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-brand-slate focus:border-brand-cyan focus:ring-0"
             />
             <p :if={@rating_error} class="text-xs font-semibold text-rose-600">{@rating_error}</p>
+
             <button
               type="submit"
               class="min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
@@ -929,20 +1164,9 @@ defmodule VirtualStageWeb.RideLive.Active do
           </form>
         </div>
 
-        <div
-          :if={@booking.status == :declined}
-          class="mt-4 rounded-3xl bg-rose-50 p-4 text-sm text-rose-700 ring-1 ring-rose-200"
-        >
-          This match was declined. Any stage fee paid has been refunded automatically.
-        </div>
+        <div :if={@booking.status in [:accepted, :in_transit, :completed]} class="mt-6">
+          <h2 class="font-display text-base font-bold text-brand-slate">Ride chat</h2>
 
-        <div :if={@chat_open?} class="mt-6">
-          <div class="flex items-center justify-between">
-            <h2 class="font-display text-base font-bold text-brand-slate">Ride chat</h2>
-            <span class="rounded-full bg-brand-cyan-soft px-2 py-1 text-[11px] font-semibold text-brand-cyan-deep">
-              AI guarded
-            </span>
-          </div>
           <p class="mt-1 text-xs text-muted">
             Phone and Pochi numbers are hidden until the PIN is verified.
           </p>
@@ -953,18 +1177,14 @@ defmodule VirtualStageWeb.RideLive.Active do
             phx-hook="ChatScroll"
             class="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100"
           >
-            <div :for={{id, message} <- @streams.messages} id={id}>
-              <PC.chat_bubble
-                from={
-                  cond do
-                    message.sender_id == @user.id -> :traveler
-                    String.starts_with?(message.content, "Suggested meetup") -> :ai
-                    true -> :driver
-                  end
-                }
-                text={message.content}
-                at={VirtualStageWeb.ViewModels.time_hhmm(message.inserted_at)}
-              />
+            <div
+              :for={{id, message} <- @streams.messages}
+              id={id}
+              class="rounded-2xl bg-white px-3 py-2 text-xs text-brand-slate ring-1 ring-slate-100"
+            >
+              <p class="text-[10px] font-semibold text-muted">{message.sender_id}</p>
+
+              <p class="mt-0.5">{message.content}</p>
             </div>
           </div>
 
@@ -972,12 +1192,10 @@ defmodule VirtualStageWeb.RideLive.Active do
             <input
               type="text"
               name="content"
-              placeholder={
-                "Message your " <> if(@role == :driver, do: "traveler", else: "driver")
-              }
+              placeholder={"Message #{if @role == :driver, do: @traveler_view.name, else: @driver_view.name}"}
               autocomplete="off"
-              class="min-h-11 w-full rounded-full border border-slate-200 bg-white px-4 text-sm text-brand-slate focus:border-brand-cyan focus:ring-0"
               required
+              class="min-h-11 w-full rounded-full border border-slate-200 bg-white px-4 text-sm text-brand-slate focus:border-brand-cyan focus:ring-0"
             />
             <button
               type="submit"
@@ -987,33 +1205,8 @@ defmodule VirtualStageWeb.RideLive.Active do
               <.icon name="hero-paper-airplane" class="size-5" />
             </button>
           </form>
-          <p :if={@chat_error} class="mt-1 text-xs font-semibold text-rose-600">{@chat_error}</p>
-        </div>
-
-        <div class="mt-6 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
-          <p class="flex items-center gap-2 text-xs font-semibold text-brand-slate">
-            <.icon name="hero-map-pin" class="size-4 text-brand-cyan-deep" /> Stage
-          </p>
-          <p class="mt-1 text-sm font-semibold text-brand-slate">{@booking.trip.origin_name}</p>
-          <p class="text-xs text-muted">
-            {VirtualStage.RouteCatalog.safe_landmarks(
-              @booking.trip.origin_name,
-              @booking.trip.destination_name
-            )
-            |> List.first()}
-          </p>
         </div>
       </div>
-
-      <div
-        :if={@role == :driver and @booking.status in [:accepted, :in_transit]}
-        id="geo-share"
-        phx-hook="GeoShare"
-        data-interval-ms="10000"
-        class="hidden"
-      >
-      </div>
-
       <PC.bottom_nav active={:ride} role={@role} ride_href={"/rides/#{@booking.id}"} />
     </div>
     """
