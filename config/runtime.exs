@@ -162,6 +162,14 @@ if config_env() == :prod do
 
   host = System.get_env("PHX_HOST") || "example.com"
 
+  # Render serves the app on both its generated hostname and the custom domain.
+  # The LiveView socket checks the browser Origin, so both must be allowed or
+  # pages opened via the Render URL load but every phx-submit/phx-click is dead.
+  render_host =
+    System.get_env("RENDER_EXTERNAL_HOSTNAME") || "vroom-app-5ozw.onrender.com"
+
+  check_origins = ["https://#{host}", "https://#{render_host}"]
+
   # PHX_BIND=ipv4 binds 0.0.0.0 (useful for Docker/port-forwarding and local
   # 127.0.0.1 access); the default is the IPv6 "all interfaces" address used by
   # Fly.io-style deployments. A literal IPv4 address can also be supplied.
@@ -176,6 +184,7 @@ if config_env() == :prod do
 
   config :virtual_stage, VirtualStageWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
+    check_origin: check_origins,
     http: [
       # Set PHX_BIND=ipv4 for 0.0.0.0, or a literal IPv4 address for a specific
       # interface. See https://bandit.hexdocs.pm/Bandit.html#t:options/0
