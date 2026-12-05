@@ -21,7 +21,7 @@ ENV MIX_ENV=prod \
     LANG=C.UTF-8
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends build-essential git ca-certificates curl && \
+    apt-get install -y --no-install-recommends build-essential git ca-certificates curl nodejs npm && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -36,6 +36,8 @@ COPY lib lib
 COPY priv priv
 COPY assets assets
 COPY rel rel
+
+RUN npm ci --prefix assets
 
 RUN mix deps.compile
 RUN mix compile
