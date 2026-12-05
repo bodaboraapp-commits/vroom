@@ -53,6 +53,14 @@ defmodule VirtualStageWeb.WalletLive.Index do
       {:error, :minimum_topup} ->
         {:noreply, assign(socket, :error, "Minimum top up is KES 10.")}
 
+      {:error, :payments_not_configured} ->
+        {:noreply,
+         assign(
+           socket,
+           :error,
+           "M-Pesa is not configured on this deployment. Add Daraja credentials first."
+         )}
+
       {:error, _} ->
         {:noreply, assign(socket, :error, "Could not start the M-Pesa top up.")}
     end
@@ -76,25 +84,6 @@ defmodule VirtualStageWeb.WalletLive.Index do
 
       _ ->
         {:noreply, assign(socket, :error, "No confirmation yet. Check your phone.")}
-    end
-  end
-
-  def handle_event("simulate_mpesa", _params, socket) do
-    if socket.assigns.payment_demo do
-      case socket.assigns.checkout &&
-             Billing.simulate_checkout(socket.assigns.checkout.checkout_request_id) do
-        {:ok, _} ->
-          {:noreply,
-           socket
-           |> assign(:checkout, nil)
-           |> reload()
-           |> put_flash(:info, "Payment received. Your wallet is updated.")}
-
-        _ ->
-          {:noreply, assign(socket, :error, "Could not confirm the payment.")}
-      end
-    else
-      {:noreply, assign(socket, :error, "Payment simulation is disabled in production.")}
     end
   end
 
@@ -134,8 +123,10 @@ defmodule VirtualStageWeb.WalletLive.Index do
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">Wallet</p>
+
             <h1 class="mt-1 font-display text-2xl font-extrabold">Your stage balance</h1>
           </div>
+
           <.link navigate="/settings" class="grid size-11 place-items-center rounded-full bg-white/20">
             <.icon name="hero-cog-6-tooth" class="size-5" />
           </.link>
@@ -145,18 +136,23 @@ defmodule VirtualStageWeb.WalletLive.Index do
           <p class="text-xs font-semibold tracking-[0.14em] text-white/70 uppercase">
             Available balance
           </p>
+
           <p class="mt-1 font-display text-4xl font-extrabold tabular-nums tracking-tight">
             KES {@summary.balance}
           </p>
+
           <div class="mt-4 grid grid-cols-2 gap-2">
             <div class="rounded-2xl bg-white/15 px-3 py-2.5">
               <p class="text-xs text-white/70">Free traveler swipes</p>
+
               <p class="font-display text-xl font-bold tabular-nums">
                 {@summary.free_traveler_credits}
               </p>
             </div>
+
             <div class="rounded-2xl bg-white/15 px-3 py-2.5">
               <p class="text-xs text-white/70">Free driver matches</p>
+
               <p class="font-display text-xl font-bold tabular-nums">
                 {@summary.free_driver_credits}
               </p>
@@ -170,14 +166,16 @@ defmodule VirtualStageWeb.WalletLive.Index do
           <div class="flex items-center justify-between">
             <div>
               <p class="font-display text-sm font-bold text-brand-slate">Top up with M-Pesa</p>
+
               <p class="text-xs text-muted">
                 {if @payments_live?,
                   do: "Stage fee balance, refunds and promos only.",
-                  else: "Sandbox simulator — no real STK is sent."}
+                  else: "M-Pesa is not configured in this environment."}
               </p>
             </div>
+
             <PC.status_pill
-              label={if @payments_live?, do: "Lipa na M-Pesa", else: "Simulator"}
+              label={if @payments_live?, do: "Lipa na M-Pesa", else: "Not configured"}
               tone={if @payments_live?, do: :cyan, else: :warning}
             />
           </div>
@@ -207,10 +205,9 @@ defmodule VirtualStageWeb.WalletLive.Index do
               step="10"
               class="min-h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
             />
-
             <button
               type="submit"
-              phx-disable-with="Sending STK push…"
+              phx-disable-with="Sending STK pushÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦"
               class="min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white shadow-md"
             >
               Send STK push
@@ -222,28 +219,17 @@ defmodule VirtualStageWeb.WalletLive.Index do
               STK push sent to <span class="font-semibold text-brand-slate">{@user.phone_number}</span>.
               Enter your M-Pesa PIN on your phone.
             </p>
+
             <div class="mt-2 flex gap-2">
               <button
                 type="button"
                 phx-click="check_mpesa"
-                phx-disable-with="Checking…"
+                phx-disable-with="CheckingÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦"
                 class="min-h-11 flex-1 rounded-full bg-app-mist py-2.5 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
               >
                 Check status
               </button>
-              <button
-                :if={@payment_demo}
-                type="button"
-                phx-click="simulate_mpesa"
-                phx-disable-with="Confirming…"
-                class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
-              >
-                Simulate confirmation
-              </button>
             </div>
-            <p :if={@payment_demo} class="mt-2 text-[10px] text-muted">
-              Simulator is development-only.
-            </p>
           </div>
 
           <p :if={@error} class="mt-2 text-xs font-semibold text-rose-600">{@error}</p>
@@ -251,19 +237,25 @@ defmodule VirtualStageWeb.WalletLive.Index do
 
         <section class="mt-5">
           <h2 class="font-display text-base font-bold text-brand-slate">Stage fee</h2>
+
           <div class="mt-2 flex gap-2">
             <div class="flex-1 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100">
               <p class="text-xs text-muted">Traveler</p>
+
               <p class="font-display text-lg font-bold text-brand-slate">
                 KES {@settings.traveler_stage_fee_kes}
               </p>
+
               <p class="text-[11px] text-muted">per seat, paid once on match</p>
             </div>
+
             <div class="flex-1 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100">
               <p class="text-xs text-muted">Driver</p>
+
               <p class="font-display text-lg font-bold text-brand-slate">
                 KES {@settings.driver_stage_fee_kes}
               </p>
+
               <p class="text-[11px] text-muted">only when accepting a match</p>
             </div>
           </div>
@@ -275,31 +267,42 @@ defmodule VirtualStageWeb.WalletLive.Index do
         >
           <div class="flex items-center justify-between gap-2">
             <h2 class="font-display text-base font-bold text-brand-slate">Eco-impact</h2>
+
             <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-              🌱 {Decimal.round(@impact.co2_saved_kg, 1)} kg CO₂
+              ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã¢â‚¬â„¢Ãƒâ€šÃ‚Â± {Decimal.round(@impact.co2_saved_kg, 1)} kg COÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡
             </span>
           </div>
 
           <div class="mt-3 grid grid-cols-3 gap-2">
             <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
-              <p class="text-[10px] font-semibold text-muted">CO₂ saved</p>
+              <p class="text-[10px] font-semibold text-muted">
+                COÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ saved
+              </p>
+
               <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
                 {Decimal.round(@impact.co2_saved_kg, 1)}
               </p>
+
               <p class="text-[10px] text-muted">kg</p>
             </div>
+
             <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
               <p class="text-[10px] font-semibold text-muted">Karura trees</p>
+
               <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
                 {@impact.trees_equivalent}
               </p>
+
               <p class="text-[10px] text-muted">equivalents</p>
             </div>
+
             <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
               <p class="text-[10px] font-semibold text-muted">Fuel saved</p>
+
               <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
                 {@impact.fuel_liters_saved}
               </p>
+
               <p class="text-[10px] text-muted">litres</p>
             </div>
           </div>
@@ -307,8 +310,9 @@ defmodule VirtualStageWeb.WalletLive.Index do
           <div class="mt-3">
             <div class="flex items-center justify-between text-[11px] text-muted">
               <span class="font-semibold text-brand-slate">Next Karura tree</span>
-              <span>{@impact.kg_to_next_tree} kg to go · {@impact.next_tree_kg} kg target</span>
+              <span>{@impact.kg_to_next_tree} kg to go ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {@impact.next_tree_kg} kg target</span>
             </div>
+
             <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white ring-1 ring-brand-cyan/15">
               <div
                 class="h-full rounded-full bg-brand-cyan transition-all"
@@ -316,8 +320,9 @@ defmodule VirtualStageWeb.WalletLive.Index do
               >
               </div>
             </div>
+
             <p class="mt-1 text-[10px] text-muted">
-              {@impact.cars_off_road} solo car(s) removed · 20 kg CO₂ saved = 1 Karura tree equivalent
+              {@impact.cars_off_road} solo car(s) removed ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· 20 kg COÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ saved = 1 Karura tree equivalent
             </p>
           </div>
         </section>
@@ -341,12 +346,14 @@ defmodule VirtualStageWeb.WalletLive.Index do
                 <p class="text-sm font-semibold text-brand-slate">
                   {transaction.description || label_for(transaction.type)}
                 </p>
+
                 <p class="text-xs text-muted">
-                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} · {VirtualStageWeb.ViewModels.time_hhmm(
+                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {VirtualStageWeb.ViewModels.time_hhmm(
                     transaction.inserted_at
                   )}
                 </p>
               </div>
+
               <p class={[
                 "font-display text-sm font-bold tabular-nums",
                 (Decimal.negative?(transaction.amount_kes) && "text-rose-600") || "text-emerald-600"
@@ -357,7 +364,6 @@ defmodule VirtualStageWeb.WalletLive.Index do
           </div>
         </section>
       </div>
-
       <PC.bottom_nav active={:wallet} role={@role} />
     </div>
     """

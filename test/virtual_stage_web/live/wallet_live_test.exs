@@ -3,7 +3,10 @@ defmodule VirtualStageWeb.WalletLiveTest do
 
   import Phoenix.LiveViewTest
 
+  import Ecto.Query
+
   alias VirtualStage.{Billing, Fixtures, Repo}
+  alias VirtualStage.Billing.MpesaCheckoutRequest
 
   setup do
     Fixtures.settings!()
@@ -32,10 +35,19 @@ defmodule VirtualStageWeb.WalletLiveTest do
       |> form("#topup-form", %{amount: "500"})
       |> render_submit()
 
-    assert html =~ "Simulate confirmation"
+    assert html =~ "Enter your M-Pesa PIN"
 
-    html = render_click(view, "simulate_mpesa")
-    assert html =~ "Payment received"
+    checkout =
+      Repo.one!(
+        from c in MpesaCheckoutRequest,
+          where: c.user_id == ^user.id,
+          order_by: [desc: c.inserted_at],
+          limit: 1
+      )
+
+    assert {:ok, _} = Billing.confirm_checkout(checkout.checkout_request_id, "TEST123")
+
+    html = render(view)
     assert html =~ "600.00"
 
     assert Decimal.equal?(

@@ -321,12 +321,14 @@ defmodule VirtualStageWeb.RideLive.Active do
       booking ->
         {:ok, mounted} = mount_booking(socket, user, booking)
 
-        {:ok,
-         Phoenix.Component.assign(mounted, :chip, status_chip(booking.status))
-         |> Phoenix.Component.assign(
-           :pending_phone,
-           mounted.assigns.booking.payment_phone || mounted.assigns.user.phone_number
-         )}
+        mounted =
+          Phoenix.Component.assign(mounted, :chip, status_chip(booking.status))
+          |> Phoenix.Component.assign(
+            :pending_phone,
+            mounted.assigns.booking.payment_phone || mounted.assigns.user.phone_number
+          )
+
+        {:ok, mounted}
     end
   end
 
@@ -604,27 +606,6 @@ defmodule VirtualStageWeb.RideLive.Active do
     {:noreply, Phoenix.LiveView.push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
   end
 
-  def handle_event("simulate_payment", _params, socket) do
-    case socket.assigns.booking.mpesa_checkout_request_id do
-      nil ->
-        {:noreply, put_flash(socket, :error, "No M-Pesa checkout is attached to this booking.")}
-
-      checkout_id ->
-        case Billing.simulate_checkout(checkout_id) do
-          {:ok, _result} ->
-            socket = reload(socket)
-
-            if socket.assigns.booking.status == :pending_driver,
-              do: schedule_tick(socket.assigns.booking)
-
-            {:noreply, put_flash(socket, :info, "M-Pesa payment confirmed. Booking confirmed.")}
-
-          {:error, _reason} ->
-            {:noreply, put_flash(socket, :error, "Could not confirm this M-Pesa payment.")}
-        end
-    end
-  end
-
   def handle_event("check_mpesa", _params, socket) do
     socket = reload(socket)
 
@@ -789,8 +770,7 @@ defmodule VirtualStageWeb.RideLive.Active do
             <p class="mt-3 font-display text-xl font-extrabold text-slate-900">Check your phone</p>
 
             <p class="mt-1 text-sm leading-relaxed text-brand-slate">
-              Safaricom sent an STK push to <span class="font-bold text-slate-900">{@pending_phone}</span>.
-              Enter your M-Pesa PIN to confirm the
+              Safaricom sent an STK push to <span class="font-bold text-slate-900">{@pending_phone}</span>. Enter your M-Pesa PIN to confirm the
               <span class="font-bold text-slate-900">{VirtualStageWeb.ViewModels.money(
                 @booking.traveler_fee_paid_kes
               )}</span>
@@ -820,18 +800,6 @@ defmodule VirtualStageWeb.RideLive.Active do
               <.icon name="hero-arrow-path" class="size-4 animate-spin text-brand-cyan" />
               Waiting for M-Pesa confirmation
             </div>
-          </div>
-
-          <div class="border-t border-brand-cyan/20 bg-white/60 p-4">
-            <button
-              :if={@payment_demo}
-              type="button"
-              phx-click="simulate_payment"
-              phx-disable-with="Confirming..."
-              class="min-h-11 w-full rounded-full bg-callout-navy py-2.5 text-xs font-bold text-white"
-            >
-              Simulate M-Pesa confirmation
-            </button>
 
             <form
               id="stk-resend-form"
@@ -870,7 +838,7 @@ defmodule VirtualStageWeb.RideLive.Active do
             </button>
 
             <p class="mt-1.5 text-center text-[10px] text-muted">
-              Demo only. In production this updates when Safaricom confirms the STK push.
+              This page updates when Safaricom confirms the STK push.
             </p>
           </div>
         </div>

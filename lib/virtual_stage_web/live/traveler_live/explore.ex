@@ -337,6 +337,14 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             {:noreply,
              put_flash(socket, :error, "You already have an active booking on this stage.")}
 
+          {:error, {:payment_start_failed, :payments_not_configured}} ->
+            {:noreply,
+             assign(socket, :payment, %{
+               socket.assigns.payment
+               | error:
+                   "M-Pesa is not configured on this deployment. Choose a free credit or pay from your wallet."
+             })}
+
           {:error, _reason} ->
             {:noreply,
              assign(socket, :payment, %{
@@ -358,32 +366,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "Could not start the M-Pesa top up.")}
-    end
-  end
-
-  def handle_event("simulate_mpesa", _params, socket) do
-    if socket.assigns.payment_demo do
-      checkout = socket.assigns.topup[:checkout]
-
-      if checkout do
-        case Billing.simulate_checkout(checkout.checkout_request_id) do
-          {:ok, _} ->
-            {:noreply,
-             socket
-             |> assign(:topup, nil)
-             |> put_flash(
-               :info,
-               "Payment received. Your wallet is topped up — confirm the seat again."
-             )}
-
-          {:error, _} ->
-            {:noreply, put_flash(socket, :error, "Payment confirmation failed.")}
-        end
-      else
-        {:noreply, socket}
-      end
-    else
-      {:noreply, put_flash(socket, :error, "Payment simulation is disabled in production.")}
     end
   end
 
@@ -477,9 +459,14 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
   defp date_label(:tomorrow), do: "Tomorrow"
   defp date_label(:pick), do: "Pick date"
 
+  defp date_mode_label(:today), do: "Today"
+  defp date_mode_label(:tomorrow), do: "Tomorrow"
+  defp date_mode_label(_), do: "Pick a date"
+
   defp route_meta(cards) do
     count = length(cards)
-    "#{count} stage#{if count == 1, do: "", else: "s"} · AI sorted · 1,500 m pickup radius"
+
+    "#{count} stage#{if count == 1, do: "", else: "s"} - AI sorted - 1,500 m pickup radius"
   end
 
   defp ai_example(origin, destination, passengers, date_mode) do
@@ -655,10 +642,12 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">
               Karibu, {first_name(@user.full_name)}
             </p>
+
             <h1 class="mt-1 font-display text-2xl leading-tight font-extrabold">
               Where are we going today?
             </h1>
           </div>
+
           <.link
             navigate="/settings"
             class="grid size-11 shrink-0 place-items-center rounded-full bg-white/20 text-white"
@@ -675,7 +664,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             stages={@stages}
             meta={route_meta(@cards)}
           />
-
           <input
             :if={@date_mode == :pick}
             type="date"
@@ -699,15 +687,20 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               <span class="grid size-8 shrink-0 place-items-center rounded-full bg-white/15">
                 <.icon name="hero-calendar-days" class="size-4" />
               </span>
+
               <div class="min-w-0">
                 <p class="text-[11px] font-semibold tracking-[0.14em] text-white/65 uppercase">
-                  Date &amp; seats
+                  {date_mode_label(@date_mode)} &middot; {@passengers} seat{if @passengers > 1,
+                    do: "s"}
                 </p>
+
                 <p class="truncate text-sm font-semibold text-white">
-                  {date_mode_label(@date_mode)} · {@passengers} seat{if @passengers > 1, do: "s"}
+                  {date_mode_label(@date_mode)} - {@passengers} seat{if @passengers > 1,
+                    do: "s"}
                 </p>
               </div>
             </div>
+
             <.icon
               name="hero-chevron-down"
               class={[
@@ -723,13 +716,14 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             class="border-t border-white/15 px-3.5 pt-3 pb-3.5"
           >
             <PC.date_tabs date={@date_mode} />
-
             <div class="mt-3">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <p class="text-sm font-semibold text-white">Seats</p>
+
                   <p class="text-xs text-white/65">How many travelling?</p>
                 </div>
+
                 <button
                   type="button"
                   phx-click="toggle_women_only"
@@ -820,6 +814,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           >
             <.icon name="hero-sparkles" class="size-5" />
           </button>
+
           <button
             type="button"
             phx-click="open_help"
@@ -835,6 +830,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             Try:
             <span class="text-white/90">{ai_example(@origin, @destination, @passengers, @date_mode)}</span>
           </p>
+
           <button
             type="button"
             phx-click="use_ai_example"
@@ -854,6 +850,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             <p class="flex items-center gap-1.5 text-xs font-bold text-brand-cyan-deep">
               <.icon name="hero-sparkles" class="size-3.5" /> AI understood
             </p>
+
             <button
               type="button"
               phx-click="clear_ai"
@@ -862,16 +859,20 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               Clear
             </button>
           </div>
+
           <div class="mt-2 flex flex-wrap gap-1.5">
             <span class="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-brand-cyan/20">
-              {@ai_parsed.origin} → {@ai_parsed.destination}
+              {@ai_parsed.origin} -> {@ai_parsed.destination}
             </span>
+
             <span class="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-brand-cyan/20">
-              {@ai_parsed.date}<span :if={@ai_parsed.time}> · {@ai_parsed.time}</span>
+              {@ai_parsed.date}<span :if={@ai_parsed.time}> - {@ai_parsed.time}</span>
             </span>
+
             <span class="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-brand-cyan/20">
               {@ai_parsed.seats} seat{if @ai_parsed.seats == 1, do: "", else: "s"}
             </span>
+
             <span
               :if={@ai_parsed.women_only}
               class="inline-flex items-center rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200"
@@ -890,7 +891,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               <button
                 type="button"
                 phx-click="notify_me"
-                phx-disable-with="Saving…"
+                phx-disable-with="Saving..."
                 class="min-h-12 rounded-full bg-brand-slate px-5 text-sm font-semibold text-white"
               >
                 Notify me
@@ -922,7 +923,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             index={@deck_index + depth}
             total={length(@cards)}
           />
-
           <PC.trip_card
             trip={@current_card}
             position={:top}
@@ -930,7 +930,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             index={@deck_index}
             total={length(@cards)}
           />
-
           <div class="mt-3">
             <PC.deck_actions
               index={@deck_index}
@@ -963,11 +962,14 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               <p class="text-xs font-semibold tracking-[0.16em] text-muted uppercase">
                 Payment
               </p>
+
               <h2 class="mt-0.5 font-display text-xl font-bold text-brand-slate">
                 Pay your stage fee
               </h2>
+
               <p class="mt-1 text-xs text-muted">Your seat is held while you pay.</p>
             </div>
+
             <button
               type="button"
               phx-click="close_payment"
@@ -980,25 +982,29 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
           <div class="mt-5 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <div class="flex items-center justify-between gap-3 text-sm text-slate-600">
-              <span>Stage fee × {length(@payment.seats)}</span>
+              <span>Stage fee</span>
               <span class="font-semibold tabular-nums text-brand-slate">
                 {money(@payment.fee)} KES
               </span>
             </div>
+
             <div class="mt-2 flex items-center justify-between gap-3 text-sm text-slate-600">
               <span>Free credits</span>
               <span class="font-semibold text-brand-slate">{@payment.credits}</span>
             </div>
+
             <div class="mt-2 flex items-center justify-between gap-3 text-sm text-slate-600">
               <span>Wallet balance</span>
               <span class="font-semibold tabular-nums text-brand-slate">
                 {money(@payment.balance)} KES
               </span>
             </div>
+
             <div class="mt-3 flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 text-sm">
               <span class="font-semibold text-brand-slate">
                 {if @payment.method == :free_credit, do: "Covered by credit", else: "Total due now"}
               </span>
+
               <span class="font-display text-lg font-extrabold tabular-nums text-brand-slate">
                 {if @payment.method == :free_credit, do: "KES 0", else: "#{money(@payment.fee)} KES"}
               </span>
@@ -1032,15 +1038,18 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                     <span class="block text-sm font-bold text-brand-slate">
                       Free traveler credit
                     </span>
+
                     <span class="block text-[11px] text-muted">
-                      {@payment.credits} available · no cash needed
+                      {@payment.credits} available - no cash needed
                     </span>
                   </span>
                 </span>
+
                 <span class="flex items-center gap-1">
                   <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                     Best value
                   </span>
+
                   <span
                     :if={@payment.method == :free_credit}
                     class="grid size-5 place-items-center rounded-full bg-emerald-600 text-white"
@@ -1066,10 +1075,11 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                   <span>
                     <span class="block text-sm font-bold text-brand-slate">Vroom wallet</span>
                     <span class="block text-[11px] text-muted">
-                      Balance {money(@payment.balance)} KES · instant
+                      Balance {money(@payment.balance)} KES - instant
                     </span>
                   </span>
                 </span>
+
                 <span
                   :if={@payment.method == :wallet}
                   class="grid size-5 place-items-center rounded-full bg-brand-cyan text-white"
@@ -1094,11 +1104,12 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                     <span class="block text-sm font-bold text-brand-slate">M-Pesa</span>
                     <span class="block text-[11px] text-muted">
                       {if @payments_live?,
-                        do: "STK push to your phone · secure Lipa na M-Pesa",
-                        else: "Sandbox simulator · no real STK is sent"}
+                        do: "STK push to your phone - secure Lipa na M-Pesa",
+                        else: "M-Pesa is not configured on this demo"}
                     </span>
                   </span>
                 </span>
+
                 <span
                   :if={@payment.method == :mpesa}
                   class="grid size-5 place-items-center rounded-full bg-brand-cyan text-white"
@@ -1118,6 +1129,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             <label for="mpesa-phone" class="block text-[11px] font-semibold text-brand-slate">
               M-Pesa number
             </label>
+
             <input
               id="mpesa-phone"
               type="tel"
@@ -1138,7 +1150,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             type="button"
             phx-click="pay_stage_fee"
             phx-value-source={@payment.method}
-            phx-disable-with="Processing…"
+            phx-disable-with="Processing..."
             class={[
               "mt-5 min-h-12 w-full rounded-full px-4 text-sm font-bold text-white shadow-sm transition",
               @payment.method == :free_credit && "bg-emerald-600 hover:brightness-105",
@@ -1156,7 +1168,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               :mpesa ->
                 if @payments_live?,
                   do: "Send M-Pesa STK push",
-                  else: "Simulate M-Pesa payment"
+                  else: "Send M-Pesa STK push"
             end}
           </button>
 
@@ -1165,16 +1177,18 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
           >
             An M-Pesa STK push will be sent to <span class="font-semibold">{@payment.phone}</span>.
-            Enter your PIN on your phone. You only pay Vroom's stage fee here —
+            Enter your PIN on your phone. You only pay Vroom's stage fee here -
             the driver's fuel share is paid directly at the stage.
           </p>
+
           <p
             :if={@payment.method == :wallet}
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
           >
-            The stage fee is deducted instantly from your wallet. Your seat is confirmed
-            as soon as the payment clears — no STK push needed.
+            Your stage fee will be paid from your wallet
+            as soon as the payment clears - no STK push needed.
           </p>
+
           <p
             :if={@payment.method == :free_credit}
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
@@ -1199,34 +1213,20 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
       >
         <div class="w-full max-w-[430px] rounded-t-[32px] bg-white px-5 pt-5 pb-8 shadow-2xl">
           <h2 class="font-display text-xl font-bold text-brand-slate">Top up to join this stage</h2>
+
           <p class="mt-1 text-sm text-muted">
             Your wallet is short by <span class="font-semibold text-brand-slate">{@topup.shortfall} KES</span>.
-            Pay the stage fee with M-Pesa to confirm the seat.
+            Top up your wallet to cover the difference.
           </p>
 
           <div :if={!@topup[:checkout]} class="mt-4">
             <button
               type="button"
               phx-click="topup"
-              phx-disable-with="Sending STK push…"
+              phx-disable-with="Sending STK push..."
               class="min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white"
             >
               Send M-Pesa STK push
-            </button>
-          </div>
-
-          <div :if={@topup[:checkout]} class="mt-4 space-y-2">
-            <div class="rounded-2xl bg-app-mist p-3 text-xs text-muted">
-              STK push sent to {@user.phone_number}. In development use the
-              simulator button below (production uses the Daraja callback).
-            </div>
-            <button
-              type="button"
-              phx-click="simulate_mpesa"
-              phx-disable-with="Confirming…"
-              class="min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
-            >
-              Simulate M-Pesa confirmation
             </button>
           </div>
 
@@ -1257,8 +1257,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <PC.support_headset_icon class="size-5" />
               </span>
+
               <h2 class="font-display text-lg font-bold text-brand-slate">How matching works</h2>
             </div>
+
             <button
               type="button"
               phx-click="close_help"
@@ -1270,10 +1272,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           </div>
 
           <p class="mt-4 text-sm leading-relaxed text-slate-600">
-            Swipe right to pick a seat. Your stage fee is held as platform credit,
-            and you only pay the driver's fuel share directly at the stage after
+            Swipe right to pick a seat. Your stage fee is shown before you pay,
             the 4 digit handshake PIN is verified.
           </p>
+
           <p class="mt-3 rounded-2xl bg-app-mist p-3 text-xs leading-relaxed text-brand-slate">
             Swipe left to pass a stage and the next best match comes forward. You
             can also tap the buttons below the card.
@@ -1294,8 +1296,4 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   @doc false
   def ai_search(assigns), do: assigns
-
-  defp date_mode_label(:today), do: "Today"
-  defp date_mode_label(:tomorrow), do: "Tomorrow"
-  defp date_mode_label(:pick), do: "Pick a date"
 end

@@ -18,12 +18,16 @@ defmodule VirtualStage.Services.Payments do
             ) :: {:ok, checkout()} | {:error, term()}
 
   def stk_push(phone, amount, account_ref, description) do
-    module =
-      if VirtualStage.Integrations.payment_configured?(),
-        do: VirtualStage.Services.Payments.Daraja,
-        else: VirtualStage.Services.impl(:payments)
+    cond do
+      VirtualStage.Integrations.payment_configured?() ->
+        VirtualStage.Services.Payments.Daraja.stk_push(phone, amount, account_ref, description)
 
-    module.stk_push(phone, amount, account_ref, description)
+      Application.get_env(:virtual_stage, :environment) == :test ->
+        VirtualStage.Services.impl(:payments).stk_push(phone, amount, account_ref, description)
+
+      true ->
+        {:error, :payments_not_configured}
+    end
   end
 
   def format_kes(%Decimal{} = amount) do

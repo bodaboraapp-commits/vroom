@@ -78,36 +78,16 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
          |> assign(:topup, Map.put(socket.assigns.topup, :checkout, checkout))
          |> put_flash(:info, "STK push sent. Complete it and then retry the match.")}
 
+      {:error, :payments_not_configured} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           "M-Pesa is not configured on this deployment. Add Daraja credentials first."
+         )}
+
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "Could not start the M-Pesa top up.")}
-    end
-  end
-
-  def handle_event("simulate_mpesa", _params, socket) do
-    case socket.assigns.topup[:checkout] do
-      nil ->
-        {:noreply, socket}
-
-      checkout ->
-        case Billing.simulate_checkout(checkout.checkout_request_id) do
-          {:ok, _} ->
-            booking_id = socket.assigns.pending_accept
-
-            socket =
-              socket
-              |> assign(:topup, nil)
-              |> reload()
-              |> put_flash(:info, "Wallet topped up. Retrying the match…")
-
-            if booking_id do
-              handle_event("accept", %{"booking-id" => booking_id}, socket)
-            else
-              {:noreply, socket}
-            end
-
-          {:error, _} ->
-            {:noreply, put_flash(socket, :error, "Payment confirmation failed.")}
-        end
     end
   end
 
@@ -178,10 +158,12 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">
               Driver console
             </p>
+
             <h1 class="mt-1 font-display text-2xl font-extrabold">
               {first_name(@user.full_name)}'s stages
             </h1>
           </div>
+
           <.link
             navigate={setup_path(@user)}
             class="rounded-full bg-white px-3 py-2 text-xs font-bold text-brand-cyan-deep"
@@ -193,14 +175,19 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         <div class="mt-4 grid grid-cols-3 gap-2">
           <div class="rounded-2xl bg-white/15 px-3 py-2.5">
             <p class="text-xs text-white/70">Wallet</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@wallet} KES</p>
           </div>
+
           <div class="rounded-2xl bg-white/15 px-3 py-2.5">
             <p class="text-xs text-white/70">Free matches</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@credits}</p>
           </div>
+
           <div class="rounded-2xl bg-white/15 px-3 py-2.5">
             <p class="text-xs text-white/70">Completed</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@completed_count}</p>
           </div>
         </div>
@@ -228,6 +215,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         <section>
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold text-brand-slate">Match requests</h2>
+
             <span class="rounded-full bg-brand-cyan-soft px-2.5 py-1 text-xs font-semibold text-brand-cyan-deep">
               {length(@pending)} waiting
             </span>
@@ -256,14 +244,17 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                     <p class="font-display text-sm font-bold text-brand-slate">
                       {booking.traveler.full_name}
                     </p>
+
                     <p class="text-xs text-muted">
-                      {booking.seats_booked} seat(s) · {Enum.join(booking.selected_seats, ", ")}
+                      {booking.seats_booked} seat(s) Ã‚Â· {Enum.join(booking.selected_seats, ", ")}
                     </p>
+
                     <p class="mt-0.5 text-xs text-muted">
-                      {booking.trip.origin_name} → {booking.trip.destination_name}
+                      {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name}
                     </p>
                   </div>
                 </div>
+
                 <p class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
                   {VirtualStageWeb.ViewModels.time_hhmm(booking.trip.departure_time)}
                 </p>
@@ -274,11 +265,12 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   type="button"
                   phx-click="accept"
                   phx-value-booking-id={booking.id}
-                  phx-disable-with="Accepting…"
+                  phx-disable-with="AcceptingÃ¢â‚¬Â¦"
                   class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
                 >
-                  Accept · {Billing.driver_fee()} KES fee
+                  Accept Ã‚Â· {Billing.driver_fee()} KES fee
                 </button>
+
                 <button
                   type="button"
                   phx-click="decline"
@@ -312,8 +304,9 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 <p class="font-display text-sm font-bold text-brand-slate">
                   {booking.traveler.full_name}
                 </p>
+
                 <p class="text-xs text-muted">
-                  {booking.trip.origin_name} → {booking.trip.destination_name} · {status_label(
+                  {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name} Ã‚Â· {status_label(
                     booking.status
                   )}
                 </p>
@@ -341,12 +334,14 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
               <div class="flex items-start justify-between">
                 <div>
                   <p class="font-display text-sm font-bold text-brand-slate">
-                    {trip.origin_name} → {trip.destination_name}
+                    {trip.origin_name} Ã¢â€ â€™ {trip.destination_name}
                   </p>
+
                   <p class="text-xs text-muted">
-                    {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} · {trip.available_seats}/{trip.total_seats} seats open
+                    {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} Ã‚Â· {trip.available_seats}/{trip.total_seats} seats open
                   </p>
                 </div>
+
                 <span class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
                   {trip.status}
                 </span>
@@ -367,6 +362,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
       >
         <div class="w-full max-w-[430px] rounded-t-[32px] bg-white px-5 pt-5 pb-8 shadow-2xl">
           <h2 class="font-display text-xl font-bold text-brand-slate">Cover the driver stage fee</h2>
+
           <p class="mt-1 text-sm text-muted">
             Your wallet is short by <span class="font-semibold text-brand-slate">{@topup.shortfall} KES</span>.
             Top up with M-Pesa to accept this match.
@@ -376,19 +372,10 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             :if={!@topup[:checkout]}
             type="button"
             phx-click="topup"
-            phx-disable-with="Sending STK push…"
+            phx-disable-with="Sending STK pushÃ¢â‚¬Â¦"
             class="mt-4 min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white"
           >
             Send M-Pesa STK push
-          </button>
-
-          <button
-            :if={@topup[:checkout]}
-            type="button"
-            phx-click="simulate_mpesa"
-            class="mt-4 min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white"
-          >
-            Simulate M-Pesa confirmation
           </button>
 
           <button
@@ -401,7 +388,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
           </button>
         </div>
       </div>
-
       <PC.bottom_nav active={:drive} role={@role} />
     </div>
     """
