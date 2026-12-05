@@ -78,8 +78,8 @@ defmodule VirtualStageWeb.RideLiveTest do
     {:ok, {:awaiting_payment, booking, _checkout}} =
       Transit.request_booking(traveler, trip.id, params)
 
-    # The checkout is always registered against the traveler's own phone.
-    assert booking.payment_phone == traveler.phone_number
+    # The payer number is editable; this one is different from the traveler's.
+    assert booking.payment_phone == "+254711000999"
 
     {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
@@ -87,9 +87,7 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ "Enter your M-Pesa PIN"
     assert html =~ "Waiting for Safaricom confirmation"
     assert html =~ "Waiting for M-Pesa confirmation"
-    # Stage fees always go to the traveler's own M-Pesa line, never a custom one.
-    assert html =~ traveler.phone_number
-    refute html =~ "+254711000999"
+    assert html =~ "+254711000999"
   end
 
   test "the traveler sees the driver's full contact details after acceptance",

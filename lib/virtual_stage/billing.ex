@@ -280,11 +280,18 @@ defmodule VirtualStage.Billing do
   def create_traveler_fee_checkout(
         %User{} = user,
         %VirtualStage.Transit.Booking{} = booking,
-        _phone \\ nil
+        phone \\ nil
       ) do
-    # Stage fees are always charged to the traveler's own M-Pesa line. In
-    # sandbox the amount is overridden to KES 1 inside the Daraja client.
-    phone = traveler_phone(booking, user)
+    # Default to the traveler's own line, but allow an explicitly supplied
+    # payer number (e.g. someone else paying the STK push). In sandbox the
+    # amount is overridden to KES 1 inside the Daraja client.
+    phone =
+      if is_binary(phone) and String.trim(phone) != "" do
+        phone
+      else
+        traveler_phone(booking, user)
+      end
+
     account_ref = "VS-" <> String.slice(booking.id, 0, 8)
 
     case Services.Payments.stk_push(

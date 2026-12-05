@@ -325,8 +325,8 @@ defmodule VirtualStageWeb.RideLive.Active do
           Phoenix.Component.assign(mounted, :chip, status_chip(booking.status))
           |> Phoenix.Component.assign(
             :pending_phone,
-            mounted.assigns.booking.traveler.phone_number ||
-              mounted.assigns.booking.payment_phone ||
+            mounted.assigns.booking.payment_phone ||
+              mounted.assigns.booking.traveler.phone_number ||
               mounted.assigns.user.phone_number
           )
 
@@ -641,28 +641,34 @@ defmodule VirtualStageWeb.RideLive.Active do
     end
   end
 
-  def handle_event("resend_stk", _params, socket) do
+  def handle_event("pending_phone", %{"phone" => phone}, socket) do
+    {:noreply, Phoenix.Component.assign(socket, :pending_phone, phone)}
+  end
+
+  def handle_event("resend_stk", %{"phone" => phone}, socket) do
+    phone = VirtualStage.Accounts.normalize_phone(phone)
     booking = socket.assigns.booking
 
-    phone =
-      booking.traveler.phone_number || booking.payment_phone || socket.assigns.user.phone_number
+    if VirtualStage.Accounts.valid_phone?(phone) do
+      case Billing.create_traveler_fee_checkout(socket.assigns.user, booking, phone) do
+        {:ok, checkout} ->
+          case Transit.update_pending_checkout(booking, checkout.checkout_request_id, phone) do
+            {:ok, _booking} ->
+              {:noreply,
+               socket
+               |> reload()
+               |> Phoenix.Component.assign(:pending_phone, phone)
+               |> put_flash(:info, "New STK push sent to #{phone}.")}
 
-    case Billing.create_traveler_fee_checkout(socket.assigns.user, booking) do
-      {:ok, checkout} ->
-        case Transit.update_pending_checkout(booking, checkout.checkout_request_id, phone) do
-          {:ok, _booking} ->
-            {:noreply,
-             socket
-             |> reload()
-             |> Phoenix.Component.assign(:pending_phone, phone)
-             |> put_flash(:info, "New STK push sent to #{phone}.")}
+            {:error, _} ->
+              {:noreply, put_flash(socket, :error, "Could not update the M-Pesa checkout.")}
+          end
 
-          {:error, _} ->
-            {:noreply, put_flash(socket, :error, "Could not update the M-Pesa checkout.")}
-        end
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not start a new STK push.")}
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not start a new STK push.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Enter a valid M-Pesa number.")}
     end
   end
 
@@ -820,18 +826,37 @@ defmodule VirtualStageWeb.RideLive.Active do
               Waiting for M-Pesa confirmation
             </div>
 
-            <button
-              type="button"
-              id="stk-resend-button"
-              phx-click="resend_stk"
-              phx-disable-with="Sending STK…"
-              class="mt-3 min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
+            <form
+              id="stk-resend-form"
+              phx-submit="resend_stk"
+              phx-change="pending_phone"
+              class="mt-3 space-y-2"
             >
-              Resend STK to {@pending_phone}
-            </button>
+              <label for="stk-phone" class="block text-[11px] font-semibold text-brand-slate">
+                M-Pesa number for this STK push
+              </label>
+
+              <input
+                id="stk-phone"
+                type="tel"
+                name="phone"
+                value={@pending_phone}
+                autocomplete="tel"
+                inputmode="tel"
+                class="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+              />
+
+              <button
+                type="submit"
+                phx-disable-with="Sending STK…"
+                class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
+              >
+                Resend STK to this number
+              </button>
+            </form>
 
             <p class="mt-1.5 text-center text-[10px] text-muted">
-              Stage fees are only sent to the traveler's M-Pesa number.
+              Defaults to the traveler's number - edit it if someone else is paying.
             </p>
 
             <button
