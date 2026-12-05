@@ -365,7 +365,7 @@ defmodule VirtualStage.Transit do
 
     case Repo.transaction(multi) do
       {:ok, %{final_booking: booking, payment: %{source: :mpesa_stk}}} ->
-        phone = params[:payment_phone] || traveler.phone_number
+        phone = traveler.phone_number
 
         case Billing.create_traveler_fee_checkout(traveler, booking, phone) do
           {:ok, checkout} ->
@@ -373,6 +373,7 @@ defmodule VirtualStage.Transit do
               booking
               |> Booking.changeset(%{
                 mpesa_checkout_request_id: checkout.checkout_request_id,
+                payment_phone: traveler.phone_number,
                 status: :pending_payment
               })
               |> Repo.update!()
@@ -439,7 +440,7 @@ defmodule VirtualStage.Transit do
       pickup_point: params[:pickup_point],
       dropoff_point: params[:dropoff_point],
       traveler_fee_paid_kes: fee,
-      payment_phone: params[:payment_phone],
+      payment_phone: traveler.phone_number,
       status: :pending_payment,
       live_share_token: Ecto.UUID.generate()
     })
@@ -456,7 +457,7 @@ defmodule VirtualStage.Transit do
       pickup_point: params[:pickup_point],
       dropoff_point: params[:dropoff_point],
       traveler_fee_paid_kes: fee,
-      payment_phone: params[:payment_phone],
+      payment_phone: traveler.phone_number,
       status: :pending_payment,
       pin_attempts: 0,
       pin_verified_at: nil,

@@ -25,11 +25,6 @@ defmodule VirtualStageWeb.WalletLive.Index do
      |> assign(:checkout, nil)
      |> assign(:amount, 500)
      |> assign(:error, nil)
-     |> assign(
-       :payment_demo,
-       Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
-         Application.get_env(:virtual_stage, :demo_mode, false)
-     )
      |> assign(:payments_live?, Integrations.payment_configured?())
      |> reload()}
   end
@@ -88,28 +83,6 @@ defmodule VirtualStageWeb.WalletLive.Index do
 
       _ ->
         {:noreply, assign(socket, :error, "No confirmation yet. Check your phone.")}
-    end
-  end
-
-  # Demo-only: confirms the pending checkout exactly like the Daraja webhook, so
-  # top-ups work on hosts where sandbox STK pushes never reach a real phone.
-  def handle_event("simulate_mpesa", _params, socket) do
-    if socket.assigns[:payment_demo] do
-      case socket.assigns.checkout &&
-             Billing.simulate_checkout(socket.assigns.checkout.checkout_request_id) do
-        {:ok, _} ->
-          {:noreply,
-           socket
-           |> assign(:checkout, nil)
-           |> assign(:error, nil)
-           |> reload()
-           |> put_flash(:info, "Demo payment confirmed. Your wallet is updated.")}
-
-        _ ->
-          {:noreply, assign(socket, :error, "Could not simulate the payment.")}
-      end
-    else
-      {:noreply, assign(socket, :error, "Payment simulation is disabled in production.")}
     end
   end
 
@@ -254,16 +227,6 @@ defmodule VirtualStageWeb.WalletLive.Index do
                 class="min-h-11 flex-1 rounded-full bg-app-mist py-2.5 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
               >
                 Check status
-              </button>
-
-              <button
-                :if={@payment_demo}
-                type="button"
-                id="simulate-mpesa-topup"
-                phx-click="simulate_mpesa"
-                class="min-h-11 flex-1 rounded-full bg-amber-100 py-2.5 text-xs font-bold text-amber-900 ring-1 ring-amber-200"
-              >
-                Simulate payment (demo)
               </button>
             </div>
           </div>

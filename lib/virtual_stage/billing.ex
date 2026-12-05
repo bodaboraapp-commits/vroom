@@ -565,14 +565,6 @@ defmodule VirtualStage.Billing do
     end
   end
 
-  @doc """
-  Dev-only helper used by the "simulate M-Pesa" button. Mirrors the Daraja
-  webhook so the full STK flow can be exercised without Safaricom credentials.
-  """
-  def simulate_checkout(checkout_request_id) do
-    confirm_checkout(checkout_request_id, "SIM" <> String.slice(checkout_request_id, -6, 6))
-  end
-
   def mark_request_status(request, status) do
     request
     |> Ecto.Changeset.change(status: status)

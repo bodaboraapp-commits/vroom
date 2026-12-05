@@ -83,7 +83,7 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert has_element?(view, "nav[data-role='traveler']")
   end
 
-  test "a traveler can send the M-Pesa STK push to another number", %{
+  test "a traveler's M-Pesa STK always goes to their own number", %{
     conn: conn,
     traveler: traveler,
     trip: trip
@@ -95,9 +95,10 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     render_click(view, "confirm_seats")
 
     render_click(view, "select_payment_method", %{"method" => "mpesa"})
-    assert has_element?(view, "#mpesa-phone-form #mpesa-phone")
 
-    render_change(view, "payment_phone", %{"mpesa_phone" => "+254 711 000 999"})
+    # No editable payer number: the traveler's own line is the only target.
+    refute has_element?(view, "#mpesa-phone-form")
+    assert has_element?(view, "#mpesa-traveler-number")
 
     assert {:error, {:live_redirect, %{to: "/rides/" <> _}}} =
              view
@@ -105,7 +106,7 @@ defmodule VirtualStageWeb.TravelerLiveTest do
              |> render_click()
 
     booking = Repo.one!(from b in VirtualStage.Transit.Booking, where: b.trip_id == ^trip.id)
-    assert booking.payment_phone == "+254711000999"
+    assert booking.payment_phone == traveler.phone_number
     assert booking.payment_source == :mpesa_stk
   end
 

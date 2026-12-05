@@ -78,6 +78,9 @@ defmodule VirtualStageWeb.RideLiveTest do
     {:ok, {:awaiting_payment, booking, _checkout}} =
       Transit.request_booking(traveler, trip.id, params)
 
+    # The checkout is always registered against the traveler's own phone.
+    assert booking.payment_phone == traveler.phone_number
+
     {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Check your phone"

@@ -6,7 +6,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, Billing, Integrations, RouteCatalog, Transit}
+  alias VirtualStage.{Billing, Integrations, RouteCatalog, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
   alias VirtualStageWeb.TravelerLive.SeatSelectorComponent
 
@@ -38,11 +38,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
      |> assign(:seat_error, nil)
      |> assign(:payment, nil)
      |> assign(:topup, nil)
-     |> assign(
-       :payment_demo,
-       Application.get_env(:virtual_stage, :environment) in [:dev, :test] or
-         Application.get_env(:virtual_stage, :demo_mode, false)
-     )
      |> assign(:payments_live?, Integrations.payment_configured?())
      |> assign(:show_help, false)
      |> assign(:search_options_open, false)
@@ -257,27 +252,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
     end
   end
 
-  def handle_event("payment_phone", %{"mpesa_phone" => phone}, socket) do
-    case socket.assigns.payment do
-      nil ->
-        {:noreply, socket}
-
-      payment ->
-        {:noreply, assign(socket, :payment, %{payment | phone: phone, error: nil})}
-    end
-  end
-
-  def handle_event("payment_phone", %{"value" => phone}, socket)
-      when is_binary(phone) do
-    case socket.assigns.payment do
-      nil ->
-        {:noreply, socket}
-
-      payment ->
-        {:noreply, assign(socket, :payment, %{payment | phone: phone, error: nil})}
-    end
-  end
-
   def handle_event("pay_stage_fee", %{"source" => source}, socket) do
     payment = socket.assigns.payment
 
@@ -292,7 +266,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           _ -> :auto
         end
 
-      phone = Accounts.normalize_phone(payment.phone || socket.assigns.user.phone_number)
+      # Stage fees always go to the traveler's registered M-Pesa line.
+      phone = socket.assigns.user.phone_number
 
       params = %{
         selected_seats: payment.seats,
@@ -302,56 +277,47 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
         payment_phone: phone
       }
 
-      if source == :mpesa and not Accounts.valid_phone?(phone) do
-        {:noreply,
-         assign(socket, :payment, %{
-           payment
-           | method: :mpesa,
-             error: "Enter a valid M-Pesa number, for example +254712345678."
-         })}
-      else
-        case Transit.request_booking(socket.assigns.user, payment.trip_id, params) do
-          {:ok, {:pending_driver, booking}} ->
-            {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
+      case Transit.request_booking(socket.assigns.user, payment.trip_id, params) do
+        {:ok, {:pending_driver, booking}} ->
+          {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
 
-          {:ok, {:awaiting_payment, booking, _checkout}} ->
-            {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
+        {:ok, {:awaiting_payment, booking, _checkout}} ->
+          {:noreply, push_navigate(socket, to: "/rides/#{booking.id}")}
 
-          {:error, {:insufficient_funds, _fee, _balance, :traveler}} ->
-            {:noreply,
-             assign(socket, :payment, %{
-               socket.assigns.payment
-               | error:
-                   "That payment method is not available right now. Try M-Pesa or top up your wallet."
-             })}
+        {:error, {:insufficient_funds, _fee, _balance, :traveler}} ->
+          {:noreply,
+           assign(socket, :payment, %{
+             socket.assigns.payment
+             | error:
+                 "That payment method is not available right now. Try M-Pesa or top up your wallet."
+           })}
 
-          {:error, :seat_taken} ->
-            {:noreply,
-             socket
-             |> assign(:seat_error, "That seat was just taken. Pick another.")
-             |> assign(:payment, nil)
-             |> assign(:selected_trip, reload_selected_trip(socket, payment.trip_id))
-             |> assign(:selected_seats, [])}
+        {:error, :seat_taken} ->
+          {:noreply,
+           socket
+           |> assign(:seat_error, "That seat was just taken. Pick another.")
+           |> assign(:payment, nil)
+           |> assign(:selected_trip, reload_selected_trip(socket, payment.trip_id))
+           |> assign(:selected_seats, [])}
 
-          {:error, :already_booked} ->
-            {:noreply,
-             put_flash(socket, :error, "You already have an active booking on this stage.")}
+        {:error, :already_booked} ->
+          {:noreply,
+           put_flash(socket, :error, "You already have an active booking on this stage.")}
 
-          {:error, {:payment_start_failed, :payments_not_configured}} ->
-            {:noreply,
-             assign(socket, :payment, %{
-               socket.assigns.payment
-               | error:
-                   "M-Pesa is not configured on this deployment. Choose a free credit or pay from your wallet."
-             })}
+        {:error, {:payment_start_failed, :payments_not_configured}} ->
+          {:noreply,
+           assign(socket, :payment, %{
+             socket.assigns.payment
+             | error:
+                 "M-Pesa is not configured on this deployment. Choose a free credit or pay from your wallet."
+           })}
 
-          {:error, _reason} ->
-            {:noreply,
-             assign(socket, :payment, %{
-               socket.assigns.payment
-               | error: "Could not complete the payment. Try again."
-             })}
-        end
+        {:error, _reason} ->
+          {:noreply,
+           assign(socket, :payment, %{
+             socket.assigns.payment
+             | error: "Could not complete the payment. Try again."
+           })}
       end
     end
   end
@@ -1120,31 +1086,19 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             </div>
           </div>
 
-          <form
+          <div
             :if={@payment.method == :mpesa}
-            id="mpesa-phone-form"
-            phx-change="payment_phone"
+            id="mpesa-traveler-number"
             class="mt-3 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100"
           >
-            <label for="mpesa-phone" class="block text-[11px] font-semibold text-brand-slate">
-              M-Pesa number
-            </label>
+            <p class="text-[11px] font-semibold text-brand-slate">M-Pesa number</p>
 
-            <input
-              id="mpesa-phone"
-              type="tel"
-              name="mpesa_phone"
-              value={@payment.phone}
-              phx-debounce="0"
-              autocomplete="tel"
-              inputmode="tel"
-              placeholder="+254 7XX XXX XXX"
-              class="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
-            />
+            <p class="mt-0.5 font-mono text-sm font-bold text-brand-slate">{@payment.phone}</p>
+
             <p class="mt-1 text-[11px] text-slate-500">
-              Use another number if someone else is paying the STK push. The STK goes to this exact number.
+              The STK push is always sent to your registered traveler number.
             </p>
-          </form>
+          </div>
 
           <button
             type="button"

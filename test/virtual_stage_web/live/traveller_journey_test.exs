@@ -191,7 +191,10 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     booking = Repo.one!(from(b in Booking, where: b.trip_id == ^trip.id))
 
     assert {:ok, _} =
-             VirtualStage.Billing.simulate_checkout(booking.mpesa_checkout_request_id)
+             VirtualStage.Billing.confirm_checkout(
+               booking.mpesa_checkout_request_id,
+               "TESTRECEIPT"
+             )
 
     booking = Repo.get!(Booking, booking.id)
     assert booking.status == :pending_driver
