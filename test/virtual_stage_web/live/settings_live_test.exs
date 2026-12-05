@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.SettingsLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias VirtualStage.Fixtures
+  alias VirtualStage.{Accounts, Fixtures, Verifications}
 
   defp sign_in(conn, user, role \\ "traveler") do
     conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => role})
@@ -53,6 +53,24 @@ defmodule VirtualStageWeb.SettingsLiveTest do
     assert render(view) =~ "Save vehicle"
     assert has_element?(view, "#settings-pochi")
     assert has_element?(view, "a[href='/auth/role?role=traveler']")
+  end
+
+  test "a driver can delete their verification data and is sent back to verification", %{
+    conn: conn
+  } do
+    %{driver: driver} = Fixtures.driver!()
+
+    {:ok, view, html} = live(sign_in(conn, driver, "driver"), "/settings")
+
+    assert html =~ "Delete verification data"
+    render_click(view, "ask_delete_data")
+    assert has_element?(view, "#confirm-delete-verification-data")
+
+    assert {:error, {:live_redirect, %{to: "/driver/verify"}}} =
+             render_click(view, "delete_verification_data")
+
+    assert Accounts.get_user(driver.id).kyc_status == :unverified
+    assert Verifications.latest_for_user(driver.id) == nil
   end
 
   test "profile name can be updated from settings", %{conn: conn} do

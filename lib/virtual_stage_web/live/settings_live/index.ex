@@ -41,6 +41,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
        )
      )
      |> assign(:editing_name, false)
+     |> assign(:delete_data_confirm, false)
      |> assign(:vapid_public_key, VirtualStage.Services.Push.public_key())
      |> assign(:push_enabled, not is_nil(user.push_subscription))
      |> assign(:error, nil)}
@@ -123,6 +124,36 @@ defmodule VirtualStageWeb.SettingsLive.Index do
 
       {:error, changeset} ->
         {:noreply, assign(socket, :vehicle_form, to_form(changeset, as: :vehicle))}
+    end
+  end
+
+  def handle_event("ask_delete_data", _params, socket) do
+    {:noreply, assign(socket, :delete_data_confirm, true)}
+  end
+
+  def handle_event("cancel_delete_data", _params, socket) do
+    {:noreply, assign(socket, :delete_data_confirm, false)}
+  end
+
+  def handle_event("delete_verification_data", _params, socket) do
+    user = socket.assigns.user
+
+    case Verifications.delete_docs_for_user(user.id) do
+      {:ok, _deleted, _user} ->
+        {:noreply,
+         socket
+         |> assign(:delete_data_confirm, false)
+         |> put_flash(
+           :info,
+           "Your verification documents were deleted. Re-verify before driving again."
+         )
+         |> push_navigate(to: "/driver/verify")}
+
+      {:error, _reason} ->
+        {:noreply,
+         socket
+         |> assign(:delete_data_confirm, false)
+         |> put_flash(:error, "Could not delete your verification documents. Try again.")}
     end
   end
 
@@ -403,6 +434,54 @@ defmodule VirtualStageWeb.SettingsLive.Index do
             </span>
             <span class="text-xs text-muted">{@user.kyc_status}</span>
           </.link>
+        </section>
+
+        <section
+          :if={@role == "driver"}
+          class="mt-6 rounded-3xl border border-rose-200 bg-rose-50/60 p-4"
+        >
+          <h2 class="font-display text-base font-bold text-rose-900">Delete verification data</h2>
+
+          <p class="mt-1 text-xs leading-relaxed text-rose-800/80">
+            Removes your ID front and rear, selfie, car/plate and liveness documents, and resets
+            your verified badge. Your profile and vehicle stay, but you must complete verification
+            again before driving.
+          </p>
+
+          <button
+            :if={!@delete_data_confirm}
+            id="delete-verification-data"
+            type="button"
+            phx-click="ask_delete_data"
+            class="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-100"
+          >
+            <.icon name="hero-trash" class="size-4" /> Delete verification data
+          </button>
+
+          <div :if={@delete_data_confirm} class="mt-3 rounded-2xl bg-white p-3 ring-1 ring-rose-200">
+            <p class="text-xs font-semibold text-rose-800">
+              This permanently deletes your uploaded verification documents. Continue?
+            </p>
+
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                phx-click="cancel_delete_data"
+                class="min-h-9 rounded-full bg-app-mist px-4 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                id="confirm-delete-verification-data"
+                type="button"
+                phx-click="delete_verification_data"
+                phx-disable-with="Deleting..."
+                class="min-h-9 rounded-full bg-rose-600 px-4 text-xs font-bold text-white"
+              >
+                Yes, delete my documents
+              </button>
+            </div>
+          </div>
         </section>
 
         <a
