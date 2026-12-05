@@ -13,7 +13,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
 
   def mount(_params, _session, socket) do
     if socket.assigns[:current_user] do
-      {:ok, push_navigate(socket, to: "/explore")}
+      {:ok, push_navigate(socket, to: "/choose-role")}
     else
       {:ok,
        socket
@@ -36,7 +36,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
 
       {:noreply,
        redirect(socket,
-         to: "/auth/confirm?token=#{URI.encode_www_form(token)}&next=traveler"
+         to: "/auth/confirm?token=#{URI.encode_www_form(token)}"
        )}
     else
       _ ->

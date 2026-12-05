@@ -49,7 +49,7 @@ defmodule VirtualStageWeb.AuthLiveTest do
   test "a signed-in user is redirected away from login", %{conn: conn} do
     user = Fixtures.user!()
 
-    assert {:error, {:live_redirect, %{to: "/explore"}}} =
+    assert {:error, {:live_redirect, %{to: "/choose-role"}}} =
              conn
              |> Plug.Test.init_test_session(%{"user_id" => user.id})
              |> live("/login")

@@ -129,15 +129,18 @@ defmodule VirtualStageWeb.SessionControllerTest do
     refute get_session(conn, "user_id")
   end
 
-  test "a Firebase rider handoff signs in and opens the rider view", %{conn: conn} do
+  test "a Firebase handoff always lands on the rider/driver chooser", %{conn: conn} do
     user = Fixtures.user!(%{full_name: "Wanjiku Kamau", vibe_tags: ["Quiet Ride"]})
     token = UserAuth.login_token(user)
 
-    conn = get(conn, "/auth/confirm?token=" <> URI.encode_www_form(token) <> "&next=traveler")
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"role" => "traveler"})
+      |> get("/auth/confirm?token=" <> URI.encode_www_form(token) <> "&next=traveler")
 
     assert get_session(conn, "user_id") == user.id
-    assert get_session(conn, "role") == "traveler"
-    assert redirected_to(conn) in ["/explore", "/onboarding?role=traveler"]
+    refute get_session(conn, "role")
+    assert redirected_to(conn) == "/choose-role"
   end
 
   test "signing out clears the session and role and cannot be cached", %{conn: conn} do

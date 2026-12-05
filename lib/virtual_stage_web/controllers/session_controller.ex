@@ -127,19 +127,17 @@ defmodule VirtualStageWeb.SessionController do
     |> redirect(to: "/admin/login")
   end
 
-  defp sign_in(conn, %User{} = user, false, next_role)
-       when next_role in ["traveler", "driver"] do
-    conn
-    |> UserAuth.log_in_user(user)
-    |> put_session("role", next_role)
-    |> put_flash(:info, "Karibu, #{first_name(user.full_name)}! You are verified.")
-    |> redirect(to: RoleRouting.home_path(user, next_role))
-  end
-
   defp sign_in(conn, %User{} = user, false, _next_role) do
+    # Every commuter sign-in lands on the view chooser, even if a previous
+    # session or Firebase entry point requested a specific role. This keeps the
+    # rider/driver choice explicit on every login.
     conn
     |> UserAuth.log_in_user(user)
-    |> put_flash(:info, "Karibu, #{first_name(user.full_name)}! You are verified.")
+    |> delete_session("role")
+    |> put_flash(
+      :info,
+      "Karibu, #{first_name(user.full_name)}! Choose how you want to use Vroom."
+    )
     |> redirect(to: "/choose-role")
   end
 
