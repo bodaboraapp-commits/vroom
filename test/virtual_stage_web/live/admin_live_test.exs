@@ -841,7 +841,7 @@ defmodule VirtualStageWeb.AdminLiveTest do
     {:ok, view, _html} = live(sign_in(conn, admin), "/admin/integrations")
 
     assert has_element?(view, "#test-provider-sms")
-    assert has_element?(view, "#test-provider-payments")
+    assert has_element?(view, "#payments-test-button")
     assert has_element?(view, "#google_maps-test-button")
     assert has_element?(view, "#ai-test-button")
     assert has_element?(view, "#test-firebase-button")

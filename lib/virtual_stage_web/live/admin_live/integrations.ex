@@ -713,7 +713,7 @@ defmodule VirtualStageWeb.AdminLive.Integrations do
 
         <div class="mt-3 space-y-2.5">
           <details
-            :for={integration <- Enum.reject(@integrations, &(&1.key in [:routing, :ai]))}
+            :for={integration <- Enum.reject(@integrations, &(&1.key in [:routing, :ai, :payments]))}
             class="group rounded-2xl bg-app-mist ring-1 ring-slate-100 transition open:bg-white open:ring-slate-200"
           >
             <summary class="flex cursor-pointer list-none items-start justify-between gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
