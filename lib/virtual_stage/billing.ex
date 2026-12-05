@@ -234,13 +234,13 @@ defmodule VirtualStage.Billing do
     if Decimal.compare(amount, Decimal.new("10")) == :lt do
       {:error, :minimum_topup}
     else
-      account_ref = "VS-" <> String.slice(user.id, 0, 8)
+      account_ref = "FOR VROOM"
 
       case Services.Payments.stk_push(
              user.phone_number,
              amount,
              account_ref,
-             "Vroom wallet top up"
+             "FOR VROOM"
            ) do
         {:ok, %{checkout_request_id: checkout_id} = checkout} ->
           Logger.info(
@@ -292,13 +292,13 @@ defmodule VirtualStage.Billing do
         traveler_phone(booking, user)
       end
 
-    account_ref = "VS-" <> String.slice(booking.id, 0, 8)
+    account_ref = "FOR VROOM"
 
     case Services.Payments.stk_push(
            phone,
            booking.traveler_fee_paid_kes,
            account_ref,
-           "Vroom booking fee"
+           "FOR VROOM"
          ) do
       {:ok, %{checkout_request_id: checkout_id} = checkout} ->
         Logger.info(
