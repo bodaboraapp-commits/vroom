@@ -530,7 +530,7 @@ defmodule VirtualStage.TransitTest do
                Transit.traveller_no_show(context.driver, context.booking.id)
 
       assert cancelled.status == :cancelled
-      assert trip = Repo.get!(Trip, context.trip.id)
+      trip = Repo.get!(Trip, context.trip.id)
       assert trip.available_seats == 3
     end
 
