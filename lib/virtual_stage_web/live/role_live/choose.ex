@@ -31,6 +31,10 @@ defmodule VirtualStageWeb.RoleLive.Choose do
      |> assign(:admin?, user.role == :admin)
      |> assign(:driver_steps, driver_steps(user, vehicle))
      |> assign(
+       :driver_first?,
+       Accounts.driver_ready?(user) or user.kyc_status == :verified
+     )
+     |> assign(
        :both_roles?,
        Accounts.driver_ready?(user) and not RoleRouting.incomplete_profile?(user)
      )
@@ -111,112 +115,24 @@ defmodule VirtualStageWeb.RoleLive.Choose do
             Admin center
           </a>
         </div>
-        <%!-- Rider ------------------------------------------------------------------%>
         <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <button
-            type="button"
-            id="choose-traveler"
-            phx-click="choose_traveler"
-            class="group flex h-full w-full flex-col rounded-3xl border-2 border-brand-cyan bg-white p-5 text-left shadow-sm transition hover:bg-brand-cyan-soft/60 active:scale-[0.99]"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-                <.icon name="hero-briefcase" class="size-6" />
-              </span>
-
-              <span class="inline-flex items-center gap-1 rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep">
-                Rider view
-              </span>
-            </div>
-
-            <h2 class="mt-3 font-display text-lg font-bold text-brand-slate">I'm riding</h2>
-
-            <p class="mt-1 text-sm leading-relaxed text-slate-600">
-              Search your route, swipe through verified drivers, pick your exact seat
-              and pay the rider booking fee before the meetup PIN.
-            </p>
-
-            <div class="mt-3 flex flex-wrap gap-1.5">
-              <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
-                Wallet KES {@wallet.balance}
-              </span>
-
-              <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
-                {@wallet.free_traveler_credits} free swipes
-              </span>
-
-              <span
-                :if={@active_ride}
-                class="rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/25"
-              >
-                Ride in progress
-              </span>
-            </div>
-
-            <div class="mt-auto pt-5">
-              <span class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-cyan font-display text-sm font-bold text-white">
-                {if @active_ride, do: "Resume my ride", else: "Continue as rider"}
-                <.icon name="hero-arrow-right" class="size-4" />
-              </span>
-            </div>
-          </button>
-          <%!-- Driver -----------------------------------------------------------------%>
-          <button
-            type="button"
-            id="choose-driver"
-            phx-click="choose_driver"
-            class="group flex h-full w-full flex-col rounded-3xl border border-slate-200 bg-app-mist p-5 text-left shadow-sm transition hover:border-brand-cyan hover:bg-white active:scale-[0.99]"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-callout-navy text-brand-cyan">
-                <.icon name="hero-steering-wheel" class="size-6" />
-              </span>
-
-              <span class={[
-                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1",
-                (@driver_ready? && "bg-emerald-50 text-emerald-700 ring-emerald-200") ||
-                  "bg-white text-amber-700 ring-amber-200"
-              ]}>
-                {if @driver_ready?, do: "Ready to drive", else: "Setup needed"}
-              </span>
-            </div>
-
-            <h2 class="mt-3 font-display text-lg font-bold text-brand-slate">
-              {cond do
-                @driver_ready? -> "I'm driving"
-                @profile_complete? -> "Finish driver setup"
-                true -> "Register as a driver"
-              end}
-            </h2>
-
-            <p class="mt-1 text-sm leading-relaxed text-slate-600">
-              Publish virtual stages on your route, open the seats you want to fill
-              and accept matches. Each published stage carries a one-off,
-              non-refundable virtual-stage fee — accepting matches is free.
-            </p>
-
-            <ul class="mt-3 space-y-1.5">
-              <li :for={step <- @driver_steps} class="flex items-center gap-2 text-xs">
-                <span class={[
-                  "grid size-4 place-items-center rounded-full",
-                  (step.ok && "bg-emerald-100 text-emerald-700") ||
-                    "bg-white text-slate-400 ring-1 ring-slate-200"
-                ]}>
-                  <.icon name={if(step.ok, do: "hero-check", else: "hero-minus")} class="size-2.5" />
-                </span>
-                <span class={(step.ok && "text-brand-slate") || "text-muted"}>{step.label}</span>
-                <span class="ml-auto text-[11px] font-semibold text-muted">
-                  {if step.ok, do: "Done", else: "Needed"}
-                </span>
-              </li>
-            </ul>
-
-            <div class="mt-auto pt-5">
-              <span class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-slate font-display text-sm font-bold text-white">
-                {@driver_label} <.icon name="hero-arrow-right" class="size-4" />
-              </span>
-            </div>
-          </button>
+          <%= if @driver_first? do %>
+            <.driver_card
+              ready?={@driver_ready?}
+              profile_complete?={@profile_complete?}
+              steps={@driver_steps}
+              label={@driver_label}
+            />
+            <.rider_card wallet={@wallet} active_ride={@active_ride} />
+          <% else %>
+            <.rider_card wallet={@wallet} active_ride={@active_ride} />
+            <.driver_card
+              ready?={@driver_ready?}
+              profile_complete?={@profile_complete?}
+              steps={@driver_steps}
+              label={@driver_label}
+            />
+          <% end %>
         </div>
 
         <div class="mt-5 flex items-center justify-between rounded-2xl bg-app-mist px-4 py-3 text-xs">
@@ -256,6 +172,127 @@ defmodule VirtualStageWeb.RoleLive.Choose do
         </p>
       </div>
     </div>
+    """
+  end
+
+  attr :wallet, :map, required: true
+  attr :active_ride, :any, default: nil
+
+  defp rider_card(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id="choose-traveler"
+      phx-click="choose_traveler"
+      class="group flex h-full w-full flex-col rounded-3xl border-2 border-brand-cyan bg-white p-5 text-left shadow-sm transition hover:bg-brand-cyan-soft/60 active:scale-[0.99]"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/20">
+          <.icon name="hero-briefcase" class="size-6" />
+        </span>
+
+        <span class="inline-flex items-center gap-1 rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep">
+          Rider view
+        </span>
+      </div>
+
+      <h2 class="mt-3 font-display text-lg font-bold text-brand-slate">I'm riding</h2>
+
+      <p class="mt-1 text-sm leading-relaxed text-slate-600">
+        Search your route, swipe through verified drivers, pick your exact seat
+        and pay the rider booking fee before the meetup PIN.
+      </p>
+
+      <div class="mt-3 flex flex-wrap gap-1.5">
+        <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
+          Wallet KES {@wallet.balance}
+        </span>
+
+        <span class="rounded-full bg-app-mist px-2.5 py-1 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200">
+          {@wallet.free_traveler_credits} free swipes
+        </span>
+
+        <span
+          :if={@active_ride}
+          class="rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/25"
+        >
+          Ride in progress
+        </span>
+      </div>
+
+      <div class="mt-auto pt-5">
+        <span class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-cyan font-display text-sm font-bold text-white">
+          {if @active_ride, do: "Resume my ride", else: "Continue as rider"}
+          <.icon name="hero-arrow-right" class="size-4" />
+        </span>
+      </div>
+    </button>
+    """
+  end
+
+  attr :ready?, :boolean, required: true
+  attr :profile_complete?, :boolean, required: true
+  attr :steps, :list, required: true
+  attr :label, :string, required: true
+
+  defp driver_card(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id="choose-driver"
+      phx-click="choose_driver"
+      class="group flex h-full w-full flex-col rounded-3xl border border-slate-200 bg-app-mist p-5 text-left shadow-sm transition hover:border-brand-cyan hover:bg-white active:scale-[0.99]"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-callout-navy text-brand-cyan">
+          <.icon name="hero-steering-wheel" class="size-6" />
+        </span>
+
+        <span class={[
+          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1",
+          (@ready? && "bg-emerald-50 text-emerald-700 ring-emerald-200") ||
+            "bg-white text-amber-700 ring-amber-200"
+        ]}>
+          {if @ready?, do: "Ready to drive", else: "Setup needed"}
+        </span>
+      </div>
+
+      <h2 class="mt-3 font-display text-lg font-bold text-brand-slate">
+        {cond do
+          @ready? -> "I'm driving"
+          @profile_complete? -> "Finish driver setup"
+          true -> "Register as a driver"
+        end}
+      </h2>
+
+      <p class="mt-1 text-sm leading-relaxed text-slate-600">
+        Publish virtual stages on your route, open the seats you want to fill
+        and accept matches. Each published stage carries a one-off,
+        non-refundable virtual-stage fee — accepting matches is free.
+      </p>
+
+      <ul class="mt-3 space-y-1.5">
+        <li :for={step <- @steps} class="flex items-center gap-2 text-xs">
+          <span class={[
+            "grid size-4 place-items-center rounded-full",
+            (step.ok && "bg-emerald-100 text-emerald-700") ||
+              "bg-white text-slate-400 ring-1 ring-slate-200"
+          ]}>
+            <.icon name={if(step.ok, do: "hero-check", else: "hero-minus")} class="size-2.5" />
+          </span>
+          <span class={(step.ok && "text-brand-slate") || "text-muted"}>{step.label}</span>
+          <span class="ml-auto text-[11px] font-semibold text-muted">
+            {if step.ok, do: "Done", else: "Needed"}
+          </span>
+        </li>
+      </ul>
+
+      <div class="mt-auto pt-5">
+        <span class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-slate font-display text-sm font-bold text-white">
+          {@label} <.icon name="hero-arrow-right" class="size-4" />
+        </span>
+      </div>
+    </button>
     """
   end
 

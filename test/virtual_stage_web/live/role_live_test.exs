@@ -29,6 +29,24 @@ defmodule VirtualStageWeb.RoleLiveTest do
     assert html =~ "Finish driver setup" or html =~ "Verify my identity"
   end
 
+  test "an unverified commuter sees the rider card first", %{conn: conn} do
+    user = complete_user(%{kyc_status: :unverified})
+    {:ok, _view, html} = live(sign_in(conn, user), "/choose-role")
+
+    {rider_pos, _} = :binary.match(html, "choose-traveler")
+    {driver_pos, _} = :binary.match(html, "choose-driver")
+    assert rider_pos < driver_pos
+  end
+
+  test "a verified driver sees the driver card first", %{conn: conn} do
+    driver = complete_user(%{kyc_status: :verified})
+    {:ok, _view, html} = live(sign_in(conn, driver), "/choose-role")
+
+    {rider_pos, _} = :binary.match(html, "choose-traveler")
+    {driver_pos, _} = :binary.match(html, "choose-driver")
+    assert driver_pos < rider_pos
+  end
+
   test "choosing the rider view goes through the session controller", %{conn: conn} do
     user = complete_user()
     {:ok, view, _html} = live(sign_in(conn, user), "/choose-role")
