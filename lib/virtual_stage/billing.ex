@@ -77,7 +77,7 @@ defmodule VirtualStage.Billing do
         {:ok, %{source: :free_credit, paid: Decimal.new("0.00")}}
 
       source in [:auto, :wallet] and Decimal.compare(user.wallet_balance_kes, fee) != :lt ->
-        debit_wallet!(repo, user, fee, booking_id, "Traveler stage fee")
+        debit_wallet!(repo, user, fee, booking_id, "Rider booking fee")
         {:ok, %{source: :wallet, paid: fee}}
 
       source == :mpesa ->
@@ -117,7 +117,7 @@ defmodule VirtualStage.Billing do
             booking_id: booking.id,
             amount_kes: amount,
             type: :decline_refund_credit,
-            description: "Refund: driver declined or booking expired"
+            description: "Refund: booking cancelled, declined or expired"
           })
         )
 

@@ -1032,7 +1032,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               </p>
 
               <h2 class="mt-0.5 font-display text-xl font-bold text-brand-slate">
-                Pay your stage fee
+                Pay your booking fee
               </h2>
 
               <p class="mt-1 text-xs text-muted">Your seat is held while you pay.</p>
@@ -1050,7 +1050,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
           <div class="mt-5 rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <div class="flex items-center justify-between gap-3 text-sm text-slate-600">
-              <span>Stage fee</span>
+              <span>Booking fee</span>
               <span class="font-semibold tabular-nums text-brand-slate">
                 {money(@payment.fee)} KES
               </span>
@@ -1245,7 +1245,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
           >
             An M-Pesa STK push will be sent to <span class="font-semibold">{@payment.phone}</span>.
-            Enter your PIN on your phone. You only pay Vroom's stage fee here -
+            Enter your PIN on your phone. You only pay Vroom's booking fee here -
             the driver's fuel share is paid directly at the stage.
           </p>
 
@@ -1253,7 +1253,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             :if={@payment.method == :wallet}
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
           >
-            Your stage fee will be paid from your wallet
+            Your booking fee will be paid from your wallet
             as soon as the payment clears - no STK push needed.
           </p>
 
@@ -1341,7 +1341,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           </div>
 
           <p class="mt-4 text-sm leading-relaxed text-slate-600">
-            Swipe right to pick a seat. Your stage fee is shown before you pay,
+            Swipe right to pick a seat. Your booking fee is shown before you pay,
             the 4 digit handshake PIN is verified.
           </p>
 

@@ -56,7 +56,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
     <AdminComponents.shell
       flash={@flash}
       active={:settings}
-      kicker="Admin · Setting"
+      kicker="Admin ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Setting"
       title="Setting"
       subtitle="Platform-wide switches, access and the operator environment."
     >
@@ -107,7 +107,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
           </span>
 
           <span class="flex items-center gap-1 text-[11px] text-muted">
-            App name · tagline · colour
+            App name ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· tagline ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· colour
             <.icon name="hero-chevron-right" class="size-4" />
           </span>
         </a>
@@ -214,7 +214,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
 
           <button
             type="submit"
-            phx-disable-with="Saving…"
+            phx-disable-with="SavingÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦"
             class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md"
           >
             Save settings
@@ -239,7 +239,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
             </span>
 
             <span class="flex items-center gap-1 text-[11px] text-muted">
-              SMS · M-Pesa · KYC · Push · AI
+              SMS ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· M-Pesa ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· KYC ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Push ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· AI
               <.icon name="hero-chevron-right" class="size-4" />
             </span>
           </a>

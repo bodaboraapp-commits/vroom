@@ -47,7 +47,9 @@ defmodule VirtualStageWeb.AdminLive.Reduction do
           </div>
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Trees</p>
-            <p class="font-display text-lg font-bold tabular-nums">{@climate.trees_equivalent}</p>
+            <p class="font-display text-lg font-bold tabular-nums">
+              {@climate.trees_equivalent_label}
+            </p>
             <p class="text-[10px] text-white/45">Karura eq.</p>
           </div>
         </div>
@@ -65,7 +67,7 @@ defmodule VirtualStageWeb.AdminLive.Reduction do
             </h2>
             <p class="mt-1 text-xs leading-relaxed text-brand-slate/70">
               {@climate.solo_cars_removed} solo cars removed · {@climate.litres_saved} litres of petrol kept off rush-hour
-              traffic · {@climate.trees_equivalent} Karura tree equivalents.
+              traffic · {@climate.trees_equivalent_label} Karura tree equivalents.
             </p>
           </div>
           <button
@@ -103,7 +105,7 @@ defmodule VirtualStageWeb.AdminLive.Reduction do
           <div class="rounded-2xl bg-white p-3.5 ring-1 ring-brand-cyan/20">
             <p class="text-[11px] font-semibold text-muted">Karura tree eq.</p>
             <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
-              {@climate.trees_equivalent}
+              {@climate.trees_equivalent_label}
             </p>
             <p class="text-[11px] text-muted">20 kg CO₂ = 1 tree</p>
           </div>

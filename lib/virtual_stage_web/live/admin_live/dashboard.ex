@@ -142,7 +142,7 @@ defmodule VirtualStageWeb.AdminLive.Dashboard do
           <div class="rounded-2xl bg-white p-3.5 ring-1 ring-brand-cyan/20">
             <p class="text-[11px] font-semibold text-muted">Karura trees</p>
             <p class="font-display text-xl font-extrabold tabular-nums text-brand-slate">
-              {@climate.trees_equivalent}
+              {@climate.trees_equivalent_label}
             </p>
             <p class="text-[11px] text-muted">tree equivalents</p>
           </div>

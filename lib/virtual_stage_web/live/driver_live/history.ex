@@ -144,9 +144,14 @@ defmodule VirtualStageWeb.DriverLive.History do
                 <p class="font-semibold text-brand-slate">{booking.co2_saved_kg || 0} kg</p>
               </div>
               <div>
-                <p class="text-muted">Match fee</p>
+                <p class="text-muted">Acceptance fee</p>
                 <p class="font-semibold text-brand-slate">
-                  {money(booking.driver_fee_paid_kes || 0)} KES
+                  {if Decimal.equal?(
+                        booking.driver_fee_paid_kes || Decimal.new("0.00"),
+                        Decimal.new("0.00")
+                      ),
+                      do: "Free",
+                      else: "#{money(booking.driver_fee_paid_kes)} KES"}
                 </p>
               </div>
               <div class="text-right">
@@ -162,8 +167,9 @@ defmodule VirtualStageWeb.DriverLive.History do
         </div>
 
         <p class="mt-5 rounded-2xl bg-app-mist px-4 py-3 text-[11px] leading-relaxed text-muted">
-          Vroom collects only matchmaking and stage fees. The fuel share is paid directly to your
-          Lipa na Pochi number and is not platform earnings.
+          You pay one non-refundable virtual-stage fee per published stage; accepting matches is
+          free. The fuel share is paid directly to your Lipa na Pochi number and is not platform
+          earnings.
         </p>
       </div>
 

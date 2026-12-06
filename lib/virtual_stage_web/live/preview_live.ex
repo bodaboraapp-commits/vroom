@@ -339,7 +339,7 @@ defmodule VirtualStageWeb.PreviewLive do
       |> push_event("screen", %{screen: :ride})
       |> put_flash(
         :info,
-        "#{count} seat#{if count > 1, do: "s"} held · KES #{booking.stage_fee} stage fee reserved."
+        "#{count} seat#{if count > 1, do: "s"} held · KES #{booking.stage_fee} booking fee reserved."
       )
 
     {:noreply, socket}
@@ -465,7 +465,7 @@ defmodule VirtualStageWeb.PreviewLive do
      |> assign(:driver_pin_error, nil)
      |> put_flash(
        :info,
-       "Match accepted · KES #{@driver_fee} stage fee charged (free driver credit)."
+       "Match accepted · accepting matches is free for drivers."
      )}
   end
 
@@ -473,7 +473,7 @@ defmodule VirtualStageWeb.PreviewLive do
     {:noreply,
      socket
      |> assign(:request_state, :declined)
-     |> put_flash(:error, "Request declined — traveler's stage fee auto-refunded to wallet.")}
+     |> put_flash(:error, "Request declined — traveler's booking fee auto-refunded to wallet.")}
   end
 
   def handle_event("driver_pin_digit", %{"digit" => digit}, socket) do

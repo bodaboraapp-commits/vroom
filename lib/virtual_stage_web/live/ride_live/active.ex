@@ -593,7 +593,7 @@ defmodule VirtualStageWeb.RideLive.Active do
      Phoenix.LiveView.put_flash(
        reload(socket),
        :info,
-       "This match was declined. Any stage fee was refunded automatically."
+       "This match was declined. Any booking fee was refunded automatically."
      )}
   end
 
@@ -747,7 +747,7 @@ defmodule VirtualStageWeb.RideLive.Active do
          socket
          |> Phoenix.LiveView.put_flash(
            :info,
-           "Booking cancelled. Your stage fee was refunded and the seat was released."
+           "Booking cancelled. Your booking fee was refunded and the seat was released."
          )
          |> Phoenix.LiveView.push_navigate(to: "/explore")}
 
@@ -792,7 +792,7 @@ defmodule VirtualStageWeb.RideLive.Active do
          Phoenix.LiveView.put_flash(
            reload(socket),
            :info,
-           "Traveller marked as a no-show. Their fee was refunded and the seats were released."
+           "Traveller marked as a no-show. Their matchmaking fee was refunded and the seats were released."
          )}
 
       {:error, _} ->
@@ -1095,7 +1095,7 @@ defmodule VirtualStageWeb.RideLive.Active do
               <span class="font-bold text-slate-900">{VirtualStageWeb.ViewModels.money(
                 @booking.traveler_fee_paid_kes
               )}</span>
-              stage fee.
+              booking fee.
             </p>
 
             <ol id="mpesa-progress" class="mt-4 space-y-2 text-left" aria-live="polite">
@@ -1234,7 +1234,7 @@ defmodule VirtualStageWeb.RideLive.Active do
           <p class="font-display text-lg font-extrabold text-rose-800">Payment not completed</p>
 
           <p class="mt-1 text-sm text-rose-700">
-            The M-Pesa confirmation did not arrive, so the seat was released and no stage fee was taken.
+            The M-Pesa confirmation did not arrive, so the seat was released and no booking fee was taken.
           </p>
 
           <.link
@@ -1255,14 +1255,14 @@ defmodule VirtualStageWeb.RideLive.Active do
             type="button"
             id="cancel-ride"
             phx-click="cancel_ride"
-            data-confirm="Cancel this booking? Your stage fee will be refunded to your wallet."
+            data-confirm="Cancel this booking? Your booking fee will be refunded to your wallet."
             class="min-h-11 w-full rounded-full bg-white py-2.5 text-sm font-semibold text-rose-600 ring-1 ring-rose-200"
           >
             Cancel booking
           </button>
 
           <p class="mt-2 text-center text-[10px] text-muted">
-            Free cancellation before the handshake PIN. Your stage fee is refunded to your wallet.
+            Free cancellation before the handshake PIN. Your booking fee is refunded to your wallet.
           </p>
         </div>
 
@@ -1281,7 +1281,7 @@ defmodule VirtualStageWeb.RideLive.Active do
               <p class="text-xs text-muted">
                 {if @role == :driver,
                   do: "You have 15 minutes to accept.",
-                  else: "Auto-refund after 15 minutes. Your stage fee is safe."}
+                  else: "Auto-refund after 15 minutes. Your booking fee is safe."}
               </p>
             </div>
             <PC.countdown seconds={@seconds_left} />
@@ -1348,7 +1348,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
             <p class="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-emerald-700">
               <.icon name="hero-check-circle" class="mt-0.5 size-3.5 shrink-0" />
-              Stage fee received. Contact the driver to agree your pickup while you wait.
+              Booking fee received. Contact the driver to agree your pickup while you wait.
             </p>
 
             <div :if={@driver_contact} class="mt-3 space-y-2">

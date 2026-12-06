@@ -111,7 +111,7 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     render_click(view, "select_seat", %{"seat" => "front_left"})
     assert render(view) =~ "1 seat(s) selected"
 
-    assert render_click(view, "confirm_seats") =~ "Pay your stage fee"
+    assert render_click(view, "confirm_seats") =~ "Pay your booking fee"
 
     assert {:error, {:live_redirect, %{to: ride_path}}} =
              render_click(view, "pay_stage_fee", %{"source" => "wallet"})
@@ -228,7 +228,7 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     render_click(view, "select_seat", %{"seat" => "front_left"})
 
     html = render_click(view, "confirm_seats")
-    assert html =~ "Pay your stage fee"
+    assert html =~ "Pay your booking fee"
     assert html =~ "Wallet balance"
 
     # Pay the stage fee with M-Pesa, then let the Safaricom confirmation land.

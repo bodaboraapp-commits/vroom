@@ -119,7 +119,7 @@ defmodule VirtualStage.AdminTest do
              Decimal.div(completed.co2_saved_kg, Decimal.new("20"))
            )
 
-    assert climate.trees_equivalent_label =~ ~r/^\d+\.\d{3}$/
+    assert climate.trees_equivalent_label =~ ~r/^\d+\.\d{4}$/
     assert [corridor | _] = climate.top_corridors
     assert corridor.name =~ "Ruiru Stage"
     assert corridor.rides == 1

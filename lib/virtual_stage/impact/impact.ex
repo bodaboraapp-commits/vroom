@@ -5,12 +5,12 @@ defmodule VirtualStage.Impact do
   Turns a completed shared ride into an immutable per-booking impact receipt and
   lifetime counters on the traveler and driver:
 
-    * `segment_distance_km` — PostGIS `ST_Distance(pickup, dropoff)` on the
+    * `segment_distance_km` â€” PostGIS `ST_Distance(pickup, dropoff)` on the
       geography columns (`/1000` for km), with a Haversine fallback and a 1 km
       floor.
-    * `co2_saved_kg` — `distance × seats_booked × co2_factor_kg_per_km`, using
+    * `co2_saved_kg` â€” `distance Ã— seats_booked Ã— co2_factor_kg_per_km`, using
       `Decimal` for the database write.
-    * `humanize_impact/1` — cumulative kg into Kenyan-friendly metaphors
+    * `humanize_impact/1` â€” cumulative kg into Kenyan-friendly metaphors
       (Karura trees, litres of petrol, solo cars off the road).
 
   Nothing here mutates booking status; the atomic credit lives inside
@@ -28,7 +28,7 @@ defmodule VirtualStage.Impact do
   @petrol_kg_per_litre 2.31
 
   @doc """
-  Distance of the booked pickup → dropoff segment in kilometres.
+  Distance of the booked pickup â†’ dropoff segment in kilometres.
 
   Primary source is PostGIS on the `GEOGRAPHY` columns (metres / 1000). If the
   points are identical (distance 0) it falls back to a straight-line Haversine
@@ -46,7 +46,7 @@ defmodule VirtualStage.Impact do
   end
 
   @doc """
-  CO₂ avoided in kg for a segment: distance × seats × platform factor.
+  COâ‚‚ avoided in kg for a segment: distance Ã— seats Ã— platform factor.
   """
   def co2_saved_kg(distance_km, seats_booked, %Decimal{} = factor) do
     distance_km
@@ -69,6 +69,7 @@ defmodule VirtualStage.Impact do
     kg = kg || Decimal.new("0.00")
     rides = rides || 0
     kg_float = Decimal.to_float(kg)
+    trees_fractional = trees_equivalent(kg)
     trees = kg |> Decimal.div(@tree_kg) |> Decimal.round(0, :floor) |> Decimal.to_integer()
 
     remainder_kg = :math.fmod(kg_float, Decimal.to_float(@tree_kg))
@@ -78,6 +79,8 @@ defmodule VirtualStage.Impact do
     %{
       co2_saved_kg: Decimal.round(kg, 2),
       trees_equivalent: trees,
+      trees_equivalent_fractional: trees_fractional,
+      trees_equivalent_label: trees_label(kg),
       fuel_liters_saved: Float.round(kg_float / @petrol_kg_per_litre, 1),
       cars_off_road: rides,
       tree_progress_percent: min(max(progress, 0), 100),
@@ -86,25 +89,37 @@ defmodule VirtualStage.Impact do
     }
   end
 
-  @doc "Human CO₂ label, e.g. `2.7 kg`."
+  @doc """
+  Fractional Karura-tree equivalent (20 kg COâ‚‚ per mature tree), rounded to
+  four decimal places.
+  """
+  def trees_equivalent(kg, decimals \\ 4) do
+    kg
+    |> to_decimal()
+    |> Decimal.div(@tree_kg)
+    |> Decimal.round(decimals)
+  end
+
+  @doc "Karura-tree equivalent as a fixed four-decimal label, e.g. `0.1350`."
+  def trees_label(kg) do
+    kg
+    |> trees_equivalent()
+    |> Decimal.to_float()
+    |> :erlang.float_to_binary(decimals: 4)
+  end
+
+  @doc "Human COâ‚‚ label, e.g. `2.7 kg`."
   def co2_label(%Decimal{} = kg), do: "#{Decimal.round(kg, 2)} kg"
   def co2_label(kg) when is_number(kg), do: "#{Float.round(kg / 1, 2)} kg"
   def co2_label(_), do: "0 kg"
 
   @doc """
   Pre-formatted WhatsApp Status / social share text for a completed ride.
-  Contains no PII — only the route, CO₂, tree equivalent and app link.
+  Contains no PII â€” only the route, COâ‚‚, tree equivalent and app link.
   """
   def share_text(origin, destination, co2_kg) do
-    trees =
-      co2_kg
-      |> to_decimal()
-      |> Decimal.div(@tree_kg)
-      |> Decimal.round(0, :floor)
-      |> Decimal.to_integer()
-
     """
-    🌱 I shared a ride from #{origin} to #{destination} on Vroom and saved #{co2_label(co2_kg)} of CO₂ today — about #{trees} Karura tree(s) worth of clean air. 🚗➡️🤝
+    ðŸŒ± I shared a ride from #{origin} to #{destination} on Vroom and saved #{co2_label(co2_kg)} of COâ‚‚ today â€” about #{trees_label(co2_kg)} Karura tree(s) worth of clean air. ðŸš—âž¡ï¸ðŸ¤
 
     Commute together. Split the fare. Help Nairobi breathe.
     https://virtualstage.co.ke
@@ -112,7 +127,7 @@ defmodule VirtualStage.Impact do
     |> String.trim()
   end
 
-  # Three decimals: an early platform at a few kg of CO₂ would otherwise round
+  # Three decimals: an early platform at a few kg of COâ‚‚ would otherwise round
   # to 0.00 metric tons even though rides have happened.
   def total_tonnes(%Decimal{} = kg), do: kg |> Decimal.div(Decimal.new(1000)) |> Decimal.round(3)
   def total_tonnes(kg) when is_number(kg), do: Float.round(kg / 1000, 3)

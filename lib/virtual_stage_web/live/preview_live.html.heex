@@ -192,7 +192,7 @@
                         3 free traveler matches
                       </h2>
                       <p class="relative mt-1 text-xs leading-relaxed text-white/60">
-                        No stage fee until your launch credits run out. Driver matches are free too.
+                        No booking fee until your launch credits run out. Driver matches are free too.
                       </p>
                       <div class="relative mt-3 flex items-center gap-2">
                         <span class="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/80 ring-1 ring-white/15">
@@ -585,7 +585,7 @@
                               </span>
                             </div>
                             <div class="mt-1.5 flex items-center justify-between text-xs">
-                              <span class="text-muted">Stage fee × {max(length(@seats), 1)}</span>
+                              <span class="text-muted">Booking fee × {max(length(@seats), 1)}</span>
                               <span class="font-semibold tabular-nums">
                                 KES {money(stage_fee() * max(length(@seats), 1))}
                               </span>
@@ -625,7 +625,7 @@
                         <p class="mt-1 text-xs leading-relaxed text-muted">
                           Match the plate <span class="font-semibold text-brand-slate">{@booking_trip.vehicle.plate}</span>,
                           the driver's face and the {String.downcase(@booking_trip.vehicle.color)} {@booking_trip.vehicle.make_model}.
-                          Your stage fee is refunded if the driver declines or times out.
+                          Your booking fee is refunded if the driver declines or times out.
                         </p>
                       </div>
                     <% else %>
@@ -738,7 +738,7 @@
                                 Stage not confirmed
                               </p>
                               <p class="mt-0.5 text-xs leading-relaxed text-rose-800/80">
-                                Your KES {money(@booking.stage_fee)} stage fee was auto-credited to your wallet.
+                                Your KES {money(@booking.stage_fee)} booking fee was auto-credited to your wallet.
                                 Find another stage and try again.
                               </p>
                             </div>
@@ -1071,7 +1071,7 @@
                               do: "Request expired",
                               else: "Request declined"
                           }
-                          copy="The traveler's stage fee was auto-refunded. Go online to receive the next match."
+                          copy="The traveler's booking fee was auto-refunded. Go online to receive the next match."
                         >
                           <:actions>
                             <PreviewComponents.cta
@@ -1468,7 +1468,7 @@
                         <.icon name="hero-sparkles" class="size-3.5" /> Launch credits active
                       </p>
                       <p class="mt-1 text-xs leading-relaxed text-brand-slate/70">
-                        Your next {money(@wallet.credits)} traveler stage fees are on us. Declines always
+                        Your next {money(@wallet.credits)} traveler booking fees are on us. Declines always
                         come back to this balance within seconds.
                       </p>
                     </div>

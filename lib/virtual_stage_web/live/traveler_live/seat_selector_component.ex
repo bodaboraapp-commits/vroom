@@ -83,7 +83,7 @@ defmodule VirtualStageWeb.TravelerLive.SeatSelectorComponent do
 
               <div class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
                 <div class="flex items-center justify-between gap-3 text-sm text-muted">
-                  <span>Stage fee × {@seats_count || 1}</span>
+                  <span>Booking fee × {@seats_count || 1}</span>
                   <span class="font-semibold text-brand-slate">{@stage_total} KES</span>
                 </div>
                 <div class="mt-2 flex items-center justify-between gap-3 text-sm text-muted">

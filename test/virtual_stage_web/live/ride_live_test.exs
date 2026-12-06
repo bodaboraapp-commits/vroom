@@ -53,7 +53,7 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ driver.full_name
     assert html =~ vehicle.make_model
     assert html =~ vehicle.license_plate
-    assert html =~ "Stage fee received"
+    assert html =~ "Booking fee received"
     refute html =~ "Call driver"
     refute html =~ driver.phone_number
   end

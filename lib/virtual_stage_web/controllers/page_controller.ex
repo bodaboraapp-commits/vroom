@@ -546,7 +546,7 @@ defmodule VirtualStageWeb.PageController do
         %{
           title: "5. Cancellations and refunds",
           paragraphs: [
-            "If a driver cancels, declines or misses the response window, the rider's booking fee is refunded to the Vroom wallet. If a rider cancels after a match is confirmed, the booking fee may be kept to cover the seat that was held.",
+            "If a driver cancels, declines or misses the response window, the rider's booking fee is refunded to the Vroom wallet. If a rider cancels before the handshake PIN, the booking fee is also refunded to their wallet; once the ride has started it is no longer refundable.",
             "Repeated cancellations, no-shows or misuse can lead to account limits or suspension."
           ],
           bullets: []

@@ -74,7 +74,7 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert render(view) =~ "1 seat(s) selected"
 
     html = render_click(view, "confirm_seats")
-    assert html =~ "Pay your stage fee"
+    assert html =~ "Pay your booking fee"
     assert html =~ "Total due now"
     assert has_element?(view, "#stage-fee-payment")
     assert html =~ "Choose how to pay"

@@ -3,7 +3,7 @@ defmodule VirtualStage.Admin do
   Read-only operator queries for the admin console: dashboard activity, the
   driving/riding sides of the marketplace and third-party integration status.
 
-  Nothing here mutates data — pricing and settings live in `VirtualStage.Billing`.
+  Nothing here mutates data â€” pricing and settings live in `VirtualStage.Billing`.
   """
 
   import Ecto.Query, warn: false
@@ -147,7 +147,7 @@ defmodule VirtualStage.Admin do
   end
 
   @doc """
-  Platform-wide climate impact: CO₂ avoided, solo cars removed, litres of fuel
+  Platform-wide climate impact: COâ‚‚ avoided, solo cars removed, litres of fuel
   saved and the top five greenest completed corridors.
   """
   def climate_stats do
@@ -184,7 +184,7 @@ defmodule VirtualStage.Admin do
       )
       |> Enum.map(fn row ->
         %{
-          name: "#{row.origin} → #{row.destination}",
+          name: "#{row.origin} â†’ #{row.destination}",
           origin: row.origin,
           destination: row.destination,
           co2_kg: decimal(row.co2_kg),
@@ -192,24 +192,24 @@ defmodule VirtualStage.Admin do
         }
       end)
 
-    trees = co2_kg |> Decimal.div(Decimal.new("20.0")) |> Decimal.round(3)
+    trees = co2_kg |> Decimal.div(Decimal.new("20.0")) |> Decimal.round(4)
 
     %{
       co2_kg: co2_kg,
       metric_tons: VirtualStage.Impact.total_tonnes(co2_kg),
       solo_cars_removed: solo_cars,
       litres_saved: VirtualStage.Impact.litres_saved(co2_kg),
-      # Fractional Karura tree equivalents (20 kg CO₂ per tree) — keep three
+      # Fractional Karura tree equivalents (20 kg COâ‚‚ per tree) â€” keep three
       # decimals so a platform starting out shows e.g. 0.196 instead of 0.
       trees_equivalent: trees,
-      trees_equivalent_label: :erlang.float_to_binary(Decimal.to_float(trees), decimals: 3),
+      trees_equivalent_label: :erlang.float_to_binary(Decimal.to_float(trees), decimals: 4),
       top_corridors: top_corridors
     }
   end
 
   @doc """
   ESG rows grouped by the verified corporate/university domain. Only aggregate
-  counters leave the platform — never names, phones or GPS.
+  counters leave the platform â€” never names, phones or GPS.
   """
   def esg_rows do
     Repo.all(
@@ -278,7 +278,7 @@ defmodule VirtualStage.Admin do
 
   @doc """
   Status of every external provider the platform talks to. Secrets are never
-  returned — only the provider module, its mode (live/sandbox/missing) and the
+  returned â€” only the provider module, its mode (live/sandbox/missing) and the
   required environment variable names.
   """
   def integration_status do

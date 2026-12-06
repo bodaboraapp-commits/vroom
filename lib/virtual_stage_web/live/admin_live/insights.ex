@@ -88,7 +88,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
-              Admin · AI ops
+              Admin Ã‚Â· AI ops
             </p>
 
             <h1 class="mt-1 font-display text-2xl font-extrabold">Demand intelligence</h1>
@@ -119,7 +119,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
               phx-click={if @generating, do: nil, else: "generate"}
               class="rounded-full bg-app-mist px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
             >
-              {if @generating, do: "Generating…", else: "Refresh"}
+              {if @generating, do: "GeneratingÃ¢â‚¬Â¦", else: "Refresh"}
             </button>
           </div>
 
@@ -134,7 +134,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
               class="prose prose-sm max-w-none text-sm leading-relaxed text-brand-slate"
             >
               <p class="text-xs font-semibold text-muted">
-                {Date.to_iso8601(@digest.insight_date)} · AI generated
+                {Date.to_iso8601(@digest.insight_date)} Ã‚Â· AI generated
               </p>
 
               <p class="mt-1 whitespace-pre-line">{@digest.summary_markdown}</p>
@@ -161,7 +161,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
                 <p class="text-sm font-semibold text-brand-slate">{corridor.name}</p>
 
                 <p class="text-xs text-muted">
-                  {corridor.demand} searches · {corridor.supply} open stages
+                  {corridor.demand} searches Ã‚Â· {corridor.supply} open stages
                 </p>
               </div>
 
@@ -177,7 +177,7 @@ defmodule VirtualStageWeb.AdminLive.Insights do
           <h2 class="font-display text-base font-bold text-brand-slate">Flagged bookings</h2>
 
           <p class="text-xs text-muted">
-            PIN lock or GPS anomaly — AI dispute dossier compiled for review.
+            PIN lock or GPS anomaly Ã¢â‚¬â€ AI dispute dossier compiled for review.
           </p>
 
           <div
@@ -195,11 +195,11 @@ defmodule VirtualStageWeb.AdminLive.Insights do
               <div class="flex items-start justify-between">
                 <div>
                   <p class="text-sm font-semibold text-brand-slate">
-                    {booking.traveler.full_name} · {booking.trip.driver.full_name}
+                    {booking.traveler.full_name} Ã‚Â· {booking.trip.driver.full_name}
                   </p>
 
                   <p class="text-xs text-muted">
-                    {booking.trip.origin_name} → {booking.trip.destination_name} ·
+                    {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name} Ã‚Â·
                     PIN attempts {booking.pin_attempts}
                   </p>
                 </div>

@@ -140,7 +140,7 @@ defmodule VirtualStageWeb.TripLive.PublicPreview do
             <p class="text-xs text-muted">{@vehicle.color} · {@vehicle.plate}</p>
           </div>
           <div class="rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100">
-            <p class="text-xs text-muted">Stage fee</p>
+            <p class="text-xs text-muted">Booking fee</p>
             <p class="text-sm font-semibold text-brand-slate">KES {@stage_fee}</p>
             <p class="text-xs text-muted">paid in-platform once</p>
           </div>
