@@ -85,6 +85,11 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
        accept: ~w(.jpg .jpeg .png .webp),
        max_entries: 1,
        max_file_size: 2_000_000
+     )
+     |> allow_upload(:vehicle_photo,
+       accept: ~w(.jpg .jpeg .png .webp),
+       max_entries: 1,
+       max_file_size: 4_000_000
      )}
   end
 
@@ -148,40 +153,62 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
   end
 
   def handle_event("save_vehicle", %{"vehicle" => params}, socket) do
-    params =
-      if socket.assigns[:verified_photo_url],
-        do: Map.put(params, "car_photo_url", socket.assigns.verified_photo_url),
-        else: params
+    uploads = socket.assigns.uploads.vehicle_photo
+    has_upload? = uploads.entries != []
+    current_vehicle = socket.assigns.vehicle
+    verified_photo_url = socket.assigns[:verified_photo_url]
 
-    result =
-      case socket.assigns.vehicle do
-        nil -> Transit.create_vehicle(socket.assigns.user, params)
-        vehicle -> Transit.update_vehicle(vehicle, params)
-      end
+    photo_ready? =
+      has_upload? or not is_nil(verified_photo_url) or
+        (current_vehicle && not is_nil(current_vehicle.car_photo_url)) or
+        is_binary(params["car_photo_url"])
 
-    case result do
-      {:ok, vehicle} ->
-        socket = assign(socket, :vehicle, vehicle)
+    cond do
+      uploads.errors != [] ->
+        {:noreply, put_flash(socket, :error, upload_error_text(hd(uploads.errors).reason))}
 
-        case next_driver_step(socket.assigns.user) do
-          :pochi ->
-            {:noreply,
-             socket
-             |> assign(:step, :pochi)
-             |> put_flash(:info, "Vehicle saved. One last step: your Pochi number.")}
+      not photo_ready? ->
+        {:noreply, put_flash(socket, :error, "Add a photo of your car to continue.")}
 
-          :verify ->
-            {:noreply, push_navigate(socket, to: "/driver/verify")}
+      true ->
+        params =
+          cond do
+            verified_photo_url -> Map.put(params, "car_photo_url", verified_photo_url)
+            current_vehicle && current_vehicle.car_photo_url -> params
+            true -> Map.put(params, "car_photo_url", "/images/logo.svg")
+          end
 
-          :done ->
-            {:noreply, push_navigate(socket, to: "/driver")}
+        result =
+          case current_vehicle do
+            nil -> Transit.create_vehicle(socket.assigns.user, params)
+            vehicle -> Transit.update_vehicle(vehicle, params)
+          end
 
-          :driver ->
-            {:noreply, socket}
+        case result do
+          {:ok, vehicle} ->
+            {socket, vehicle} = store_vehicle_photo(socket, vehicle)
+            socket = assign(socket, :vehicle, vehicle)
+
+            case next_driver_step(socket.assigns.user) do
+              :pochi ->
+                {:noreply,
+                 socket
+                 |> assign(:step, :pochi)
+                 |> put_flash(:info, "Vehicle saved. One last step: your Pochi number.")}
+
+              :verify ->
+                {:noreply, push_navigate(socket, to: "/driver/verify")}
+
+              :done ->
+                {:noreply, push_navigate(socket, to: "/driver")}
+
+              :driver ->
+                {:noreply, socket}
+            end
+
+          {:error, changeset} ->
+            {:noreply, assign(socket, :vehicle_form, to_form(changeset, as: :vehicle))}
         end
-
-      {:error, changeset} ->
-        {:noreply, assign(socket, :vehicle_form, to_form(changeset, as: :vehicle))}
     end
   end
 
@@ -217,6 +244,24 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     {:noreply, push_navigate(socket, to: "/auth/role?role=traveler")}
   end
 
+  defp store_vehicle_photo(socket, vehicle) do
+    results =
+      consume_uploaded_entries(socket, :vehicle_photo, fn %{path: path}, entry ->
+        {:ok, {File.read!(path), entry.client_type}}
+      end)
+
+    case results do
+      [{data, content_type}] ->
+        case Transit.update_vehicle_photo(vehicle, data, content_type) do
+          {:ok, updated} -> {socket, updated}
+          {:error, _} -> {socket, vehicle}
+        end
+
+      _ ->
+        {socket, vehicle}
+    end
+  end
+
   defp store_avatar(socket, user) do
     results =
       consume_uploaded_entries(socket, :avatar, fn %{path: path}, entry ->
@@ -235,7 +280,9 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
     end
   end
 
-  defp upload_error_text(:too_large), do: "The photo is too large (maximum 2 MB)."
+  defp upload_error_text(:too_large),
+    do: "The photo is too large (maximum 4 MB for the car photo, 2 MB for your profile photo)."
+
   defp upload_error_text(:not_accepted), do: "Use a JPG, PNG or WebP photo."
   defp upload_error_text(:too_many_files), do: "Choose one photo."
   defp upload_error_text(_), do: "Could not upload that photo. Try again."
@@ -411,12 +458,28 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
               </p>
             </div>
 
-            <.input
-              :if={is_nil(@verified_photo_url)}
-              field={@vehicle_form[:car_photo_url]}
-              label="Car photo URL"
-              placeholder="/images/logo.svg"
-            />
+            <div :if={is_nil(@verified_photo_url)} class="space-y-2">
+              <p class="text-xs font-semibold text-brand-slate">Car photo</p>
+              <p class="text-[11px] text-muted">
+                Upload a clear photo of your car. Travelers use the plate and car photo to find you.
+              </p>
+
+              <img
+                :if={@vehicle && @vehicle.car_photo_url}
+                src={@vehicle.car_photo_url}
+                alt="Current car photo"
+                class="h-28 w-full rounded-xl object-cover ring-1 ring-slate-200"
+              />
+
+              <.live_file_input upload={@uploads.vehicle_photo} class="block w-full text-xs" />
+
+              <p
+                :for={error <- @uploads.vehicle_photo.errors}
+                class="text-[11px] font-semibold text-rose-600"
+              >
+                {upload_error_text(error.reason)}
+              </p>
+            </div>
             <.input
               field={@vehicle_form[:max_seats]}
               label="Seats (1-4)"

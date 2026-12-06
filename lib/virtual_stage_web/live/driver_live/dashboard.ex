@@ -178,12 +178,12 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">
               Driver console
             </p>
-
+            
             <h1 class="mt-1 font-display text-2xl font-extrabold">
               {first_name(@user.full_name)}'s stages
             </h1>
           </div>
-
+          
           <.link
             navigate={setup_path(@user)}
             class="rounded-full bg-white px-3 py-2 text-xs font-bold text-brand-cyan-deep"
@@ -191,28 +191,28 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             {if @ready?, do: "+ New stage", else: "Complete setup"}
           </.link>
         </div>
-
+        
         <div class="mt-4 grid grid-cols-3 gap-2">
           <div class="rounded-2xl bg-white/15 px-3 py-2.5">
             <p class="text-xs text-white/70">Wallet</p>
-
+            
             <p class="font-display text-lg font-bold tabular-nums">{@wallet} KES</p>
           </div>
-
+          
           <div class="rounded-2xl bg-white/15 px-3 py-2.5">
             <p class="text-xs text-white/70">Free matches</p>
-
+            
             <p class="font-display text-lg font-bold tabular-nums">{@credits}</p>
           </div>
-
+          
           <div class="rounded-2xl bg-white/15 px-3 py-2.5">
             <p class="text-xs text-white/70">Completed</p>
-
+            
             <p class="font-display text-lg font-bold tabular-nums">{@completed_count}</p>
           </div>
         </div>
       </div>
-
+      
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <div
           :if={!@ready?}
@@ -231,23 +231,23 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             Complete setup
           </.link>
         </div>
-
+        
         <section>
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold text-brand-slate">Match requests</h2>
-
+            
             <span class="rounded-full bg-brand-cyan-soft px-2.5 py-1 text-xs font-semibold text-brand-cyan-deep">
               {length(@pending)} waiting
             </span>
           </div>
-
+          
           <div
             :if={@pending == []}
             class="mt-3 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
           >
             No requests yet. Share your stage link on WhatsApp to fill seats.
           </div>
-
+          
           <div :if={@pending != []} class="mt-3 space-y-3">
             <article
               :for={booking <- @pending}
@@ -264,22 +264,22 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                     <p class="font-display text-sm font-bold text-brand-slate">
                       {booking.traveler.full_name}
                     </p>
-
+                    
                     <p class="text-xs text-muted">
                       {booking.seats_booked} seat(s) - {Enum.join(booking.selected_seats, ", ")}
                     </p>
-
+                    
                     <p class="mt-0.5 text-xs text-muted">
                       {booking.trip.origin_name} -> {booking.trip.destination_name}
                     </p>
                   </div>
                 </div>
-
+                
                 <p class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
                   {VirtualStageWeb.ViewModels.time_hhmm(booking.trip.departure_time)}
                 </p>
               </div>
-
+              
               <div class="mt-3 flex gap-2">
                 <button
                   type="button"
@@ -290,7 +290,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 >
                   Accept request
                 </button>
-
+                
                 <button
                   type="button"
                   phx-click="decline"
@@ -303,17 +303,17 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             </article>
           </div>
         </section>
-
+        
         <section class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Active rides</h2>
-
+          
           <div
             :if={@active_rides == []}
             class="mt-3 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
           >
             Nothing on the road right now.
           </div>
-
+          
           <div :if={@active_rides != []} class="mt-3 space-y-2">
             <a
               :for={booking <- @active_rides}
@@ -324,20 +324,20 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 <p class="font-display text-sm font-bold text-brand-slate">
                   {booking.traveler.full_name}
                 </p>
-
+                
                 <p class="text-xs text-muted">
                   {booking.trip.origin_name} -> {booking.trip.destination_name} booking.status
                   )}
                 </p>
               </div>
-              <.icon name="hero-chevron-right" class="size-4 text-slate-400" />
+               <.icon name="hero-chevron-right" class="size-4 text-slate-400" />
             </a>
           </div>
         </section>
-
+        
         <section class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Published stages</h2>
-
+          
           <div
             :if={@trips == []}
             class="mt-3 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
@@ -347,7 +347,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
               class="font-semibold text-brand-slate underline"
             >Create one</.link>.
           </div>
-
+          
           <div :if={@trips != []} class="mt-3 space-y-2">
             <article :for={trip <- @trips} class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
               <div class="flex items-start justify-between">
@@ -355,22 +355,22 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   <p class="font-display text-sm font-bold text-brand-slate">
                     {trip.origin_name} -> {trip.destination_name}
                   </p>
-
+                  
                   <p class="text-xs text-muted">
                     {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} - {trip.available_seats}/{trip.total_seats} seats open
                   </p>
                 </div>
-
+                
                 <span class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
                   {status_label(trip.status)}
                 </span>
               </div>
-
+              
               <div class="mt-2 flex flex-wrap items-center gap-3 text-xs">
                 <a href={"/trip/#{trip.id}"} class="font-semibold text-brand-cyan-deep">Share preview</a>
                 <span class="text-muted">{trip.fuel_share_price_kes} KES / seat</span>
               </div>
-
+              
               <div
                 :if={trip.status in [:pending_activation, :open, :full, :closed]}
                 class="mt-3 flex flex-wrap gap-2 border-t border-slate-200/70 pt-3"
@@ -383,14 +383,14 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 >
                   Activate stage
                 </.link>
-
+                
                 <.link
                   navigate={"/driver/trips/#{trip.id}/edit"}
                   class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 leading-none"
                 >
                   Edit stage
                 </.link>
-
+                
                 <button
                   :if={trip.status in [:pending_activation, :open, :full]}
                   type="button"
@@ -401,7 +401,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 >
                   Close stage
                 </button>
-
+                
                 <button
                   :if={trip.status in [:pending_activation, :open, :full, :closed]}
                   type="button"
@@ -413,7 +413,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   Cancel stage
                 </button>
               </div>
-
+              
               <div
                 :if={@confirm_stage && @confirm_stage.id == trip.id}
                 class="mt-3 rounded-2xl bg-white p-3 text-xs ring-1 ring-slate-200"
@@ -424,7 +424,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                     else:
                       "Cancel this stage? Pending riders will be released; paid matchmaking fees are refunded."}
                 </p>
-
+                
                 <div class="mt-3 flex gap-2">
                   <button
                     type="button"
@@ -433,7 +433,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   >
                     Keep stage
                   </button>
-
+                  
                   <button
                     type="button"
                     phx-click={
@@ -455,7 +455,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
           </div>
         </section>
       </div>
-      <PC.bottom_nav active={:drive} role={@role} />
+       <PC.bottom_nav active={:drive} role={@role} />
     </div>
     """
   end

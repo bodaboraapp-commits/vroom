@@ -210,8 +210,12 @@ defmodule VirtualStage.Billing do
   Starts a wallet top-up STK push. The pending checkout request is persisted so
   the Daraja callback can be applied exactly once.
   """
-  def create_topup(%User{} = user, amount) do
+  def create_topup(%User{} = user, amount, payer_phone \\ nil) do
     amount = Decimal.round(amount, 2)
+
+    payer_phone =
+      VirtualStage.Accounts.normalize_phone(payer_phone) || user.saved_mpesa_phone ||
+        user.phone_number
 
     if Decimal.compare(amount, Decimal.new("10")) == :lt do
       {:error, :minimum_topup}
@@ -219,7 +223,7 @@ defmodule VirtualStage.Billing do
       account_ref = "FOR VROOM"
 
       case Services.Payments.stk_push(
-             user.phone_number,
+             payer_phone,
              amount,
              account_ref,
              "FOR VROOM"

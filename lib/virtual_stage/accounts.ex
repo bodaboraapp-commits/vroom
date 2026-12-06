@@ -218,6 +218,25 @@ defmodule VirtualStage.Accounts do
     |> Repo.update()
   end
 
+  @doc "Persists the M-Pesa number used for STK pushes, separate from the login number."
+  def save_mpesa_phone(%User{} = user, phone) do
+    normalized = normalize_phone(phone)
+
+    if valid_phone?(normalized) do
+      user
+      |> Ecto.Changeset.change(saved_mpesa_phone: normalized)
+      |> Repo.update()
+    else
+      {:error, :invalid_phone}
+    end
+  end
+
+  def clear_mpesa_phone(%User{} = user) do
+    user
+    |> Ecto.Changeset.change(saved_mpesa_phone: nil)
+    |> Repo.update()
+  end
+
   @doc "Clears identity verification so the driver must repeat the process."
   def reset_kyc(%User{} = user) do
     case user

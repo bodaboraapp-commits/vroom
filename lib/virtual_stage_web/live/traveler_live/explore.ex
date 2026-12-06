@@ -229,7 +229,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
          fee: fee,
          balance: user.wallet_balance_kes,
          credits: user.free_traveler_credits,
-         phone: user.phone_number,
+         phone: user.saved_mpesa_phone || user.phone_number,
          wallet_covers: Decimal.compare(user.wallet_balance_kes, fee) != :lt,
          method: method,
          recommended: method,
@@ -297,6 +297,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
 
       # Default to the traveler's line, but let them edit the payer number.
       phone = Accounts.normalize_phone(payment.phone || socket.assigns.user.phone_number)
+
+      if source == :mpesa and Accounts.valid_phone?(phone) do
+        _ = Accounts.save_mpesa_phone(socket.assigns.user, phone)
+      end
 
       params = %{
         selected_seats: payment.seats,

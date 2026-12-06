@@ -24,6 +24,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
      |> assign(:settings, Billing.get_settings())
      |> assign(:checkout, nil)
      |> assign(:amount, 500)
+     |> assign(:payer_phone, user.saved_mpesa_phone || user.phone_number)
      |> assign(:error, nil)
      |> assign(:payments_live?, Integrations.payment_configured?())
      |> reload()}
@@ -36,14 +37,50 @@ defmodule VirtualStageWeb.WalletLive.Index do
     end
   end
 
+  def handle_event("save_payer", %{"payer_phone" => phone}, socket) do
+    case Accounts.save_mpesa_phone(socket.assigns.user, phone) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> assign(:user, user)
+         |> assign(:payer_phone, user.saved_mpesa_phone)
+         |> put_flash(:info, "Saved M-Pesa payer number.")}
+
+      {:error, :invalid_phone} ->
+        {:noreply,
+         assign(socket, :error, "Enter a valid M-Pesa number, for example +254712345678.")}
+
+      {:error, _} ->
+        {:noreply, assign(socket, :error, "Could not save that payer number.")}
+    end
+  end
+
+  def handle_event("clear_payer", _params, socket) do
+    case Accounts.clear_mpesa_phone(socket.assigns.user) do
+      {:ok, user} ->
+        {:noreply,
+         socket
+         |> assign(:user, user)
+         |> assign(:payer_phone, user.phone_number)
+         |> put_flash(:info, "Payer number reset to your login number.")}
+
+      {:error, _} ->
+        {:noreply, assign(socket, :error, "Could not reset the payer number.")}
+    end
+  end
+
   def handle_event("topup", _params, socket) do
-    case Billing.create_topup(socket.assigns.user, Decimal.new(socket.assigns.amount)) do
+    case Billing.create_topup(
+           socket.assigns.user,
+           Decimal.new(socket.assigns.amount),
+           socket.assigns.payer_phone
+         ) do
       {:ok, checkout} ->
         {:noreply,
          socket
          |> assign(:checkout, checkout)
          |> assign(:error, nil)
-         |> put_flash(:info, "STK push sent to #{socket.assigns.user.phone_number}.")}
+         |> put_flash(:info, "STK push sent to #{socket.assigns.payer_phone}.")}
 
       {:error, :minimum_topup} ->
         {:noreply, assign(socket, :error, "Minimum top up is KES 10.")}
@@ -179,6 +216,43 @@ defmodule VirtualStageWeb.WalletLive.Index do
             />
           </div>
 
+          <form
+            id="payer-form"
+            phx-submit="save_payer"
+            class="mt-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[11px] font-semibold text-brand-slate">M-Pesa payer number</p>
+              <button
+                :if={@user.saved_mpesa_phone}
+                type="button"
+                phx-click="clear_payer"
+                class="text-[10px] font-semibold text-muted underline underline-offset-2"
+              >
+                Reset
+              </button>
+            </div>
+
+            <div class="mt-2 flex gap-2">
+              <input
+                type="tel"
+                name="payer_phone"
+                value={@payer_phone}
+                placeholder="+254712345678"
+                class="min-h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+              />
+              <button
+                type="submit"
+                class="min-h-10 rounded-full bg-app-mist px-4 text-[11px] font-bold text-brand-slate ring-1 ring-slate-200"
+              >
+                Save
+              </button>
+            </div>
+            <p class="mt-1.5 text-[10px] text-muted">
+              STK pushes use this number. Reset returns to your login number.
+            </p>
+          </form>
+
           <form id="topup-form" phx-change="set_amount" phx-submit="topup" class="mt-3 space-y-3">
             <div class="flex gap-2">
               <button
@@ -215,7 +289,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
 
           <div :if={@checkout} class="mt-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100">
             <p class="text-xs text-muted">
-              STK push sent to <span class="font-semibold text-brand-slate">{@user.phone_number}</span>.
+              STK push sent to <span class="font-semibold text-brand-slate">{@payer_phone}</span>.
               Enter your M-Pesa PIN on your phone.
             </p>
 

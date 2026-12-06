@@ -116,13 +116,26 @@ defmodule VirtualStageWeb.DriverOnboardingTest do
 
     {:ok, view, _html} = live(sign_in_driver(conn, driver), "/onboarding?role=driver")
 
+    upload =
+      file_input(view, "#vehicle-form", :vehicle_photo, [
+        %{
+          name: "fuel-car.png",
+          content:
+            Base.decode64!(
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ),
+          type: "image/png"
+        }
+      ])
+
+    render_upload(upload, "fuel-car.png")
+
     view
     |> form("#vehicle-form", %{
       vehicle: %{
         make_model: "Toyota Axio",
         color: "Silver",
         license_plate: "KDB 456Y",
-        car_photo_url: "/images/logo.svg",
         max_seats: "3",
         default_fuel_share_kes: "180"
       }

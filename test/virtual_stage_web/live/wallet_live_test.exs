@@ -58,6 +58,33 @@ defmodule VirtualStageWeb.WalletLiveTest do
     assert [_] = Billing.list_transactions(user)
   end
 
+  test "saves, uses and resets an M-Pesa payer number", %{conn: conn, user: user} do
+    {:ok, view, _html} = live(sign_in(conn, user), "/wallet")
+
+    view
+    |> form("#payer-form", %{payer_phone: "+254 711 000 999"})
+    |> render_submit()
+
+    saved = Repo.get!(VirtualStage.Accounts.User, user.id)
+    assert saved.saved_mpesa_phone == "+254711000999"
+    assert has_element?(view, "#payer-form input[name='payer_phone'][value='+254711000999']")
+
+    html =
+      view
+      |> form("#topup-form", %{amount: "500"})
+      |> render_submit()
+
+    assert html =~ "STK push sent to +254711000999"
+
+    render_click(view, "clear_payer")
+    assert Repo.get!(VirtualStage.Accounts.User, user.id).saved_mpesa_phone == nil
+
+    assert has_element?(
+             view,
+             "#payer-form input[name='payer_phone'][value='#{user.phone_number}']"
+           )
+  end
+
   test "wallet renders the eco-impact milestone widget", %{conn: conn} do
     user =
       Fixtures.user!(%{

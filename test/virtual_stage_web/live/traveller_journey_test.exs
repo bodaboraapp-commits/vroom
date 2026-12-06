@@ -152,6 +152,10 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     end
 
     assert render_click(driver_ride, "driver_pin_verify") =~ "PIN verified"
+    assert has_element?(driver_ride, "#live-ride-map")
+    refute has_element?(driver_ride, "[phx-click='driver_pin_digit']")
+    assert has_element?(driver_ride, "#ride-trip-meta")
+    assert has_element?(driver_ride, "#ride-tracking-open")
 
     # 8. Phone and Pochi card unlock for the traveller and chat works.
     html = render(traveller_view)

@@ -140,6 +140,144 @@ defmodule VirtualStageWeb.RideLive.Active do
     nil
   end
 
+  attr :trip, :any, required: true
+  attr :last_location, :any, default: nil
+
+  defp live_route_map(assigns) do
+    trip = assigns.trip
+    coordinates = trip.route_polyline.coordinates
+    {min_lng, max_lng, min_lat, max_lat} = map_bounds(coordinates)
+
+    {lat, lng} =
+      case assigns.last_location do
+        {lat, lng} when is_number(lat) and is_number(lng) ->
+          {lat, lng}
+
+        _ when is_number(trip.current_lat) and is_number(trip.current_lng) ->
+          {trip.current_lat, trip.current_lng}
+
+        _ ->
+          {elem(trip.origin_point.coordinates, 1), elem(trip.origin_point.coordinates, 0)}
+      end
+
+    {origin_lng, origin_lat} = trip.origin_point.coordinates
+    {dest_lng, dest_lat} = trip.destination_point.coordinates
+    point = VirtualStage.RouteCatalog.point_from_lat_lng(lat, lng)
+
+    eta =
+      trip.destination_point
+      |> VirtualStage.RouteCatalog.distance_km(point)
+      |> then(&max(round(&1 / 25 * 60), 1))
+
+    assigns =
+      assign(assigns,
+        points: map_polyline(coordinates, min_lng, max_lng, min_lat, max_lat),
+        point: map_project(lng, lat, min_lng, max_lng, min_lat, max_lat),
+        origin: map_project(origin_lng, origin_lat, min_lng, max_lng, min_lat, max_lat),
+        destination: map_project(dest_lng, dest_lat, min_lng, max_lng, min_lat, max_lat),
+        eta: eta
+      )
+
+    ~H"""
+    <div
+      class="relative mt-3 overflow-hidden rounded-2xl bg-[#E8EEF5] ring-1 ring-slate-200"
+      id="live-ride-map"
+    >
+      <svg viewBox="0 0 320 220" class="h-56 w-full" aria-label="Live ride map">
+        <defs>
+          <linearGradient id="ride-map-bg" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#F0F9FC" />
+            <stop offset="1" stop-color="#E2E8F0" />
+          </linearGradient>
+        </defs>
+        <rect width="320" height="220" fill="url(#ride-map-bg)" />
+        <path d="M0 55 H320 M0 110 H320 M0 165 H320" stroke="#CBD5E1" stroke-width="1" opacity="0.35" />
+        <path d="M80 0 V220 M160 0 V220 M240 0 V220" stroke="#CBD5E1" stroke-width="1" opacity="0.35" />
+        <polyline
+          points={@points}
+          fill="none"
+          stroke="#0284C7"
+          stroke-width="9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          opacity="0.3"
+        />
+        <polyline
+          points={@points}
+          fill="none"
+          stroke="#3E4C5E"
+          stroke-width="3.5"
+          stroke-dasharray="9 7"
+          stroke-linecap="round"
+        />
+        <circle
+          cx={elem(@origin, 0)}
+          cy={elem(@origin, 1)}
+          r="5"
+          fill="#059669"
+          stroke="#fff"
+          stroke-width="2"
+        />
+        <circle
+          cx={elem(@destination, 0)}
+          cy={elem(@destination, 1)}
+          r="5"
+          fill="#E11D48"
+          stroke="#fff"
+          stroke-width="2"
+        />
+        <circle cx={elem(@point, 0)} cy={elem(@point, 1)} r="13" fill="#0284C7" opacity="0.28" />
+        <circle
+          cx={elem(@point, 0)}
+          cy={elem(@point, 1)}
+          r="6"
+          fill="#0284C7"
+          stroke="#fff"
+          stroke-width="2.5"
+        />
+      </svg>
+
+      <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold text-brand-slate shadow-sm">
+        <span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span> Live
+      </div>
+
+      <div class="absolute right-2.5 bottom-2.5 rounded-xl bg-callout-navy px-3 py-1.5 text-white shadow-lg">
+        <p class="text-[9px] tracking-[0.14em] text-white/60 uppercase">ETA</p>
+        <p class="font-display text-sm font-bold tabular-nums">{@eta} min</p>
+      </div>
+
+      <div class="absolute bottom-2.5 left-2.5 max-w-[60%] truncate rounded-xl bg-white/90 px-2.5 py-1.5 text-[10px] font-semibold text-brand-slate shadow-sm">
+        {@trip.origin_name} -&gt; {@trip.destination_name}
+      </div>
+    </div>
+    """
+  end
+
+  defp map_bounds(coordinates) do
+    lngs = Enum.map(coordinates, &elem(&1, 0))
+    lats = Enum.map(coordinates, &elem(&1, 1))
+    min_lng = Enum.min(lngs)
+    max_lng = Enum.max(lngs)
+    min_lat = Enum.min(lats)
+    max_lat = Enum.max(lats)
+    pad_lng = max((max_lng - min_lng) * 0.15, 0.002)
+    pad_lat = max((max_lat - min_lat) * 0.15, 0.002)
+    {min_lng - pad_lng, max_lng + pad_lng, min_lat - pad_lat, max_lat + pad_lat}
+  end
+
+  defp map_project(lng, lat, min_lng, max_lng, min_lat, max_lat) do
+    x = (lng - min_lng) / max(max_lng - min_lng, 0.000001) * 320
+    y = (1 - (lat - min_lat) / max(max_lat - min_lat, 0.000001)) * 220
+    {Float.round(x, 1), Float.round(y, 1)}
+  end
+
+  defp map_polyline(coordinates, min_lng, max_lng, min_lat, max_lat) do
+    Enum.map_join(coordinates, " ", fn {lng, lat} ->
+      {x, y} = map_project(lng, lat, min_lng, max_lng, min_lat, max_lat)
+      "#{x},#{y}"
+    end)
+  end
+
   defp tracking_url(%{status: :in_transit, live_share_token: token})
        when is_binary(token) and token != "",
        do: "/track/#{token}"
@@ -198,6 +336,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
           _ ->
             VirtualStage.Transit.subscribe(booking.id)
+            VirtualStage.Transit.subscribe_track(booking.trip_id)
             schedule_tick(booking)
         end
 
@@ -270,7 +409,8 @@ defmodule VirtualStageWeb.RideLive.Active do
                                  ),
                                  :pin_buffer,
                                  ""
-                               ),
+                               )
+                               |> Phoenix.Component.assign(:last_location, nil),
                                :pin_error,
                                nil
                              ),
@@ -415,6 +555,10 @@ defmodule VirtualStageWeb.RideLive.Active do
     end
 
     {:noreply, socket}
+  end
+
+  def handle_info({:location, lat, lng}, socket) do
+    {:noreply, Phoenix.Component.assign(socket, :last_location, {lat, lng})}
   end
 
   def handle_info({:pin_verified, _booking}, socket) do
@@ -1226,11 +1370,21 @@ defmodule VirtualStageWeb.RideLive.Active do
           class="mt-4 rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100"
         >
           <div class="flex items-center justify-between">
-            <p class="font-display text-sm font-bold text-brand-slate">Handshake PIN</p>
+            <p class="font-display text-sm font-bold text-brand-slate">
+              {if @booking.pin_verified_at, do: "Live ride map", else: "Handshake PIN"}
+            </p>
             <PC.status_pill label={elem(@chip, 0)} tone={elem(@chip, 1)} dot />
           </div>
 
-          <div :if={@role == :traveler} class="mt-3">
+          <div :if={@booking.pin_verified_at} class="mt-3">
+            <.live_route_map trip={@booking.trip} last_location={@last_location} />
+
+            <p class="mt-2 text-center text-[11px] leading-relaxed text-muted">
+              Meetup confirmed. Follow the live position as you head to the destination stage.
+            </p>
+          </div>
+
+          <div :if={@role == :traveler && is_nil(@booking.pin_verified_at)} class="mt-3">
             <PC.pin_boxes pin={@traveler_pin || "----"} />
             <p class="mt-3 text-center text-xs leading-relaxed text-muted">
               Read this PIN to {@driver_view.name} at the stage. Only share it once
@@ -1238,7 +1392,7 @@ defmodule VirtualStageWeb.RideLive.Active do
             </p>
           </div>
 
-          <div :if={@role == :driver} class="mt-2">
+          <div :if={@role == :driver && is_nil(@booking.pin_verified_at)} class="mt-2">
             <p class="text-xs font-semibold text-brand-slate">
               Ask {@traveler_view.name} for their 4 digit PIN.
             </p>
@@ -1323,6 +1477,90 @@ defmodule VirtualStageWeb.RideLive.Active do
             <p class="mt-1 text-[11px] text-white/70">
               Pay {@pochi.amount} KES fuel share directly to {@pochi.driver_name}.
             </p>
+          </div>
+        </div>
+
+        <div
+          :if={@booking.status in [:accepted, :in_transit]}
+          id="ride-trip-meta"
+          class="mt-4 rounded-3xl bg-white p-4 ring-1 ring-slate-200"
+        >
+          <p class="text-[10px] font-bold tracking-[0.16em] text-muted uppercase">
+            Trip, car &amp; driver
+          </p>
+
+          <div class="mt-3 flex items-start gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-cyan-soft text-brand-cyan-deep">
+              <.icon name="hero-map-pin" class="size-4" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-bold text-brand-slate">
+                {@booking.trip.origin_name} -&gt; {@booking.trip.destination_name}
+              </p>
+              <p class="mt-0.5 text-[11px] text-muted">
+                Departure {VirtualStageWeb.ViewModels.time_hhmm(@booking.trip.departure_time)} · {if @role ==
+                                                                                                       :traveler,
+                                                                                                     do:
+                                                                                                       @driver_view.name,
+                                                                                                     else:
+                                                                                                       @traveler_view.name}
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
+              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Car</p>
+              <p class="mt-0.5 text-xs font-semibold text-brand-slate">
+                {String.Chars.to_string(@booking.trip.vehicle.color)} {String.Chars.to_string(
+                  @booking.trip.vehicle.make_model
+                )}
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
+              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Plate</p>
+              <p class="mt-0.5 font-display text-xs font-bold tracking-wide text-brand-slate">
+                {@booking.trip.vehicle.license_plate}
+              </p>
+            </div>
+          </div>
+
+          <div :if={tracking_url(@booking)} class="mt-3 rounded-2xl bg-callout-navy p-3 text-white">
+            <p class="flex items-center gap-2 text-[10px] font-bold tracking-[0.16em] text-brand-cyan uppercase">
+              <.icon name="hero-signal" class="size-4" /> Live tracking
+            </p>
+            <p class="mt-1 text-[11px] leading-relaxed text-white/70">
+              Private link with this trip, car and driver details for someone you trust.
+            </p>
+
+            <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+              <a
+                id="ride-tracking-open"
+                href={tracking_url(@booking)}
+                target="_blank"
+                rel="noopener"
+                class="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold text-white ring-1 ring-white/15"
+              >
+                <.icon name="hero-arrow-top-right-on-square" class="size-4 text-brand-cyan" />
+                Open live map
+              </a>
+
+              <div
+                id="ride-tracking-share"
+                phx-hook="TrackingShare"
+                data-track-url={tracking_url(@booking)}
+                class="flex-1"
+              >
+                <button
+                  type="button"
+                  data-share
+                  class="min-h-10 w-full rounded-full bg-brand-cyan px-4 text-xs font-bold text-brand-slate"
+                >
+                  Share tracking link
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1507,47 +1745,6 @@ defmodule VirtualStageWeb.RideLive.Active do
               Submit rating
             </button>
           </form>
-        </div>
-
-        <div
-          :if={tracking_url(@booking)}
-          class="mt-4 rounded-3xl bg-callout-navy p-5 text-white shadow-sm"
-        >
-          <p class="flex items-center gap-2 text-[10px] font-bold tracking-[0.16em] text-brand-cyan uppercase">
-            <.icon name="hero-map-pin" class="size-4" /> Live ride tracking
-          </p>
-
-          <p class="mt-1.5 text-sm text-white/75">
-            Share this private link with someone you trust so they can follow the ride to the
-            destination stage.
-          </p>
-
-          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
-            <a
-              href={tracking_url(@booking)}
-              target="_blank"
-              rel="noopener"
-              class="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold text-white ring-1 ring-white/15"
-            >
-              <.icon name="hero-arrow-top-right-on-square" class="size-4 text-brand-cyan" />
-              Open live map
-            </a>
-
-            <div
-              id="ride-tracking-share"
-              phx-hook="TrackingShare"
-              data-track-url={tracking_url(@booking)}
-              class="flex-1"
-            >
-              <button
-                type="button"
-                data-share
-                class="min-h-10 w-full rounded-full bg-brand-cyan px-4 text-xs font-bold text-brand-slate"
-              >
-                Share tracking link
-              </button>
-            </div>
-          </div>
         </div>
 
         <div :if={@booking.status in [:accepted, :in_transit, :completed]} class="mt-6">
