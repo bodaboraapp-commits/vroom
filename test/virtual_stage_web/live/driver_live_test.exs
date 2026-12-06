@@ -131,6 +131,40 @@ defmodule VirtualStageWeb.DriverLiveTest do
              Decimal.new("210.00")
   end
 
+  test "published stage cards are collapsed and completed stages sit at the bottom", %{
+    conn: conn
+  } do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+
+    first = Fixtures.trip!(driver, vehicle, %{origin_name: "Ruiru Stage"})
+    second = Fixtures.trip!(driver, vehicle, %{origin_name: "Juja Stage"})
+
+    old_completed = Fixtures.trip!(driver, vehicle, %{origin_name: "Karen Stage"})
+    new_completed = Fixtures.trip!(driver, vehicle, %{origin_name: "Rongai Stage"})
+
+    {:ok, _} = Repo.update(Ecto.Changeset.change(old_completed, status: :completed))
+    {:ok, _} = Repo.update(Ecto.Changeset.change(new_completed, status: :completed))
+
+    {:ok, view, html} = live(sign_in(conn, driver), "/driver")
+
+    assert has_element?(view, "#stage-card-#{old_completed.id} details:not([open])")
+    assert has_element?(view, "#stage-card-#{new_completed.id} details:not([open])")
+
+    active_index = :binary.match(html, "stage-card-#{first.id}") |> elem(0)
+    completed_index = :binary.match(html, "Completed stages") |> elem(0)
+
+    assert active_index < completed_index
+    assert html =~ "Completed stages"
+
+    first_active_index = :binary.match(html, "stage-card-#{first.id}") |> elem(0)
+    second_active_index = :binary.match(html, "stage-card-#{second.id}") |> elem(0)
+    old_completed_index = :binary.match(html, "stage-card-#{old_completed.id}") |> elem(0)
+    new_completed_index = :binary.match(html, "stage-card-#{new_completed.id}") |> elem(0)
+
+    assert second_active_index < first_active_index
+    assert new_completed_index < old_completed_index
+  end
+
   test "the create-trip page shows the AI fuel advisor and publishes a stage",
        %{conn: conn, driver: driver} do
     {:ok, view, html} = live(sign_in(conn, driver), "/driver/create")

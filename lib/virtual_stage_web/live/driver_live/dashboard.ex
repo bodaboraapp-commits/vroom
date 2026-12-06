@@ -134,10 +134,23 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
   defp reload(socket) do
     user = socket.assigns.user
 
+    trips = Transit.list_trips_for_driver(user)
+
+    active_trips =
+      trips
+      |> Enum.reject(&(&1.status == :completed))
+      |> Enum.sort_by(& &1.inserted_at, {:desc, DateTime})
+
+    completed_trips =
+      trips
+      |> Enum.filter(&(&1.status == :completed))
+      |> Enum.sort_by(& &1.inserted_at, {:desc, DateTime})
+
     socket
     |> assign(:pending, Transit.pending_requests_for(user))
     |> assign(:active_rides, Transit.list_bookings_for_driver(user))
-    |> assign(:trips, Transit.list_trips_for_driver(user))
+    |> assign(:active_trips, active_trips)
+    |> assign(:completed_trips, completed_trips)
     |> assign(:completed_count, Transit.completed_rides_for_driver(user))
     |> assign(:wallet, user.wallet_balance_kes)
     |> assign(:credits, user.free_driver_credits)
@@ -337,10 +350,15 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         </section>
 
         <section class="mt-6">
-          <h2 class="font-display text-base font-bold text-brand-slate">Published stages</h2>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="font-display text-base font-bold text-brand-slate">Published stages</h2>
+            <span class="rounded-full bg-app-mist px-2.5 py-1 text-[10px] font-semibold text-muted">
+              {length(@active_trips)}
+            </span>
+          </div>
 
           <div
-            :if={@trips == []}
+            :if={@active_trips == [] && @completed_trips == []}
             class="mt-4 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
           >
             You have not published a virtual stage yet. <.link
@@ -349,110 +367,37 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             >Create one</.link>.
           </div>
 
-          <div :if={@trips != []} class="mt-4 space-y-4">
-            <article :for={trip <- @trips} class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
-              <div class="flex items-start justify-between">
-                <div>
-                  <p class="font-display text-sm font-bold text-brand-slate">
-                    {trip.origin_name} -> {trip.destination_name}
-                  </p>
+          <div
+            :if={@active_trips == [] && @completed_trips != []}
+            class="mt-4 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
+          >
+            No active stages. Your completed stages are below. <.link
+              navigate="/driver/create"
+              class="font-semibold text-brand-slate underline"
+            >
+              Publish another
+            </.link>.
+          </div>
 
-                  <p class="text-xs text-muted">
-                    {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} - {trip.available_seats}/{trip.total_seats} seats open
-                  </p>
-                </div>
+          <div :if={@active_trips != []} class="mt-4 space-y-2.5">
+            <.stage_card :for={trip <- @active_trips} trip={trip} confirm_stage={@confirm_stage} />
+          </div>
 
-                <span class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                  {status_label(trip.status)}
-                </span>
-              </div>
+          <div :if={@completed_trips != []} class="mt-6">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="font-display text-sm font-bold text-brand-slate">Completed stages</h3>
+              <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+                {length(@completed_trips)}
+              </span>
+            </div>
 
-              <div class="mt-2 flex flex-wrap items-center gap-3 text-xs">
-                <a href={"/trip/#{trip.id}"} class="font-semibold text-brand-cyan-deep">Share preview</a>
-                <span class="text-muted">{trip.fuel_share_price_kes} KES / seat</span>
-              </div>
-
-              <div
-                :if={trip.status in [:pending_activation, :open, :full, :closed]}
-                class="mt-3 flex flex-wrap gap-2 border-t border-slate-200/70 pt-3"
-              >
-                <.link
-                  :if={trip.status == :pending_activation}
-                  navigate={"/driver/trips/#{trip.id}/activate"}
-                  id={"activate-stage-#{trip.id}"}
-                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-amber-600 px-4 text-[11px] font-bold text-white leading-none"
-                >
-                  Activate stage
-                </.link>
-
-                <.link
-                  navigate={"/driver/trips/#{trip.id}/edit"}
-                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 leading-none"
-                >
-                  Edit stage
-                </.link>
-
-                <button
-                  :if={trip.status in [:pending_activation, :open, :full]}
-                  type="button"
-                  phx-click="ask_stage_action"
-                  phx-value-id={trip.id}
-                  phx-value-action="close"
-                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200 leading-none"
-                >
-                  Close stage
-                </button>
-
-                <button
-                  :if={trip.status in [:pending_activation, :open, :full, :closed]}
-                  type="button"
-                  phx-click="ask_stage_action"
-                  phx-value-id={trip.id}
-                  phx-value-action="cancel"
-                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 leading-none"
-                >
-                  Cancel stage
-                </button>
-              </div>
-
-              <div
-                :if={@confirm_stage && @confirm_stage.id == trip.id}
-                class="mt-3 rounded-2xl bg-white p-3 text-xs ring-1 ring-slate-200"
-              >
-                <p class="font-semibold text-brand-slate">
-                  {if @confirm_stage.action == "close",
-                    do: "Stop new rider requests on this stage? Existing matches stay active.",
-                    else:
-                      "Cancel this stage? Pending riders will be released; paid matchmaking fees are refunded."}
-                </p>
-
-                <div class="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    phx-click="dismiss_stage_action"
-                    class="min-h-9 rounded-full bg-app-mist px-3 font-semibold text-brand-slate ring-1 ring-slate-200"
-                  >
-                    Keep stage
-                  </button>
-
-                  <button
-                    type="button"
-                    phx-click={
-                      if @confirm_stage.action == "close", do: "close_stage", else: "cancel_stage"
-                    }
-                    phx-value-id={trip.id}
-                    phx-disable-with="Saving..."
-                    class={[
-                      "min-h-9 rounded-full px-3 font-bold text-white",
-                      @confirm_stage.action == "close" && "bg-amber-600",
-                      @confirm_stage.action == "cancel" && "bg-rose-600"
-                    ]}
-                  >
-                    {if @confirm_stage.action == "close", do: "Close stage", else: "Cancel stage"}
-                  </button>
-                </div>
-              </div>
-            </article>
+            <div class="mt-3 space-y-2.5">
+              <.stage_card
+                :for={trip <- @completed_trips}
+                trip={trip}
+                confirm_stage={@confirm_stage}
+              />
+            </div>
           </div>
         </section>
       </div>
@@ -460,6 +405,153 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
     </div>
     """
   end
+
+  attr :trip, :any, required: true
+  attr :confirm_stage, :any, default: nil
+
+  defp stage_card(assigns) do
+    ~H"""
+    <article
+      id={"stage-card-#{@trip.id}"}
+      class="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"
+    >
+      <details class="group">
+        <summary class="flex cursor-pointer list-none items-start justify-between gap-3 p-4 transition hover:bg-app-mist/60 [&::-webkit-details-marker]:hidden">
+          <div class="min-w-0">
+            <p class="truncate font-display text-sm font-bold text-brand-slate">
+              {@trip.origin_name} <span class="text-brand-cyan-deep">→</span> {@trip.destination_name}
+            </p>
+
+            <p class="mt-1 text-[11px] text-muted">
+              {VirtualStageWeb.ViewModels.date_label(@trip.departure_time)} · {VirtualStageWeb.ViewModels.time_hhmm(
+                @trip.departure_time
+              )}
+            </p>
+
+            <p class="mt-0.5 text-[11px] text-muted">
+              {@trip.available_seats}/{@trip.total_seats} seats open · {@trip.fuel_share_price_kes} KES/seat
+            </p>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-2">
+            <span class={[
+              "rounded-full px-2.5 py-1 text-[10px] font-bold ring-1",
+              status_class(@trip.status)
+            ]}>
+              {status_label(@trip.status)}
+            </span>
+            <.icon
+              name="hero-chevron-down"
+              class="size-4 text-muted transition-transform group-open:rotate-180"
+            />
+          </div>
+        </summary>
+
+        <div class="border-t border-slate-100 px-4 pb-4 pt-3">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <a href={"/trip/#{@trip.id}"} class="font-semibold text-brand-cyan-deep">Share preview</a>
+            <span class="text-muted">{@trip.fuel_share_price_kes} KES / seat</span>
+            <span class="text-muted">{@trip.available_seats}/{@trip.total_seats} seats open</span>
+          </div>
+
+          <div
+            :if={@trip.status in [:pending_activation, :open, :full, :closed]}
+            class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3"
+          >
+            <.link
+              :if={@trip.status == :pending_activation}
+              navigate={"/driver/trips/#{@trip.id}/activate"}
+              id={"activate-stage-#{@trip.id}"}
+              class="inline-flex min-h-9 items-center justify-center rounded-full bg-amber-600 px-4 text-[11px] font-bold leading-none text-white"
+            >
+              Activate stage
+            </.link>
+
+            <.link
+              navigate={"/driver/trips/#{@trip.id}/edit"}
+              class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold leading-none text-brand-slate ring-1 ring-slate-200"
+            >
+              Edit stage
+            </.link>
+
+            <button
+              :if={@trip.status in [:pending_activation, :open, :full]}
+              type="button"
+              phx-click="ask_stage_action"
+              phx-value-id={@trip.id}
+              phx-value-action="close"
+              class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold leading-none text-amber-700 ring-1 ring-amber-200"
+            >
+              Close stage
+            </button>
+
+            <button
+              :if={@trip.status in [:pending_activation, :open, :full, :closed]}
+              type="button"
+              phx-click="ask_stage_action"
+              phx-value-id={@trip.id}
+              phx-value-action="cancel"
+              class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold leading-none text-rose-700 ring-1 ring-rose-200"
+            >
+              Cancel stage
+            </button>
+          </div>
+
+          <div
+            :if={@confirm_stage && @confirm_stage.id == @trip.id}
+            class="mt-3 rounded-2xl bg-app-mist p-3 text-xs ring-1 ring-slate-200"
+          >
+            <p class="font-semibold text-brand-slate">
+              {if @confirm_stage.action == "close",
+                do: "Stop new rider requests on this stage? Existing matches stay active.",
+                else:
+                  "Cancel this stage? Pending riders will be released; paid matchmaking fees are refunded."}
+            </p>
+
+            <div class="mt-3 flex gap-2">
+              <button
+                type="button"
+                phx-click="dismiss_stage_action"
+                class="min-h-9 rounded-full bg-white px-3 font-semibold text-brand-slate ring-1 ring-slate-200"
+              >
+                Keep stage
+              </button>
+
+              <button
+                type="button"
+                phx-click={
+                  if @confirm_stage.action == "close", do: "close_stage", else: "cancel_stage"
+                }
+                phx-value-id={@trip.id}
+                phx-disable-with="Saving..."
+                class={[
+                  "min-h-9 rounded-full px-3 font-bold text-white",
+                  @confirm_stage.action == "close" && "bg-amber-600",
+                  @confirm_stage.action == "cancel" && "bg-rose-600"
+                ]}
+              >
+                {if @confirm_stage.action == "close", do: "Close stage", else: "Cancel stage"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </article>
+    """
+  end
+
+  defp status_class(:completed), do: "bg-emerald-50 text-emerald-700 ring-emerald-200"
+
+  defp status_class(:in_progress),
+    do: "bg-brand-cyan-soft text-brand-cyan-deep ring-brand-cyan/25"
+
+  defp status_class(:pending_activation), do: "bg-amber-50 text-amber-700 ring-amber-200"
+  defp status_class(:open), do: "bg-white text-brand-slate ring-slate-200"
+  defp status_class(:full), do: "bg-slate-100 text-slate-600 ring-slate-200"
+  defp status_class(:closed), do: "bg-slate-100 text-slate-600 ring-slate-200"
+  defp status_class(:cancelled), do: "bg-rose-50 text-rose-700 ring-rose-200"
+  defp status_class(:expired), do: "bg-slate-100 text-slate-600 ring-slate-200"
+  defp status_class(_status), do: "bg-white text-brand-slate ring-slate-200"
 
   defp first_name(nil), do: "Driver"
   defp first_name(name), do: name |> String.split() |> List.first()
