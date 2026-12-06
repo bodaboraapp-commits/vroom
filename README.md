@@ -121,7 +121,7 @@ normative policy.
 ## Tests
 
 ```powershell
-mix test     # 113 tests: contexts, PostGIS, concurrency, AI, webhooks, LiveViews
+mix test     # 314 tests: contexts, PostGIS, concurrency, AI, webhooks, LiveViews
 ```
 
 Coverage includes OTP lifecycle, fee funding order, PostGIS matching, seat race

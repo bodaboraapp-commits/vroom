@@ -20,7 +20,8 @@ defmodule VirtualStageWeb.DriverLive.Requests do
      socket
      |> assign(:page_title, "Match requests")
      |> assign(:user, user)
-     |> reload()}
+     |> reload()
+     |> schedule_tick()}
   end
 
   def handle_event("accept", %{"booking-id" => booking_id}, socket) do
@@ -38,10 +39,16 @@ defmodule VirtualStageWeb.DriverLive.Requests do
          |> put_flash(:error, "A seat was already taken. That request is no longer valid.")}
 
       {:error, :invalid_status} ->
-        {:noreply, put_flash(socket, :error, "That request is no longer available.")}
+        {:noreply,
+         socket
+         |> reload()
+         |> put_flash(:error, "That request is no longer available.")}
 
       {:error, :not_authorized} ->
-        {:noreply, put_flash(socket, :error, "You are not allowed to accept that request.")}
+        {:noreply,
+         socket
+         |> reload()
+         |> put_flash(:error, "You are not allowed to accept that request.")}
 
       {:error, _reason} ->
         {:noreply,
@@ -60,10 +67,16 @@ defmodule VirtualStageWeb.DriverLive.Requests do
          |> put_flash(:info, "Request declined. The rider was refunded automatically.")}
 
       {:error, :invalid_status} ->
-        {:noreply, put_flash(socket, :error, "That request is no longer available.")}
+        {:noreply,
+         socket
+         |> reload()
+         |> put_flash(:error, "That request is no longer available.")}
 
       {:error, :not_authorized} ->
-        {:noreply, put_flash(socket, :error, "You are not allowed to decline that request.")}
+        {:noreply,
+         socket
+         |> reload()
+         |> put_flash(:error, "You are not allowed to decline that request.")}
 
       {:error, _reason} ->
         {:noreply,
@@ -83,19 +96,29 @@ defmodule VirtualStageWeb.DriverLive.Requests do
   def handle_info({event, _payload}, socket) when event in [:stage_updated, :trip_activated],
     do: {:noreply, reload(socket)}
 
+  def handle_info(:tick, socket) do
+    {:noreply, socket |> assign(:now, DateTime.utc_now()) |> schedule_tick()}
+  end
+
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp schedule_tick(socket) do
+    if Phoenix.LiveView.connected?(socket), do: Process.send_after(self(), :tick, 1000)
+    socket
+  end
 
   defp reload(socket) do
     user = socket.assigns.user
 
     socket
+    |> assign(:now, DateTime.utc_now())
     |> assign(:pending, Transit.pending_requests_for(user))
     |> assign(:active_rides, Transit.list_bookings_for_driver(user))
   end
 
-  defp time_left(booking) do
+  defp time_left(booking, now) do
     deadline = DateTime.add(booking.inserted_at, 15 * 60, :second)
-    max(DateTime.diff(deadline, DateTime.utc_now(), :second), 0)
+    max(DateTime.diff(deadline, now, :second), 0)
   end
 
   def render(assigns) do
@@ -200,7 +223,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
                     {VirtualStageWeb.ViewModels.time_hhmm(booking.trip.departure_time)}
                   </p>
 
-                  <p class="mt-1 text-[10px] text-muted">{time_left(booking)}s left</p>
+                  <p class="mt-1 text-[10px] text-muted">{time_left(booking, @now)}s left</p>
                 </div>
               </div>
 

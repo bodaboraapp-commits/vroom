@@ -1356,7 +1356,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           <span
             :if={Map.get(@badges, screen, 0) > 0}
             class="absolute top-0 right-[18%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[8px] font-bold leading-4 text-white ring-2 ring-white"
-            aria-label={"#{Map.get(@badges, screen, 0)} pending"}
+            aria-label={"#{Map.get(@badges, screen, 0)} updates"}
           >
             {Map.get(@badges, screen, 0)}
           </span>
