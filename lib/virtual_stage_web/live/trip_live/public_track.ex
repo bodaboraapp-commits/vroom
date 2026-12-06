@@ -38,7 +38,12 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
          |> assign(:point, svg_point(trip, lat, lng))
          |> assign(:eta_minutes, eta_minutes(trip, lat, lng))
          |> assign(:updated_at, DateTime.utc_now())
-         |> assign(:status, status_label(booking.status))}
+         |> assign(:status, status_label(booking.status))
+         |> assign(:maps_key, VirtualStage.Integrations.google_maps_api_key())
+         |> assign(:route_json, route_json(trip))
+         |> assign(:origin_json, point_json(trip.origin_point))
+         |> assign(:destination_json, point_json(trip.destination_point))
+         |> assign(:current_json, Jason.encode!([lat * 1.0, lng * 1.0]))}
     end
   end
 
@@ -51,7 +56,20 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
      |> assign(:lng, lng)
      |> assign(:point, svg_point(socket.assigns.trip, lat, lng))
      |> assign(:updated_at, DateTime.utc_now())
-     |> assign(:eta_minutes, eta_minutes(socket.assigns.trip, lat, lng))}
+     |> assign(:eta_minutes, eta_minutes(socket.assigns.trip, lat, lng))
+     |> assign(:current_json, Jason.encode!([lat * 1.0, lng * 1.0]))
+     |> push_event("map:update", %{current: [lat, lng]})}
+  end
+
+  defp route_json(trip) do
+    trip.route_polyline.coordinates
+    |> Enum.map(fn {lng, lat} -> [lat * 1.0, lng * 1.0] end)
+    |> Jason.encode!()
+  end
+
+  defp point_json(point) do
+    {lng, lat} = point.coordinates
+    Jason.encode!([lat * 1.0, lng * 1.0])
   end
 
   defp current_position(%{current_lat: lat, current_lng: lng})
@@ -124,7 +142,32 @@ defmodule VirtualStageWeb.TripLive.PublicTrack do
 
       <div class="-mt-4 flex flex-1 flex-col rounded-t-[32px] bg-white px-6 pt-6 pb-8">
         <div class="relative overflow-hidden rounded-3xl bg-[#E8EEF5] ring-1 ring-slate-200">
-          <svg viewBox="0 0 320 360" class="h-72 w-full" aria-label="Route map">
+          <div
+            :if={@maps_key}
+            id="google-track-map"
+            phx-hook="GoogleMap"
+            phx-update="ignore"
+            class="h-72 w-full"
+            data-route={@route_json}
+            data-origin={@origin_json}
+            data-destination={@destination_json}
+            data-current={@current_json}
+            data-zoom="14"
+          >
+            <div
+              data-google-map-fallback
+              class="hidden h-72 w-full items-center justify-center text-xs font-semibold text-slate-500"
+            >
+              Route map unavailable - check the Google Maps key in admin.
+            </div>
+          </div>
+
+          <svg
+            :if={!@maps_key}
+            viewBox="0 0 320 360"
+            class="h-72 w-full"
+            aria-label="Route map"
+          >
             <defs>
               <linearGradient id="track-bg" x1="0" y1="0" x2="0" y2="1">
                 <stop stop-color="#F0F9FC" />

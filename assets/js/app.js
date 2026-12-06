@@ -15,6 +15,7 @@ import PochiCopy from "./hooks/pochi_copy"
 import GeoShare from "./hooks/geo_share"
 import PushSubscribe from "./hooks/push_subscribe"
 import PlacesPicker from "./hooks/places_picker"
+import GoogleMap from "./hooks/google_map"
 import ChatScroll from "./hooks/chat_scroll"
 import PwaInstall from "./hooks/pwa_install"
 import EcoShare from "./hooks/eco_share"
@@ -37,6 +38,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     GeoShare,
     PushSubscribe,
     PlacesPicker,
+    GoogleMap,
     ChatScroll,
     PwaInstall,
     EcoShare,

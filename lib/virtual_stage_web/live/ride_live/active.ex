@@ -44,6 +44,16 @@ defmodule VirtualStageWeb.RideLive.Active do
     :ok
   end
 
+  defp paid_and_matched?(%{status: status})
+       when status in [:accepted, :in_transit, :completed],
+       do: true
+
+  defp paid_and_matched?(_booking), do: false
+
+  defp chat_messages(booking) do
+    if paid_and_matched?(booking), do: VirtualStage.Chat.list_messages(booking), else: []
+  end
+
   defp safe_booking(_ = booking_id) do
     case Ecto.UUID.cast(booking_id) do
       {:ok, uuid} ->
@@ -96,7 +106,7 @@ defmodule VirtualStageWeb.RideLive.Active do
         receipt_for(booking, socket.assigns.user)
       ),
       :messages,
-      VirtualStage.Chat.list_messages(booking),
+      chat_messages(booking),
       reset: true
     )
   end
@@ -142,6 +152,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
   attr :trip, :any, required: true
   attr :last_location, :any, default: nil
+  attr :maps_key, :string, default: nil
 
   defp live_route_map(assigns) do
     trip = assigns.trip
@@ -175,7 +186,12 @@ defmodule VirtualStageWeb.RideLive.Active do
         point: map_project(lng, lat, min_lng, max_lng, min_lat, max_lat),
         origin: map_project(origin_lng, origin_lat, min_lng, max_lng, min_lat, max_lat),
         destination: map_project(dest_lng, dest_lat, min_lng, max_lng, min_lat, max_lat),
-        eta: eta
+        eta: eta,
+        route_json:
+          Jason.encode!(Enum.map(coordinates, fn {lng, lat} -> [lat * 1.0, lng * 1.0] end)),
+        origin_json: Jason.encode!([origin_lat * 1.0, origin_lng * 1.0]),
+        destination_json: Jason.encode!([dest_lat * 1.0, dest_lng * 1.0]),
+        current_json: Jason.encode!([lat * 1.0, lng * 1.0])
       )
 
     ~H"""
@@ -183,7 +199,32 @@ defmodule VirtualStageWeb.RideLive.Active do
       class="relative mt-3 overflow-hidden rounded-2xl bg-[#E8EEF5] ring-1 ring-slate-200"
       id="live-ride-map"
     >
-      <svg viewBox="0 0 320 220" class="h-56 w-full" aria-label="Live ride map">
+      <div
+        :if={@maps_key}
+        id="google-live-ride-map"
+        phx-hook="GoogleMap"
+        phx-update="ignore"
+        class="h-56 w-full"
+        data-route={@route_json}
+        data-origin={@origin_json}
+        data-destination={@destination_json}
+        data-current={@current_json}
+        data-zoom="14"
+      >
+        <div
+          data-google-map-fallback
+          class="hidden h-56 w-full items-center justify-center text-xs font-semibold text-slate-500"
+        >
+          Route map unavailable - check the Google Maps key in admin.
+        </div>
+      </div>
+
+      <svg
+        :if={!@maps_key}
+        viewBox="0 0 320 220"
+        class="h-56 w-full"
+        aria-label="Live ride map"
+      >
         <defs>
           <linearGradient id="ride-map-bg" x1="0" y1="0" x2="0" y2="1">
             <stop stop-color="#F0F9FC" />
@@ -448,7 +489,7 @@ defmodule VirtualStageWeb.RideLive.Active do
              nil
            ),
            :messages,
-           VirtualStage.Chat.list_messages(booking)
+           chat_messages(booking)
          )}
     end
   end
@@ -477,6 +518,10 @@ defmodule VirtualStageWeb.RideLive.Active do
               mounted.assigns.user.phone_number
           )
           |> Phoenix.Component.assign(:payment_step, 1)
+          |> Phoenix.Component.assign(
+            :maps_key,
+            VirtualStage.Integrations.google_maps_api_key()
+          )
 
         mounted =
           if connected?(socket) and booking.status == :pending_payment do
@@ -558,7 +603,10 @@ defmodule VirtualStageWeb.RideLive.Active do
   end
 
   def handle_info({:location, lat, lng}, socket) do
-    {:noreply, Phoenix.Component.assign(socket, :last_location, {lat, lng})}
+    {:noreply,
+     socket
+     |> Phoenix.Component.assign(:last_location, {lat, lng})
+     |> Phoenix.LiveView.push_event("map:update", %{current: [lat, lng]})}
   end
 
   def handle_info({:pin_verified, _booking}, socket) do
@@ -811,13 +859,7 @@ defmodule VirtualStageWeb.RideLive.Active do
   end
 
   def handle_event("rate_star", %{"rating" => rating}, socket) do
-    case Integer.parse(to_string(rating)) do
-      {value, ""} when value in 1..5 ->
-        {:noreply, Phoenix.Component.assign(socket, :rating, value)}
-
-      _ ->
-        {:noreply, socket}
-    end
+    {:noreply, Phoenix.Component.assign(socket, :rating, :erlang.binary_to_integer(rating))}
   end
 
   def handle_event("rate", %{"comment" => comment}, socket) do
@@ -831,16 +873,13 @@ defmodule VirtualStageWeb.RideLive.Active do
                comment: comment
              }) do
           {:ok, _review} ->
-            socket =
-              socket
-              |> Phoenix.Component.assign(:rated?, true)
-              |> Phoenix.Component.assign(:submitted_rating, rating)
-              |> Phoenix.Component.assign(:submitted_comment, String.trim(comment))
-              |> Phoenix.Component.assign(:rating_error, nil)
-
             {:noreply,
              Phoenix.LiveView.put_flash(
-               socket,
+               Phoenix.Component.assign(
+                 Phoenix.Component.assign(socket, :rated?, true),
+                 :rating_error,
+                 nil
+               ),
                :info,
                "Thanks! Your rating keeps the community trustworthy."
              )}
@@ -865,7 +904,11 @@ defmodule VirtualStageWeb.RideLive.Active do
     if booking.status in [:accepted, :in_transit] do
       # Either participant can satisfy the destination geofence.
       VirtualStage.Transit.update_location(booking.trip, lat, lng)
-      {:noreply, Phoenix.Component.assign(socket, :last_location, {lat, lng})}
+
+      {:noreply,
+       socket
+       |> Phoenix.Component.assign(:last_location, {lat, lng})
+       |> Phoenix.LiveView.push_event("map:update", %{current: [lat, lng]})}
     else
       {:noreply, socket}
     end
@@ -1080,6 +1123,26 @@ defmodule VirtualStageWeb.RideLive.Active do
       </div>
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+        <div
+          :if={@booking.status in [:pending_payment, :pending_driver]}
+          id="privacy-lock"
+          class="mb-4 flex items-start gap-3 rounded-3xl bg-app-mist p-4 ring-1 ring-slate-200"
+        >
+          <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-white text-brand-slate ring-1 ring-slate-200">
+            <.icon name="hero-lock-closed" class="size-5" />
+          </span>
+          <div class="min-w-0">
+            <p class="font-display text-sm font-bold text-brand-slate">
+              Contact and chat stay private
+            </p>
+            <p class="mt-1 text-[11px] leading-relaxed text-muted">
+              Phone numbers, in-app chat and the Lipa na Pochi collection number stay private
+              while you wait. Chat opens once payment and a match are confirmed; phone and Pochi
+              unlock at the handshake PIN.
+            </p>
+          </div>
+        </div>
+
         <div
           :if={@booking.status == :pending_payment}
           class="overflow-hidden rounded-3xl bg-brand-cyan-soft ring-1 ring-brand-cyan/30"
@@ -1386,7 +1449,11 @@ defmodule VirtualStageWeb.RideLive.Active do
           </div>
 
           <div :if={@booking.pin_verified_at} class="mt-3">
-            <.live_route_map trip={@booking.trip} last_location={@last_location} />
+            <.live_route_map
+              trip={@booking.trip}
+              last_location={@last_location}
+              maps_key={@maps_key}
+            />
 
             <p class="mt-2 text-center text-[11px] leading-relaxed text-muted">
               Meetup confirmed. Follow the live position as you head to the destination stage.
@@ -1472,74 +1539,114 @@ defmodule VirtualStageWeb.RideLive.Active do
               </button>
             </div>
           </div>
-
-          <div :if={@pochi} class="mt-4 rounded-2xl bg-callout-navy p-4 text-white">
-            <p class="text-xs font-semibold text-brand-cyan">Lipa na Pochi</p>
-
-            <a
-              href={"tel:" <> @pochi.phone}
-              class="mt-1 block font-display text-lg font-bold tabular-nums"
-            >
-              {@pochi.phone}
-            </a>
-
-            <p class="mt-1 text-[11px] text-white/70">
-              Pay {@pochi.amount} KES fuel share directly to {@pochi.driver_name}.
-            </p>
-          </div>
         </div>
 
         <div
-          :if={@booking.status in [:accepted, :in_transit]}
+          :if={@booking.status in [:accepted, :in_transit, :completed]}
           id="ride-trip-meta"
-          class="mt-4 rounded-3xl bg-white p-4 ring-1 ring-slate-200"
+          class="mt-4 overflow-hidden rounded-3xl bg-callout-navy p-5 text-white shadow-sm"
         >
-          <p class="text-[10px] font-bold tracking-[0.16em] text-muted uppercase">
-            Trip, car &amp; driver
-          </p>
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
+              {if @role == :traveler, do: "Driver confirmed", else: "Rider confirmed"}
+            </p>
 
-          <div class="mt-3 flex items-start gap-3">
-            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-cyan-soft text-brand-cyan-deep">
-              <.icon name="hero-map-pin" class="size-4" />
+            <span
+              :if={@booking.status == :in_transit}
+              class="shrink-0 rounded-full bg-brand-cyan/20 px-2.5 py-1 text-[10px] font-bold text-brand-cyan"
+            >
+              Live
             </span>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-bold text-brand-slate">
+          </div>
+
+          <div class="mt-3 flex items-center gap-3">
+            <PC.avatar
+              initials={
+                if @role == :traveler, do: @driver_view.initials, else: @traveler_view.initials
+              }
+              tone={if @role == :traveler, do: @driver_view.tone, else: @traveler_view.tone}
+              size="lg"
+              ring
+            />
+            <div class="min-w-0">
+              <p class="truncate font-display text-lg font-bold">
+                {if @role == :traveler, do: @driver_view.name, else: @traveler_view.name}
+              </p>
+              <PC.rating
+                rating={if @role == :traveler, do: @driver_view.rating, else: @traveler_view.rating}
+                rides={if @role == :traveler, do: @driver_view.rides, else: @traveler_view.rides}
+                light
+              />
+            </div>
+          </div>
+
+          <div class="mt-3 flex items-start gap-2 rounded-2xl bg-white/10 px-3 py-2.5">
+            <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-brand-cyan">
+              <.icon name="hero-map-pin" class="size-3.5" />
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-xs font-semibold">
                 {@booking.trip.origin_name} -&gt; {@booking.trip.destination_name}
               </p>
-              <p class="mt-0.5 text-[11px] text-muted">
-                Departure {VirtualStageWeb.ViewModels.time_hhmm(@booking.trip.departure_time)} · {if @role ==
-                                                                                                       :traveler,
-                                                                                                     do:
-                                                                                                       @driver_view.name,
-                                                                                                     else:
-                                                                                                       @traveler_view.name}
+              <p class="mt-0.5 text-[10px] text-white/55">
+                Departure {VirtualStageWeb.ViewModels.time_hhmm(@booking.trip.departure_time)}
               </p>
             </div>
           </div>
 
-          <div class="mt-3 grid grid-cols-2 gap-2">
-            <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
-              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Car</p>
-              <p class="mt-0.5 text-xs font-semibold text-brand-slate">
-                {String.Chars.to_string(@booking.trip.vehicle.color)} {String.Chars.to_string(
-                  @booking.trip.vehicle.make_model
-                )}
-              </p>
+          <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
+              <p class="text-[10px] uppercase text-white/50">Vehicle</p>
+              <p class="mt-0.5 font-semibold">{@driver_view.vehicle}</p>
             </div>
 
-            <div class="rounded-xl bg-app-mist px-3 py-2 ring-1 ring-slate-100">
-              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Plate</p>
-              <p class="mt-0.5 font-display text-xs font-bold tracking-wide text-brand-slate">
-                {@booking.trip.vehicle.license_plate}
-              </p>
+            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
+              <p class="text-[10px] uppercase text-white/50">Plate</p>
+              <p class="mt-0.5 font-bold">{@driver_view.plate}</p>
             </div>
           </div>
 
-          <div :if={tracking_url(@booking)} class="mt-3 rounded-2xl bg-callout-navy p-3 text-white">
-            <p class="flex items-center gap-2 text-[10px] font-bold tracking-[0.16em] text-brand-cyan uppercase">
-              <.icon name="hero-signal" class="size-4" /> Live tracking
+          <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
+              <p class="text-[10px] uppercase text-white/50">Driver</p>
+              <p class="mt-0.5 truncate font-semibold">{@driver_view.name}</p>
+            </div>
+
+            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
+              <p class="text-[10px] uppercase text-white/50">Rider</p>
+              <p class="mt-0.5 truncate font-semibold">{@traveler_view.name}</p>
+            </div>
+          </div>
+
+          <a
+            :if={@role == :traveler && @driver_contact}
+            href={"tel:" <> @driver_contact.phone}
+            class="mt-2 flex min-h-11 items-center justify-between rounded-2xl bg-white/10 px-4 text-sm font-semibold"
+          >
+            <span><.icon name="hero-phone" class="mr-2 inline size-4 text-brand-cyan" /> Call driver</span>
+            <span class="tabular-nums text-white/75">{@driver_contact.phone}</span>
+          </a>
+
+          <div :if={@pochi} class="mt-2 rounded-2xl bg-white/10 px-3 py-2.5">
+            <p class="text-[10px] font-semibold tracking-wide text-brand-cyan uppercase">
+              Lipa na Pochi
             </p>
-            <p class="mt-1 text-[11px] leading-relaxed text-white/70">
+            <a
+              href={"tel:" <> @pochi.phone}
+              class="mt-0.5 block font-display text-base font-bold tabular-nums"
+            >
+              {@pochi.phone}
+            </a>
+            <p class="mt-0.5 text-[10px] text-white/60">
+              Pay {@pochi.amount} KES fuel share directly to {@pochi.driver_name}.
+            </p>
+          </div>
+
+          <div :if={tracking_url(@booking)} class="mt-2">
+            <p class="text-[10px] font-semibold tracking-wide text-brand-cyan uppercase">
+              Live tracking
+            </p>
+            <p class="mt-0.5 text-[10px] leading-relaxed text-white/55">
               Private link with this trip, car and driver details for someone you trust.
             </p>
 
@@ -1571,74 +1678,25 @@ defmodule VirtualStageWeb.RideLive.Active do
               </div>
             </div>
           </div>
-        </div>
 
-        <div
-          :if={@role == :driver && @booking.status == :in_transit}
-          class="mt-4 rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200"
-        >
-          <p class="font-display text-base font-bold text-emerald-900">
-            Matching complete - ride in progress
-          </p>
-
-          <p class="mt-1 text-sm leading-relaxed text-emerald-800">
-            The ride completes automatically when GPS reaches the destination stage.
-            Use the button below only as a fallback.
-          </p>
-
-          <button
-            type="button"
-            id="complete-ride"
-            phx-click="complete"
-            phx-disable-with="Completing..."
-            class="mt-4 min-h-12 w-full rounded-full bg-emerald-600 px-4 text-sm font-bold text-white"
-          >
-            Complete ride
-          </button>
-        </div>
-
-        <div
-          :if={@driver_contact && @role == :traveler && @booking.status not in [:pending_driver]}
-          class="mt-4 overflow-hidden rounded-3xl bg-callout-navy p-4 text-white"
-        >
-          <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
-            Driver confirmed
-          </p>
-
-          <div class="mt-3 flex items-center gap-3">
-            <PC.avatar initials={@driver_contact.initials} tone={@driver_contact.tone} size="lg" ring />
-            <div class="min-w-0">
-              <p class="truncate font-display text-lg font-bold">{@driver_contact.name}</p>
-              <PC.rating rating={@driver_contact.rating} rides={@driver_contact.rides} light />
-            </div>
+          <div :if={@role == :driver && @booking.status == :in_transit} class="mt-3">
+            <p class="text-[11px] leading-relaxed text-white/60">
+              The ride completes automatically when GPS reaches the destination stage. Use the fallback only if
+              needed.
+            </p>
+            <button
+              type="button"
+              id="complete-ride"
+              phx-click="complete"
+              phx-disable-with="Completing..."
+              class="mt-2 min-h-11 w-full rounded-full bg-brand-cyan px-4 text-sm font-bold text-brand-slate"
+            >
+              Complete ride
+            </button>
           </div>
 
-          <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
-            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
-              <p class="text-[10px] uppercase text-white/50">Vehicle</p>
-
-              <p class="mt-0.5 font-semibold">{@driver_contact.vehicle}</p>
-            </div>
-
-            <div class="rounded-2xl bg-white/10 px-3 py-2.5">
-              <p class="text-[10px] uppercase text-white/50">Plate</p>
-
-              <p class="mt-0.5 font-bold">{@driver_contact.plate}</p>
-            </div>
-          </div>
-
-          <a
-            href={"tel:" <> @driver_contact.phone}
-            class="mt-3 flex min-h-11 items-center justify-between rounded-2xl bg-white/10 px-4 text-sm font-semibold"
-          >
-            <span><.icon name="hero-phone" class="mr-2 inline size-4 text-brand-cyan" /> Call driver</span>
-            <span class="tabular-nums text-white/75">{@driver_contact.phone}</span>
-          </a>
-
-          <p class="mt-3 text-xs leading-relaxed text-white/70">
-            Your booking fee is already paid to Vroom. Off-platform fuel arrangements are between you and the driver.
-            <a href="/terms" class="font-semibold text-brand-cyan underline underline-offset-2">Terms &amp; Conditions</a>
-            apply.
+          <p class="mt-3 text-[10px] leading-relaxed text-white/45">
+            Your booking fee is already paid to Vroom. Fuel share is paid directly to the driver.
           </p>
         </div>
 
@@ -1727,14 +1785,16 @@ defmodule VirtualStageWeb.RideLive.Active do
           </p>
 
           <form id="rating-form" phx-submit="rate" class="mt-2 space-y-3">
-            <div class="mt-3">
-              <PC.star_rating rating={@rating} id="rating-stars" />
-
-              <p class="mt-2 text-center text-xs text-muted">
-                {if @rating > 0,
-                  do: "#{@rating} of 5 stars selected",
-                  else: "Tap a star to rate"}
-              </p>
+            <div class="flex justify-center gap-1.5">
+              <button
+                :for={star <- 1..5}
+                type="button"
+                phx-click="rate_star"
+                phx-value-rating={star}
+                class="size-10 rounded-full bg-white text-lg text-amber-500 ring-1 ring-slate-200"
+              >
+                {star}
+              </button>
             </div>
 
             <input
@@ -1747,36 +1807,11 @@ defmodule VirtualStageWeb.RideLive.Active do
 
             <button
               type="submit"
-              disabled={@rating == 0}
-              class={[
-                "min-h-11 w-full rounded-full py-2.5 text-sm font-semibold text-white transition",
-                if(@rating == 0,
-                  do: "cursor-not-allowed bg-slate-300",
-                  else: "bg-brand-slate active:scale-[0.99]"
-                )
-              ]}
+              class="min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
             >
               Submit rating
             </button>
           </form>
-        </div>
-
-        <div
-          :if={@booking.status == :completed && @rated?}
-          class="mt-4 rounded-3xl bg-emerald-50 p-4 ring-1 ring-emerald-200"
-        >
-          <p class="font-display text-sm font-bold text-emerald-900">Thanks for your rating!</p>
-
-          <PC.star_rating
-            rating={@submitted_rating || 0}
-            interactive={false}
-            id="submitted-rating"
-            class="mt-3"
-          />
-
-          <p :if={@submitted_comment not in [nil, ""]} class="mt-2 text-center text-xs text-emerald-800">
-            {@submitted_comment}
-          </p>
         </div>
 
         <div :if={@booking.status in [:accepted, :in_transit, :completed]} class="mt-6">
