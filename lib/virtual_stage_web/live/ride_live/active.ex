@@ -795,7 +795,6 @@ defmodule VirtualStageWeb.RideLive.Active do
       rides: driver.rating_count,
       verified: :erlang.==(driver.kyc_status, :verified),
       phone: driver.phone_number,
-      pochi_phone: driver.pochi_phone_number,
       vehicle:
         <<String.Chars.to_string(vehicle.color)::binary, " ",
           String.Chars.to_string(vehicle.make_model)::binary>>,
@@ -909,6 +908,7 @@ defmodule VirtualStageWeb.RideLive.Active do
                         <span class="size-2 rounded-full bg-slate-300"></span>
                     <% end %>
                   </span>
+
                   <span class="min-w-0">
                     <span class={[
                       "block text-xs font-bold transition-colors duration-500",
@@ -937,6 +937,7 @@ defmodule VirtualStageWeb.RideLive.Active do
                     class="size-3.5"
                   />
                 </span>
+
                 <span class="min-w-0">
                   <span class={[
                     "block text-xs font-bold",
@@ -990,7 +991,7 @@ defmodule VirtualStageWeb.RideLive.Active do
               />
               <button
                 type="submit"
-                phx-disable-with="Sending STK…"
+                phx-disable-with="Sending STKÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦"
                 class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
               >
                 Resend STK to this number
@@ -1205,6 +1206,27 @@ defmodule VirtualStageWeb.RideLive.Active do
         </div>
 
         <div
+          :if={@role == :driver && @booking.status == :in_transit}
+          class="mt-4 rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200"
+        >
+          <p class="font-display text-base font-bold text-emerald-900">Ride in progress</p>
+
+          <p class="mt-1 text-sm leading-relaxed text-emerald-800">
+            When you have dropped {@traveler_view.name} at the stage, complete the ride to issue both receipts.
+          </p>
+
+          <button
+            type="button"
+            id="complete-ride"
+            phx-click="complete"
+            phx-disable-with="Completing..."
+            class="mt-4 min-h-12 w-full rounded-full bg-emerald-600 px-4 text-sm font-bold text-white"
+          >
+            Complete ride
+          </button>
+        </div>
+
+        <div
           :if={@driver_contact && @role == :traveler && @booking.status not in [:pending_driver]}
           class="mt-4 overflow-hidden rounded-3xl bg-callout-navy p-4 text-white"
         >
@@ -1242,20 +1264,56 @@ defmodule VirtualStageWeb.RideLive.Active do
             <span class="tabular-nums text-white/75">{@driver_contact.phone}</span>
           </a>
 
-          <a
-            :if={@driver_contact.pochi_phone}
-            href={"tel:" <> @driver_contact.pochi_phone}
-            class="mt-2 flex min-h-11 items-center justify-between rounded-2xl bg-white/10 px-4 text-sm font-semibold"
-          >
-            <span><.icon name="hero-banknotes" class="mr-2 inline size-4 text-brand-cyan" />
-            Lipa na Pochi</span>
-            <span class="tabular-nums text-white/75">{@driver_contact.pochi_phone}</span>
-          </a>
-
           <p class="mt-3 text-xs leading-relaxed text-white/70">
             Your booking fee is already paid to Vroom. Off-platform fuel arrangements are between you and the driver.
             <a href="/terms" class="font-semibold text-brand-cyan underline underline-offset-2">Terms &amp; Conditions</a>
             apply.
+          </p>
+        </div>
+
+        <div
+          :if={@booking.status == :completed && @role == :driver}
+          id="driver-receipt"
+          class="mt-4 rounded-3xl bg-app-mist p-5 ring-1 ring-slate-200"
+        >
+          <p class="flex items-center gap-2 font-display text-lg font-extrabold text-brand-slate">
+            <.icon name="hero-document-text" class="size-5 text-brand-cyan-deep" /> Ride receipt
+          </p>
+
+          <p class="mt-1 text-sm text-muted">
+            {@booking.trip.origin_name} -> {@booking.trip.destination_name} - {VirtualStageWeb.ViewModels.time_hhmm(
+              @booking.trip.departure_time
+            )}
+          </p>
+
+          <div class="mt-3 space-y-2 text-sm">
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+              <span class="text-muted">Seats matched</span>
+              <span class="font-semibold text-brand-slate">{@booking.seats_booked}</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+              <span class="text-muted">Driver stage fee</span>
+              <span class="font-semibold text-brand-slate">KES {VirtualStageWeb.ViewModels.money(
+                @booking.driver_fee_paid_kes
+              )}</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+              <span class="text-muted">Fuel share per seat</span>
+              <span class="font-semibold text-brand-slate">KES {VirtualStageWeb.ViewModels.money(
+                @booking.trip.fuel_share_price_kes
+              )}</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+              <span class="text-muted">CO2 saved</span>
+              <span class="font-semibold text-emerald-700">{@booking.co2_saved_kg} kg</span>
+            </div>
+          </div>
+
+          <p class="mt-3 text-[11px] leading-relaxed text-muted">
+            Fuel is paid to you directly by the traveler via Lipa na Pochi. Vroom only keeps the flat stage fee.
           </p>
         </div>
 
@@ -1286,11 +1344,15 @@ defmodule VirtualStageWeb.RideLive.Active do
         </div>
 
         <div
-          :if={@booking.status == :completed && @role == :traveler && !@rated?}
+          :if={@booking.status == :completed && !@rated?}
           class="mt-4 rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100"
         >
           <p class="font-display text-sm font-bold text-brand-slate">
-            How was the ride with {@driver_view.name}?
+            <%= if @role == :driver do %>
+              How was your rider {@traveler_view.name}?
+            <% else %>
+              How was the ride with {@driver_view.name}?
+            <% end %>
           </p>
 
           <form id="rating-form" phx-submit="rate" class="mt-2 space-y-3">

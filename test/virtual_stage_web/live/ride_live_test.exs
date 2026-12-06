@@ -100,7 +100,8 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ "Driver confirmed"
     assert html =~ driver.full_name
     assert html =~ driver.phone_number
-    assert html =~ driver.pochi_phone_number
+    # Pochi details stay private until the handshake PIN is verified.
+    refute html =~ driver.pochi_phone_number
     assert html =~ "Terms &amp; Conditions"
   end
 

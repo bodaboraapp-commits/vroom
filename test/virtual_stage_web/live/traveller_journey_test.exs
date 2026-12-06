@@ -37,6 +37,35 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     Plug.Test.init_test_session(conn, %{"user_id" => user.id, "role" => role})
   end
 
+  test "an incomplete traveller is sent through profile setup before explore", %{conn: conn} do
+    traveler =
+      Fixtures.user!(%{
+        full_name: "New commuter",
+        vibe_tags: [],
+        wallet_balance_kes: Decimal.new("0.00"),
+        free_traveler_credits: 3
+      })
+
+    conn = Plug.Test.init_test_session(conn, %{"user_id" => traveler.id})
+
+    conn = get(conn, "/auth/role?role=traveler")
+    assert redirected_to(conn) == "/onboarding?role=traveler"
+
+    {:ok, view, _html} = live(conn, "/onboarding?role=traveler")
+    assert has_element?(view, "#profile-form")
+
+    render_click(view, "toggle_vibe", %{"vibe" => "Chatty"})
+
+    view
+    |> form("#profile-form", %{
+      profile: %{"full_name" => "New Rider", "gender" => "female"}
+    })
+    |> render_submit()
+
+    assert_redirect(view, "/explore")
+    assert Repo.get!(VirtualStage.Accounts.User, traveler.id).full_name == "New Rider"
+  end
+
   test "the complete traveller journey works from OTP to rating", %{
     conn: conn,
     driver: driver,
@@ -111,7 +140,8 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     {:ok, traveller_view, html} = live(conn, ride_path)
     assert html =~ "Driver confirmed"
     assert html =~ driver.phone_number
-    assert html =~ driver.pochi_phone_number
+    # Pochi number unlocks only after the handshake PIN is verified.
+    refute html =~ driver.pochi_phone_number
     assert html =~ "Terms &amp; Conditions"
 
     # 7. Driver verifies the handshake PIN -> ride starts.
@@ -134,11 +164,22 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
 
     assert html =~ "I am at the stage under the footbridge"
 
-    # 9. Driver finishes the ride -> green receipt appears.
-    assert render_click(driver_ride, "complete") =~ "Ride completed"
-    assert render(traveller_view) =~ "Green receipt"
+    # 9. Driver has a visible completion action and both sides get a receipt.
+    assert has_element?(driver_ride, "#complete-ride")
 
-    # 10. Traveller rates the driver.
+    html = driver_ride |> element("#complete-ride") |> render_click()
+    assert html =~ "Ride completed"
+    assert render(traveller_view) =~ "Green receipt"
+    assert has_element?(driver_ride, "#driver-receipt")
+    assert render(driver_ride) =~ "Ride receipt"
+
+    # 10. Both participants can rate each other after completion.
+    render_click(driver_ride, "rate_star", %{"rating" => "5"})
+
+    driver_ride
+    |> form("#rating-form", comment: "Smooth handover at the stage")
+    |> render_submit()
+
     render_click(traveller_view, "rate_star", %{"rating" => "5"})
 
     html =
@@ -147,7 +188,12 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
       |> render_submit()
 
     assert html =~ "Thanks"
-    assert Repo.one!(from(r in VirtualStage.Transit.Review, where: r.booking_id == ^booking.id))
+
+    assert Repo.aggregate(
+             from(r in VirtualStage.Transit.Review, where: r.booking_id == ^booking.id),
+             :count,
+             :id
+           ) == 2
 
     # 11. Wallet reflects the stage fee debit (KES 30 from KES 500).
     {:ok, _wallet, wallet_html} = live(conn, "/wallet")
