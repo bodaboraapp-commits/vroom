@@ -1,7 +1,7 @@
 defmodule VirtualStageWeb.DriverLive.Dashboard do
   @moduledoc """
-  Driver console: incoming match requests (free to accept), the
-  active rides list and the published virtual stages.
+  Driver console: the published virtual stages and the active rides list.
+  Incoming match requests live on their own `/driver/requests` screen.
   """
 
   use VirtualStageWeb, :live_view
@@ -22,45 +22,8 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
      |> assign(:page_title, "Driver dashboard")
      |> assign(:user, user)
      |> assign(:ready?, Accounts.driver_ready?(user))
-     |> assign(:pending_accept, nil)
      |> assign(:confirm_stage, nil)
      |> reload()}
-  end
-
-  def handle_event("accept", %{"booking-id" => booking_id}, socket) do
-    case Transit.accept_booking(socket.assigns.user, booking_id) do
-      {:ok, booking} ->
-        {:noreply,
-         socket
-         |> assign(:pending_accept, nil)
-         |> reload()
-         |> put_flash(
-           :info,
-           "Match confirmed. Share the handshake PIN at #{booking.trip.origin_name}."
-         )
-         |> push_navigate(to: "/rides/#{booking.id}")}
-
-      {:error, :seat_taken} ->
-        {:noreply,
-         socket |> reload() |> put_flash(:error, "A seat was taken. The request is now void.")}
-
-      {:error, reason} ->
-        {:noreply,
-         socket |> reload() |> put_flash(:error, "Could not accept: #{inspect(reason)}")}
-    end
-  end
-
-  def handle_event("decline", %{"booking-id" => booking_id}, socket) do
-    case Transit.decline_booking(socket.assigns.user, booking_id) do
-      {:ok, _booking} ->
-        {:noreply,
-         socket
-         |> reload()
-         |> put_flash(:info, "Declined. The traveler's booking fee was refunded automatically.")}
-
-      {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Could not decline: #{inspect(reason)}")}
-    end
   end
 
   def handle_event("ask_stage_action", %{"id" => id, "action" => action}, socket)
@@ -147,7 +110,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
       |> Enum.sort_by(& &1.inserted_at, {:desc, DateTime})
 
     socket
-    |> assign(:pending, Transit.pending_requests_for(user))
     |> assign(:active_rides, Transit.list_bookings_for_driver(user))
     |> assign(:active_trips, active_trips)
     |> assign(:completed_trips, completed_trips)
@@ -244,78 +206,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             Complete setup
           </.link>
         </div>
-
-        <section>
-          <div class="flex items-center justify-between">
-            <h2 class="font-display text-base font-bold text-brand-slate">Match requests</h2>
-
-            <span class="rounded-full bg-brand-cyan-soft px-2.5 py-1 text-xs font-semibold text-brand-cyan-deep">
-              {length(@pending)} waiting
-            </span>
-          </div>
-
-          <div
-            :if={@pending == []}
-            class="mt-4 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
-          >
-            No requests yet. Share your stage link on WhatsApp to fill seats.
-          </div>
-
-          <div :if={@pending != []} class="mt-4 space-y-4">
-            <article
-              :for={booking <- @pending}
-              id={"request-#{booking.id}"}
-              class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <PC.avatar
-                    initials={VirtualStageWeb.ViewModels.initials(booking.traveler.full_name)}
-                    tone={VirtualStageWeb.ViewModels.tone_for(booking.traveler.id)}
-                  />
-                  <div>
-                    <p class="font-display text-sm font-bold text-brand-slate">
-                      {booking.traveler.full_name}
-                    </p>
-
-                    <p class="text-xs text-muted">
-                      {booking.seats_booked} seat(s) - {Enum.join(booking.selected_seats, ", ")}
-                    </p>
-
-                    <p class="mt-0.5 text-xs text-muted">
-                      {booking.trip.origin_name} -> {booking.trip.destination_name}
-                    </p>
-                  </div>
-                </div>
-
-                <p class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                  {VirtualStageWeb.ViewModels.time_hhmm(booking.trip.departure_time)}
-                </p>
-              </div>
-
-              <div class="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  phx-click="accept"
-                  phx-value-booking-id={booking.id}
-                  phx-disable-with="Accepting..."
-                  class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
-                >
-                  Accept request
-                </button>
-
-                <button
-                  type="button"
-                  phx-click="decline"
-                  phx-value-booking-id={booking.id}
-                  class="min-h-11 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-rose-600 ring-1 ring-slate-200"
-                >
-                  Decline
-                </button>
-              </div>
-            </article>
-          </div>
-        </section>
 
         <section class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Active rides</h2>

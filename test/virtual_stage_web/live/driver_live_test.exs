@@ -31,21 +31,25 @@ defmodule VirtualStageWeb.DriverLiveTest do
     conn |> Plug.Test.init_test_session(%{"user_id" => user.id, "role" => "driver"})
   end
 
-  test "the driver dashboard lists incoming match requests", %{
+  test "incoming requests live on the requests tab, not the stage tab", %{
     conn: conn,
     driver: driver,
     booking: booking
   } do
-    {:ok, view, html} = live(sign_in(conn, driver), "/driver")
+    {:ok, stage_view, stage_html} = live(sign_in(conn, driver), "/driver")
+    refute has_element?(stage_view, "#request-#{booking.id}")
+    refute stage_html =~ "Match requests"
+
+    {:ok, view, html} = live(sign_in(conn, driver), "/driver/requests")
 
     assert has_element?(view, "#request-#{booking.id}")
-    assert html =~ "Match requests"
+    assert html =~ "Incoming requests"
     assert html =~ "Wanjiku Kamau"
   end
 
   test "accepting a request locks the seat and opens the meetup ride screen",
        %{conn: conn, driver: driver, booking: booking} do
-    {:ok, view, _html} = live(sign_in(conn, driver), "/driver")
+    {:ok, view, _html} = live(sign_in(conn, driver), "/driver/requests")
 
     assert {:error, {:live_redirect, %{to: "/rides/" <> _}}} =
              view
@@ -61,7 +65,7 @@ defmodule VirtualStageWeb.DriverLiveTest do
     traveler: traveler,
     booking: booking
   } do
-    {:ok, view, _html} = live(sign_in(conn, driver), "/driver")
+    {:ok, view, _html} = live(sign_in(conn, driver), "/driver/requests")
 
     view
     |> element("#request-#{booking.id} button", "Decline")

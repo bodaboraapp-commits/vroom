@@ -124,12 +124,12 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     assert booking.status == :pending_driver
     assert booking.traveler_id == traveler.id
 
-    # 5. Driver accepts from the dashboard.
+    # 5. Driver accepts from the requests tab.
     driver_conn =
       Phoenix.ConnTest.build_conn()
       |> sign_in(driver, "driver")
 
-    {:ok, dashboard, _} = live(driver_conn, "/driver")
+    {:ok, dashboard, _} = live(driver_conn, "/driver/requests")
     assert has_element?(dashboard, "#request-#{booking.id}")
 
     assert {:error, {:live_redirect, %{to: ^ride_path}}} =
