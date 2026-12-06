@@ -133,7 +133,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
 
             <p class="mt-1 text-sm leading-relaxed text-slate-600">
               Search your route, swipe through verified drivers, pick your exact seat
-              and pay the stage fee before the meetup PIN.
+              and pay the rider booking fee before the meetup PIN.
             </p>
 
             <div class="mt-3 flex flex-wrap gap-1.5">
@@ -153,10 +153,12 @@ defmodule VirtualStageWeb.RoleLive.Choose do
               </span>
             </div>
 
-            <span class="mt-auto flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-cyan font-display text-sm font-bold text-white">
-              {if @active_ride, do: "Resume my ride", else: "Continue as rider"}
-              <.icon name="hero-arrow-right" class="size-4" />
-            </span>
+            <div class="mt-auto pt-5">
+              <span class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-cyan font-display text-sm font-bold text-white">
+                {if @active_ride, do: "Resume my ride", else: "Continue as rider"}
+                <.icon name="hero-arrow-right" class="size-4" />
+              </span>
+            </div>
           </button>
           <%!-- Driver -----------------------------------------------------------------%>
           <button
@@ -189,7 +191,8 @@ defmodule VirtualStageWeb.RoleLive.Choose do
 
             <p class="mt-1 text-sm leading-relaxed text-slate-600">
               Publish virtual stages on your route, open the seats you want to fill
-              and accept matches. Listing is free — you pay a fee only on a match.
+              and accept matches. Each published stage carries a one-off,
+              non-refundable virtual-stage fee — accepting matches is free.
             </p>
 
             <ul class="mt-3 space-y-1.5">
