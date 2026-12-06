@@ -43,7 +43,7 @@ defmodule VirtualStageWeb.DriverLiveTest do
     {:ok, view, html} = live(sign_in(conn, driver), "/driver/requests")
 
     assert has_element?(view, "#request-#{booking.id}")
-    assert html =~ "Incoming requests"
+    assert html =~ "Match Request"
     assert html =~ "Wanjiku Kamau"
   end
 

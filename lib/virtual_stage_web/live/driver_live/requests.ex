@@ -162,7 +162,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
         <section>
           <div class="flex items-center justify-between gap-3">
-            <h2 class="font-display text-base font-bold text-brand-slate">Incoming requests</h2>
+            <h2 class="font-display text-base font-bold text-brand-slate">Match Request</h2>
 
             <span class="rounded-full bg-app-mist px-2.5 py-1 text-[10px] font-semibold text-muted">
               {length(@pending)}
