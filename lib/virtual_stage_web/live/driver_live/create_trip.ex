@@ -60,6 +60,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
      |> assign(:created_trip, nil)
      |> assign(:share_copy, nil)
      |> assign(:stage_fee, Billing.stage_fee())
+     |> assign(:stage_phone, user.phone_number)
      |> assign(:wallet_balance, user.wallet_balance_kes)
      |> assign(:driver_credits, user.free_driver_credits)
      |> assign(
@@ -130,6 +131,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
          |> assign(:created_trip, nil)
          |> assign(:share_copy, nil)
          |> assign(:stage_fee, Billing.stage_fee())
+      |> assign(:stage_phone, user.phone_number)
          |> assign(:wallet_balance, user.wallet_balance_kes)
          |> assign(:driver_credits, user.free_driver_credits)
          |> assign(:payments_available?, true)
@@ -272,57 +274,78 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     end
   end
 
+  def handle_event("stage_phone", %{"phone" => phone}, socket) do
+    {:noreply, assign(socket, :stage_phone, phone)}
+  end
+
   def handle_event("activate_stage", %{"source" => source}, socket) do
     trip = socket.assigns.created_trip
+    phone = VirtualStage.Accounts.normalize_phone(socket.assigns.stage_phone)
 
-    if is_nil(trip) do
-      {:noreply, socket}
-    else
-      case Transit.activate_trip(socket.assigns.user, trip.id, source) do
-        {:ok, {:active, active_trip}} ->
-          {:noreply,
-           socket
-           |> assign(:created_trip, Transit.get_public_trip!(active_trip.id))
-           |> assign(:stage_payment_pending?, false)
-           |> put_flash(:info, "Stage activated. It is now in the matching pool.")}
+    cond do
+      is_nil(trip) ->
+        {:noreply, socket}
 
-        {:ok, {:pending_payment, pending_trip, _checkout}} ->
-          {:noreply,
-           socket
-           |> assign(:created_trip, Transit.get_public_trip!(pending_trip.id))
-           |> assign(:stage_payment_pending?, true)
-           |> put_flash(:info, "STK push sent. Enter your M-Pesa PIN to activate the stage.")}
+      source in ["mpesa", "mpesa_stk"] and not VirtualStage.Accounts.valid_phone?(phone) ->
+        {:noreply, put_flash(socket, :error, "Enter a valid M-Pesa number.")}
 
-        {:error, :insufficient_credits} ->
-          {:noreply,
-           put_flash(
-             socket,
-             :error,
-             "No driver credit available. Pay from your wallet or M-Pesa."
-           )}
+      true ->
+        case Transit.activate_trip(socket.assigns.user, trip.id, source, phone) do
+          {:ok, {:active, active_trip}} ->
+            {:noreply,
+             socket
+             |> assign(:created_trip, Transit.get_public_trip!(active_trip.id))
+             |> assign(:stage_payment_pending?, false)
+             |> put_flash(:info, "Stage activated. It is now in the matching pool.")}
 
-        {:error, :insufficient_funds} ->
-          {:noreply,
-           put_flash(
-             socket,
-             :error,
-             "Your wallet does not cover the stage fee. Top up or use M-Pesa."
-           )}
+          {:ok, {:pending_payment, pending_trip, _checkout}} ->
+            {:noreply,
+             socket
+             |> assign(:created_trip, Transit.get_public_trip!(pending_trip.id))
+             |> assign(:stage_phone, phone)
+             |> assign(:stage_payment_pending?, true)
+             |> put_flash(:info, "STK push sent. Enter your M-Pesa PIN to activate the stage.")}
 
-        {:error, :payments_not_configured} ->
-          {:noreply,
-           put_flash(
-             socket,
-             :error,
-             "M-Pesa is not configured on this deployment. Use a driver credit or wallet."
-           )}
+          {:error, :insufficient_credits} ->
+            {:noreply,
+             put_flash(
+               socket,
+               :error,
+               "No driver credit available. Pay from your wallet or M-Pesa."
+             )}
 
-        {:error, reason} ->
-          {:noreply,
-           put_flash(socket, :error, "Could not activate the stage: #{inspect(reason)}")}
-      end
+          {:error, :insufficient_funds} ->
+            {:noreply,
+             put_flash(
+               socket,
+               :error,
+               "Your wallet does not cover the stage fee. Top up or use M-Pesa."
+             )}
+
+          {:error, :payments_not_configured} ->
+            {:noreply,
+             put_flash(
+               socket,
+               :error,
+               "M-Pesa is not configured on this deployment. Use a driver credit or wallet."
+             )}
+
+          {:error, reason} ->
+            {:noreply, put_flash(socket, :error, payment_error_message(reason))}
+        end
     end
   end
+
+  defp payment_error_message({:stk_rejected, %{error_message: message}}),
+    do: "M-Pesa rejected the request: #{message}"
+
+  defp payment_error_message({:stk_failed, %{error_message: message}}),
+    do: "M-Pesa could not send the STK: #{message}"
+
+  defp payment_error_message(:invalid_phone), do: "Enter a valid M-Pesa number."
+
+  defp payment_error_message(reason),
+    do: "Could not activate the stage: #{inspect(reason)}"
 
   def handle_event("goto", %{"screen" => screen}, socket) do
     {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
@@ -492,12 +515,49 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                   The stage is not matchable until this fee is settled. Fuel share is separately paid to your Pochi.
                 </p>
 
+                <div :if={@payments_available?} class="mt-4">
+                  <label
+                    for="stage-mpesa-phone"
+                    class="block text-[11px] font-semibold text-brand-slate"
+                  >
+                    M-Pesa number for this STK push
+                  </label>
+
+                  <input
+                    id="stage-mpesa-phone"
+                    name="phone"
+                    type="tel"
+                    inputmode="tel"
+                    autocomplete="tel"
+                    value={@stage_phone}
+                    phx-change="stage_phone"
+                    placeholder="+254 7XX XXX XXX"
+                    class="mt-1 min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-brand-slate focus:border-brand-cyan focus:ring-0"
+                  />
+
+                  <p class="mt-1 text-[11px] text-muted">
+                    Use the number that can receive the Safaricom prompt. You can edit it and resend if the first push does not arrive.
+                  </p>
+                </div>
+
                 <div
                   :if={@stage_payment_pending?}
                   class="mt-4 rounded-2xl bg-brand-cyan-soft p-3 text-xs font-semibold text-brand-cyan-deep"
                 >
                   STK push sent. Enter your M-Pesa PIN to activate the stage; this page updates automatically.
                 </div>
+
+                <button
+                  :if={@stage_payment_pending? && @payments_available?}
+                  type="button"
+                  id="retry-stage-mpesa"
+                  phx-click="activate_stage"
+                  phx-value-source="mpesa"
+                  phx-disable-with="Resending STK..."
+                  class="mt-3 min-h-11 w-full rounded-full bg-white px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
+                >
+                  Resend STK to this number
+                </button>
 
                 <div :if={!@stage_payment_pending?} class="mt-4 space-y-2">
                   <button

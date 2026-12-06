@@ -37,4 +37,33 @@ defmodule VirtualStageWeb.DriverStageActivationTest do
     assert html =~ "Stage is live"
     assert Repo.get!(VirtualStage.Transit.Trip, trip.id).status == :open
   end
+
+  test "driver can edit the M-Pesa number and retry the stage STK", %{conn: conn} do
+    driver =
+      Fixtures.user!(%{
+        full_name: "M-Pesa Stage Driver",
+        kyc_status: :verified,
+        pochi_phone_number: "+254712345001"
+      })
+
+    _vehicle = Fixtures.vehicle!(driver)
+    Fixtures.settings!()
+
+    {:ok, view, _html} = live(sign_in_driver(conn, driver), "/driver/create")
+
+    render_click(view, "toggle_women_only")
+    render_submit(view, "create_trip", %{"fuel_share" => "150"})
+
+    assert has_element?(view, "#stage-mpesa-phone")
+
+    render_change(view, "stage_phone", %{"phone" => "+254712345678"})
+    html = view |> element("#activate-stage-mpesa") |> render_click()
+
+    assert html =~ "STK push sent"
+    assert has_element?(view, "#retry-stage-mpesa")
+
+    trip = Repo.one!(from(t in VirtualStage.Transit.Trip, where: t.driver_id == ^driver.id))
+    assert trip.status == :pending_activation
+    assert trip.stage_fee_checkout_id
+  end
 end
