@@ -7,7 +7,12 @@ defmodule VirtualStage.TransitTest do
   alias VirtualStage.Accounts.User
   alias VirtualStage.Billing.WalletTransaction
   alias VirtualStage.Transit.{Booking, Review, Trip}
-  alias VirtualStage.Workers.{ExpireBookingWorker, GenerateDisputeDossierWorker}
+
+  alias VirtualStage.Workers.{
+    ExpireBookingWorker,
+    GenerateDisputeDossierWorker,
+    PendingPaymentExpiryWorker
+  }
 
   setup do
     Fixtures.settings!()
@@ -21,6 +26,77 @@ defmodule VirtualStage.TransitTest do
       traveler: traveler,
       female_traveler: female_traveler
     }
+  end
+
+  describe "stage lifecycle" do
+    test "closes a stage without touching existing pending requests", context do
+      trip = Fixtures.trip!(context.driver, context.vehicle)
+
+      assert {:ok, closed} = Transit.close_stage(context.driver, trip.id)
+      assert closed.status == :closed
+      assert Repo.get!(Trip, trip.id).status == :closed
+
+      assert {:error, :trip_closed} =
+               Transit.request_booking(
+                 context.traveler,
+                 trip.id,
+                 Fixtures.booking_params()
+               )
+    end
+
+    test "edits a stage with no live bookings", context do
+      trip = Fixtures.trip!(context.driver, context.vehicle)
+      departure = DateTime.add(trip.departure_time, 2 * 3600, :second)
+
+      assert {:ok, updated} =
+               Transit.update_stage(context.driver, trip.id, %{
+                 origin_name: trip.origin_name,
+                 origin_point: trip.origin_point,
+                 destination_name: trip.destination_name,
+                 destination_point: trip.destination_point,
+                 departure_time: departure,
+                 fuel_share_price_kes: "220.00",
+                 open_seat_positions: ["front_left", "rear_right"],
+                 women_only: true
+               })
+
+      assert updated.fuel_share_price_kes == Decimal.new("220.00")
+      assert updated.total_seats == 2
+      assert updated.women_only
+    end
+
+    test "cancels a stage and refunds a pending driver booking", context do
+      trip = Fixtures.trip!(context.driver, context.vehicle)
+
+      assert {:ok, {:pending_driver, booking}} =
+               Transit.request_booking(
+                 context.traveler,
+                 trip.id,
+                 Fixtures.booking_params()
+               )
+
+      assert {:ok, cancelled_trip} = Transit.cancel_stage(context.driver, trip.id)
+
+      assert cancelled_trip.status == :cancelled
+      assert Repo.get!(Booking, booking.id).status == :cancelled
+
+      assert Decimal.equal?(
+               Repo.get!(User, context.traveler.id).wallet_balance_kes,
+               Decimal.new("500.00")
+             )
+    end
+
+    test "expires a stage after departure grace", context do
+      trip = Fixtures.trip!(context.driver, context.vehicle)
+
+      {:ok, trip} =
+        trip
+        |> Ecto.Changeset.change(departure_time: DateTime.add(DateTime.utc_now(), -3600, :second))
+        |> Repo.update()
+
+      assert Transit.expire_due_stages(DateTime.utc_now()) == 1
+      assert Repo.get!(Trip, trip.id).status == :expired
+    end
   end
 
   describe "create_trip/2" do
@@ -250,6 +326,30 @@ defmodule VirtualStage.TransitTest do
     end
   end
 
+  test "an unconfirmed M-Pesa booking can be released without blocking the seat", context do
+    trip = Fixtures.trip!(context.driver, context.vehicle)
+
+    params =
+      Fixtures.booking_params()
+      |> Map.put(:payment, :mpesa)
+      |> Map.put(:payment_phone, "+254711000999")
+
+    assert {:ok, {:awaiting_payment, %Booking{} = booking, _checkout}} =
+             Transit.request_booking(context.traveler, trip.id, params)
+
+    assert booking.status == :pending_payment
+    assert booking.payment_phone == "+254711000999"
+    assert_enqueued(worker: PendingPaymentExpiryWorker)
+
+    assert {:ok, cancelled} = Transit.cancel_unpaid_booking(booking.id)
+    assert cancelled.status == :cancelled
+    assert Repo.get!(Booking, booking.id).status == :cancelled
+
+    # The released seat can be re-booked immediately.
+    assert {:ok, {:pending_driver, _}} =
+             Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+  end
+
   describe "accept_booking/2" do
     test "locks seats, charges the driver fee and generates the handshake PIN", context do
       trip = Fixtures.trip!(context.driver, context.vehicle)
@@ -262,14 +362,15 @@ defmodule VirtualStage.TransitTest do
       assert accepted.status == :accepted
       assert accepted.meetup_pin =~ ~r/^\d{4}$/
       assert accepted.pin_attempts == 0
-      assert Decimal.equal?(accepted.driver_fee_paid_kes, Decimal.new("50.00"))
+      # Accepting a match is free for the driver in the target fee model.
+      assert Decimal.equal?(accepted.driver_fee_paid_kes, Decimal.new("0.00"))
 
       trip = Repo.get!(Trip, trip.id)
       assert trip.available_seats == 2
       refute "front_left" in trip.open_seat_positions
 
       driver = Repo.get!(User, context.driver.id)
-      assert Decimal.equal?(driver.wallet_balance_kes, Decimal.new("450.00"))
+      assert Decimal.equal?(driver.wallet_balance_kes, Decimal.new("500.00"))
 
       # The expiry timer is cancelled once the driver accepts (production queues); the worker itself is idempotent.
       assert booking.expiry_job_id
@@ -306,7 +407,7 @@ defmodule VirtualStage.TransitTest do
       assert {:error, :not_authorized} = Transit.decline_booking(context.traveler, booking.id)
     end
 
-    test "the driver fee cannot be paid without credits or wallet balance", context do
+    test "a driver with no credits can still accept because acceptance is free", context do
       poor_driver =
         Fixtures.user!(%{
           kyc_status: :verified,
@@ -321,11 +422,9 @@ defmodule VirtualStage.TransitTest do
       {:ok, {:pending_driver, booking}} =
         Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
 
-      assert {:error, {:insufficient_funds, fee, balance, :driver}} =
-               Transit.accept_booking(poor_driver, booking.id)
-
-      assert Decimal.equal?(fee, Decimal.new("50.00"))
-      assert Decimal.equal?(balance, Decimal.new("0.00"))
+      assert {:ok, accepted} = Transit.accept_booking(poor_driver, booking.id)
+      assert accepted.status == :accepted
+      assert Decimal.equal?(accepted.driver_fee_paid_kes, Decimal.new("0.00"))
     end
   end
 

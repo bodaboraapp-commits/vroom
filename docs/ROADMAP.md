@@ -1,11 +1,27 @@
 # Virtual Stage — module map, workflows and MVP increments
 
-Product: a mobile-first PWA ("Tinder for public transit") for Kenyan commuter
-carpools. Drivers publish scheduled trips along fixed corridors with selectable
-seats; travelers swipe through verified matches, pick a seat and pay a fixed
-**Virtual Stage Fee**. Fuel money never touches the platform: the traveler pays
-the driver directly with Lipa na Pochi only after a 4 digit handshake PIN proves
-the physical meetup.
+Product: a mobile-first matchmaking PWA ("Tinder for public transit") for Kenyan
+commuter carpools. Drivers publish scheduled trips along fixed corridors with
+selectable seats; travelers swipe through verified matches, pick a seat and pay
+the rider **matchmaking fee**. Drivers pay a **non-refundable virtual-stage fee
+per trip** to activate their listing. Fuel money never touches the platform: the
+driver shows the per-seat fuel share and Lipa na Pochi number, and the traveler
+pays the driver directly after the 4-digit handshake PIN proves the physical
+meetup.
+
+## 0. Locked product decisions
+
+| Decision | Rule |
+| :--- | :--- |
+| Business model | Matchmaking platform only. Vroom collects the rider matchmaking fee and the driver virtual-stage fee. |
+| Rider fee | Matchmaking fee per booking/seat; payable by free credit, wallet or M-Pesa. |
+| Driver fee | Non-refundable **virtual-stage listing fee per trip**, paid at publish/activation; no separate driver acceptance fee. |
+| Driver acceptance | Accepting a match is free for the driver; it locks the match and generates the handshake PIN. |
+| Fuel share | Set by the driver **per stage at publish**; display-only in the app. Paid directly via the driver’s Lipa na Pochi number. Never collected, held or reconciled by Vroom. |
+| Matching successful / ends | Rider is matched, rider has paid the matchmaking fee, and the driver accepts. |
+| Matching complete | Handshake PIN is verified (`accepted → in_transit`). |
+| Ride complete | Rider’s device geolocation matches the destination stage; receipt/impact then generated. |
+| Roadmap order | **1 → 3 → 2**: 1) real providers (Daraja, OTP, KYC), 3) driver virtual-stage fee + activation, 2) trust/safety and recovery. |
 
 ## 1. System map
 
@@ -49,7 +65,7 @@ web (Phoenix LiveView) ── PubSub ──> screens update instantly
 ### Booking state machine
 
 ```
-                        seat select + stage fee
+                        seat select + rider matchmaking fee
         open trip ─────────────────────────────► pending_payment
              ▲                                        │  STK confirmed
              │                                        ▼
@@ -62,9 +78,14 @@ web (Phoenix LiveView) ── PubSub ──> screens update instantly
              │                     driver enters PIN │
              │                                     ▼
              │                                 in_transit
-             │                                     │  ride completes
+             │                                     │  rider GPS reaches destination
              └──────────── seats released ◄─── completed ──► rating → AI review summary
 ```
+
+> **Matching boundary:** matching is **successful/ends when the driver accepts**
+> (`pending_driver → accepted`) after the rider has paid the matchmaking fee. The handshake
+> PIN then makes matching **complete** (`accepted → in_transit`); the ride itself completes
+> when the rider’s geolocation reaches the destination stage.
 
 ### Request booking (traveler)
 
@@ -83,11 +104,13 @@ web (Phoenix LiveView) ── PubSub ──> screens update instantly
 ### Driver acceptance
 
 `Transit.accept_booking/2` (Ecto.Multi, `FOR UPDATE` on booking + trip):
-verify ownership/status, verify every `selected_seats` is still open, charge the
-driver fee (credits → wallet → error prompting STK top-up), remove the seats,
-decrement `available_seats`, generate the random 4 digit `meetup_pin`, set
+verify ownership/status, verify every `selected_seats` is still open, remove the
+seats, decrement `available_seats`, generate the random 4 digit `meetup_pin`, set
 `accepted`, cancel the expiry job, unlock chat, push-notify the traveler and post
-the AI meetup landmark tip into the thread.
+the AI meetup landmark tip into the thread. **No driver acceptance fee is charged
+in the target model**; the driver pays the non-refundable virtual-stage fee when
+the stage is published/activated. The current code still charges a driver fee on
+accept and must be migrated.
 
 ### Decline / timeout refund
 
@@ -105,6 +128,15 @@ audit row, set `declined`, notify the traveler, cancel the timer.
    reveal the Lipa na Pochi card (fuel share × seats, copy button, `*334#`), and
    the live tracking link becomes active.
 4. The 5th failed PIN enqueues `GenerateDisputeDossierWorker` for the admin.
+
+### Ride completion by destination geofence
+
+After PIN verification the ride is `in_transit`. The target completion trigger is the
+rider’s device geolocation matching the destination stage (with a manual fallback for denied
+GPS or dead zones). On arrival, `complete_booking/2` writes `completed`, computes distance/CO₂,
+credits both users, generates the receipt/rating flow and sets the trip to `completed`.
+The current code exposes only a manual **Complete ride** button; automatic geofence completion
+is pending.
 
 ### AI layer (all structured JSON, 5s interactive / 15s background, graceful
 fallback to local heuristics)
@@ -131,7 +163,7 @@ increment should end with `mix precommit` green and a demo path.
 - [x] Driver vehicle + Pochi setup, create virtual stage with corridor polyline
 - [x] PostGIS matching + swipe deck data
 - [x] Right-hand-drive seat map selection
-- [x] Stage fee in strict funding order (credit → wallet → STK) with Oban expiry
+- [x] Rider matchmaking fee in strict funding order (credit → wallet → STK) with Oban expiry
 - [x] Driver accept/decline with seat-level `FOR UPDATE` locking and refunds
 - [x] 4 digit PIN handshake, Pochi card reveal, live tracking data
 - [x] Wallet ledger + M-Pesa STK webhook (idempotent)

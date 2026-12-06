@@ -16,6 +16,7 @@ defmodule VirtualStage.Transit do
 
   alias VirtualStage.{Accounts, Billing, Impact, Repo, RouteCatalog}
   alias VirtualStage.Accounts.User
+  alias VirtualStage.Billing.MpesaCheckoutRequest
   alias VirtualStage.Transit.{Booking, Review, RouteAlert, Trip, Vehicle}
 
   alias VirtualStage.Workers.{
@@ -29,6 +30,7 @@ defmodule VirtualStage.Transit do
 
   @booking_expiry_minutes 15
   @pin_max_attempts 5
+  @stage_expiry_grace_minutes 30
   # Arrival radius for automatic destination-geofence ride completion.
   @destination_geofence_m 200
 
@@ -41,6 +43,21 @@ defmodule VirtualStage.Transit do
     case Ecto.UUID.cast(id) do
       {:ok, uuid} -> Repo.get(Trip, uuid)
       :error -> nil
+    end
+  end
+
+  @doc "Fetches a trip owned by the given driver, or nil."
+  def get_trip_for_driver(%User{id: driver_id}, id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} ->
+        Repo.one(
+          from t in Trip,
+            where: t.id == ^uuid and t.driver_id == ^driver_id,
+            preload: [:vehicle]
+        )
+
+      :error ->
+        nil
     end
   end
 
@@ -82,12 +99,15 @@ defmodule VirtualStage.Transit do
           "route_polyline" => polyline
         })
 
+      attrs = Map.put(attrs, "status", :pending_activation)
+
       %Trip{}
       |> Trip.changeset(attrs)
       |> Repo.insert()
       |> case do
         {:ok, trip} ->
-          notify_matching_route_alerts(trip)
+          # Activation fee is collected before the stage enters the matching pool,
+          # and route alerts are notified only when the stage is activated.
           {:ok, trip}
 
         error ->
@@ -97,11 +117,434 @@ defmodule VirtualStage.Transit do
   end
 
   @doc """
+  Activates a pending stage after its virtual-stage fee is confirmed.
+
+  Idempotent: an already-open/full stage is returned unchanged.
+  """
+  def activate_stk_trip(trip_id, amount_paid) do
+    case Repo.get(Trip, trip_id) do
+      %Trip{status: status} = trip when status in [:open, :full] ->
+        {:ok, trip}
+
+      %Trip{status: :pending_activation} = trip ->
+        trip
+        |> Trip.changeset(%{
+          status: :open,
+          stage_fee_paid_kes: amount_paid || Billing.stage_fee(),
+          stage_payment_source: "mpesa_stk"
+        })
+        |> Repo.update()
+        |> case do
+          {:ok, activated} ->
+            broadcast_driver(activated.driver_id, {:trip_activated, activated})
+            notify_matching_route_alerts(activated)
+            {:ok, activated}
+
+          {:error, changeset} ->
+            {:error, changeset}
+        end
+
+      %Trip{} ->
+        {:error, :invalid_status}
+
+      nil ->
+        {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Activates a published stage after its non-refundable virtual-stage fee is paid.
+  Free driver credits and wallet settle atomically; M-Pesa returns a pending
+  checkout and `activate_stk_trip/2` activates on callback.
+  """
+  def activate_trip(%User{} = user, trip_id, source, phone \\ nil) do
+    source = normalize_stage_source(source)
+
+    if source == :mpesa_stk do
+      start_stage_fee_mpesa(user, trip_id, phone)
+    else
+      settle_stage_fee_from_balance(user, trip_id, source)
+    end
+  end
+
+  defp normalize_stage_source(source) when source in [:free_credit, "free_credit"],
+    do: :free_credit
+
+  defp normalize_stage_source(source) when source in [:wallet, "wallet"], do: :wallet
+
+  defp normalize_stage_source(source)
+       when source in [:mpesa, :mpesa_stk, "mpesa", "mpesa_stk"],
+       do: :mpesa_stk
+
+  defp normalize_stage_source(_source), do: :wallet
+
+  defp settle_stage_fee_from_balance(user, trip_id, source) do
+    fee = Billing.stage_fee()
+
+    result =
+      Repo.transaction(fn ->
+        trip = lock_owned_trip!(trip_id, user.id)
+        if trip.status == :open, do: Repo.rollback({:already_active, trip})
+        if trip.status != :pending_activation, do: Repo.rollback(:invalid_status)
+
+        locked_user = lock_user!(user.id)
+
+        case source do
+          :free_credit ->
+            if locked_user.free_driver_credits <= 0, do: Repo.rollback(:insufficient_credits)
+
+            Repo.update_all(from(u in User, where: u.id == ^user.id),
+              inc: [free_driver_credits: -1]
+            )
+
+          :wallet ->
+            if Decimal.compare(locked_user.wallet_balance_kes, fee) == :lt,
+              do: Repo.rollback(:insufficient_funds)
+
+            Repo.update_all(from(u in User, where: u.id == ^user.id),
+              inc: [wallet_balance_kes: Decimal.negate(fee)]
+            )
+
+            Repo.insert!(
+              VirtualStage.Billing.WalletTransaction.changeset(
+                %VirtualStage.Billing.WalletTransaction{},
+                %{
+                  user_id: user.id,
+                  amount_kes: fee,
+                  type: :stage_fee_debit,
+                  description: "Virtual stage activation fee"
+                }
+              )
+            )
+        end
+
+        trip
+        |> Trip.changeset(%{
+          status: :open,
+          stage_fee_paid_kes: fee,
+          stage_payment_source: to_string(source)
+        })
+        |> Repo.update!()
+      end)
+
+    case result do
+      {:ok, trip} ->
+        broadcast_driver(trip.driver_id, {:trip_activated, trip})
+        notify_matching_route_alerts(trip)
+        {:ok, {:active, trip}}
+
+      {:error, {:already_active, trip}} ->
+        {:ok, {:active, trip}}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp start_stage_fee_mpesa(user, trip_id, phone) do
+    trip = Repo.get!(Trip, trip_id)
+
+    cond do
+      trip.driver_id != user.id ->
+        {:error, :not_authorized}
+
+      trip.status == :open ->
+        {:ok, {:active, trip}}
+
+      trip.status != :pending_activation ->
+        {:error, :invalid_status}
+
+      true ->
+        case Billing.create_stage_fee_checkout(user, trip, phone) do
+          {:ok, checkout} ->
+            trip =
+              trip
+              |> Trip.changeset(%{
+                stage_fee_checkout_id: checkout.checkout_request_id,
+                stage_payment_source: "mpesa_stk"
+              })
+              |> Repo.update!()
+
+            {:ok, {:pending_payment, trip, checkout}}
+
+          {:error, reason} ->
+            {:error, reason}
+        end
+    end
+  rescue
+    Ecto.NoResultsError -> {:error, :not_found}
+  end
+
+  defp lock_owned_trip!(trip_id, driver_id) do
+    Repo.one!(
+      from t in Trip,
+        where: t.id == ^trip_id and t.driver_id == ^driver_id,
+        lock: "FOR UPDATE"
+    )
+  end
+
+  defp lock_user!(user_id) do
+    Repo.one!(from u in User, where: u.id == ^user_id, lock: "FOR UPDATE")
+  end
+
+  @doc "Grace period after departure before an unfulfilled stage expires."
+  def stage_expiry_grace_minutes, do: @stage_expiry_grace_minutes
+
+  @doc """
+  Edits a stage owned by the driver.
+
+  Only stages without live/pending bookings can be edited. Terminal stages and
+  stages with riders waiting or on board are rejected.
+  """
+  def update_stage(%User{} = driver, trip_id, attrs) do
+    with {:ok, uuid} <- Ecto.UUID.cast(trip_id) do
+      Repo.transaction(fn ->
+        trip =
+          Repo.one!(
+            from t in Trip,
+              where: t.id == ^uuid and t.driver_id == ^driver.id,
+              lock: "FOR UPDATE"
+          )
+
+        cond do
+          trip.status not in [:pending_activation, :open, :full, :closed] ->
+            Repo.rollback(:invalid_status)
+
+          has_blocking_bookings?(trip.id) ->
+            Repo.rollback(:has_bookings)
+
+          true ->
+            origin = attrs[:origin_point] || attrs["origin_point"]
+            destination = attrs[:destination_point] || attrs["destination_point"]
+
+            with {:ok, origin} <- ensure_point(origin),
+                 {:ok, destination} <- ensure_point(destination),
+                 {:ok, polyline} <- route_polyline(origin, destination) do
+              attrs =
+                attrs
+                |> Map.new(fn {key, value} -> {to_string(key), value} end)
+                |> Map.merge(%{
+                  "origin_point" => origin,
+                  "destination_point" => destination,
+                  "route_polyline" => polyline
+                })
+
+              trip
+              |> Trip.changeset(attrs)
+              |> Repo.update()
+              |> case do
+                {:ok, updated} -> updated
+                {:error, changeset} -> Repo.rollback({:changeset, changeset})
+              end
+            else
+              {:error, reason} -> Repo.rollback(reason)
+            end
+        end
+      end)
+      |> case do
+        {:ok, trip} ->
+          broadcast_driver(trip.driver_id, {:stage_updated, trip})
+          {:ok, trip}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    else
+      :error -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Stops a stage from accepting new rider requests. Existing pending/accepted
+  rides are preserved; the driver can still accept requests already received.
+  """
+  def close_stage(%User{} = driver, trip_id) do
+    with {:ok, uuid} <- Ecto.UUID.cast(trip_id) do
+      Repo.transaction(fn ->
+        trip =
+          Repo.one!(
+            from t in Trip,
+              where: t.id == ^uuid and t.driver_id == ^driver.id,
+              lock: "FOR UPDATE"
+          )
+
+        if trip.status in [:pending_activation, :open, :full] do
+          trip
+          |> Trip.changeset(%{status: :closed})
+          |> Repo.update()
+          |> case do
+            {:ok, closed} -> closed
+            {:error, changeset} -> Repo.rollback({:changeset, changeset})
+          end
+        else
+          Repo.rollback(:invalid_status)
+        end
+      end)
+      |> case do
+        {:ok, trip} ->
+          broadcast_driver(trip.driver_id, {:stage_updated, trip})
+          {:ok, trip}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    else
+      :error -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Cancels a stage and releases all not-yet-accepted riders.
+
+  Pending driver bookings are refunded through the same atomic funding/refund
+  policy as a driver decline; pending M-Pesa payments are closed without
+  refunding money that was never received. Stages with an accepted/in-transit
+  rider must be completed or escalated instead.
+  """
+  def cancel_stage(%User{} = driver, trip_id) do
+    cancel_stage_internal(trip_id, :cancelled, driver.id)
+  end
+
+  @doc "Expires one stage. Used by the periodic stage expiry worker."
+  def expire_stage(trip_id) do
+    cancel_stage_internal(trip_id, :expired, nil)
+  end
+
+  @doc """
+  Expires stages whose departure passed more than the grace period ago and
+  which no longer have a rider on board. Returns the number expired.
+  """
+  def expire_due_stages(now \\ DateTime.utc_now()) do
+    cutoff = DateTime.add(now, -@stage_expiry_grace_minutes * 60, :second)
+
+    trip_ids =
+      Repo.all(
+        from t in Trip,
+          where:
+            t.status in [:pending_activation, :open, :full, :closed] and
+              t.departure_time < ^cutoff,
+          select: t.id
+      )
+
+    Enum.reduce(trip_ids, 0, fn trip_id, count ->
+      case expire_stage(trip_id) do
+        {:ok, _trip} -> count + 1
+        {:error, :active_rides} -> count
+        {:error, _reason} -> count
+      end
+    end)
+  end
+
+  defp cancel_stage_internal(trip_id, final_status, driver_id) do
+    with {:ok, uuid} <- Ecto.UUID.cast(trip_id) do
+      result =
+        Repo.transaction(fn ->
+          trip =
+            Repo.one!(
+              from t in Trip,
+                where: t.id == ^uuid,
+                lock: "FOR UPDATE"
+            )
+
+          cond do
+            driver_id != nil and trip.driver_id != driver_id ->
+              Repo.rollback(:not_authorized)
+
+            trip.status not in [:pending_activation, :open, :full, :closed] ->
+              Repo.rollback(:invalid_status)
+
+            has_live_rides?(trip.id) ->
+              Repo.rollback(:active_rides)
+
+            true ->
+              bookings =
+                Repo.all(
+                  from b in Booking,
+                    where:
+                      b.trip_id == ^trip.id and b.status in [:pending_payment, :pending_driver]
+                )
+
+              {:ok, cancelled_trip} =
+                trip
+                |> Trip.changeset(%{status: final_status})
+                |> Repo.update()
+
+              cancelled_bookings =
+                Enum.map(bookings, fn booking ->
+                  if booking.status == :pending_driver do
+                    {:ok, _refund} = Billing.refund_traveler(Repo, booking)
+                  end
+
+                  {:ok, cancelled} =
+                    booking
+                    |> Booking.changeset(%{status: :cancelled, expiry_job_id: nil})
+                    |> Repo.update()
+
+                  %{booking: cancelled, previous: booking}
+                end)
+
+              Repo.update_all(
+                from(r in MpesaCheckoutRequest,
+                  where: r.trip_id == ^trip.id and r.status == :pending
+                ),
+                set: [
+                  status: :failed,
+                  error_code: "STAGE_CANCELLED",
+                  error_message: "Stage was cancelled before payment confirmation"
+                ]
+              )
+
+              {cancelled_trip, cancelled_bookings}
+          end
+        end)
+
+      case result do
+        {:ok, {trip, cancelled_bookings}} ->
+          Enum.each(cancelled_bookings, fn %{booking: booking, previous: previous} ->
+            if previous.expiry_job_id, do: Oban.cancel_job(previous.expiry_job_id)
+            broadcast_booking(booking.id, {:booking_cancelled, booking})
+
+            enqueue_push(booking.traveler_id, %{
+              title: "Stage cancelled",
+              body:
+                "The stage was cancelled. Your matchmaking fee was refunded if it had been paid.",
+              url: "/explore"
+            })
+          end)
+
+          broadcast_driver(trip.driver_id, {:stage_updated, trip})
+          {:ok, trip}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    else
+      :error -> {:error, :not_found}
+    end
+  end
+
+  defp has_blocking_bookings?(trip_id) do
+    Repo.exists?(
+      from b in Booking,
+        where:
+          b.trip_id == ^trip_id and
+            b.status in [:pending_payment, :pending_driver, :accepted, :in_transit]
+    )
+  end
+
+  defp has_live_rides?(trip_id) do
+    Repo.exists?(
+      from b in Booking,
+        where: b.trip_id == ^trip_id and b.status in [:accepted, :in_transit]
+    )
+  end
+
+  @doc """
   Fulfils unfulfilled "Notify Me" route alerts that match a newly published stage
   and pushes an in-app notification to each waiting traveler.
 
   This closes the demand loop behind the admin AI digest: an unmatched search on
-  Juja → CBD is flagged `fulfilled` the moment a driver opens that stage.
+  Juja ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¾ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ CBD is flagged `fulfilled` the moment a driver opens that stage.
   """
   def notify_matching_route_alerts(%Trip{} = trip) do
     alerts =
@@ -118,7 +561,7 @@ defmodule VirtualStage.Transit do
       enqueue_push(alert.traveler_id, %{
         title: "A stage just opened on your route",
         body:
-          "#{trip.origin_name} → #{trip.destination_name} at " <>
+          "#{trip.origin_name} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¾ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ #{trip.destination_name} at " <>
             "#{VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} now has " <>
             "#{trip.available_seats} seat(s).",
         url: "/trip/#{trip.id}"
@@ -304,7 +747,7 @@ defmodule VirtualStage.Transit do
   @doc """
   Batch seat state for a whole deck.
 
-  One bookings query for every trip instead of one query per card — this is the
+  One bookings query for every trip instead of one query per card ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â this is the
   hot path when the rider opens/refreshes Explore.
   """
   def seats_state_for([]), do: %{}
@@ -656,17 +1099,13 @@ defmodule VirtualStage.Transit do
           {:error, :seat_taken}
         end
       end)
-      |> Ecto.Multi.run(:driver_payment, fn repo, %{booking: booking} ->
-        Billing.charge_driver(repo, driver, booking)
-      end)
-      |> Ecto.Multi.run(:accepted, fn repo, %{booking: booking, driver_payment: payment} ->
+      |> Ecto.Multi.run(:accepted, fn repo, %{booking: booking} ->
         booking
         |> Booking.accept_changeset(%{
           status: :accepted,
           meetup_pin: generate_pin(),
           pin_attempts: 0,
-          driver_fee_paid_kes: payment.paid,
-          expiry_job_id: nil
+          driver_fee_paid_kes: Decimal.new("0.00")
         })
         |> repo.update()
       end)

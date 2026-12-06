@@ -1,12 +1,12 @@
 defmodule VirtualStageWeb.DriverLive.Dashboard do
   @moduledoc """
-  Driver console: incoming match requests (accept/decline with stage fee), the
+  Driver console: incoming match requests (free to accept), the
   active rides list and the published virtual stages.
   """
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, Billing, Transit}
+  alias VirtualStage.{Accounts, Transit}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(_params, _session, socket) do
@@ -22,8 +22,8 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
      |> assign(:page_title, "Driver dashboard")
      |> assign(:user, user)
      |> assign(:ready?, Accounts.driver_ready?(user))
-     |> assign(:topup, nil)
      |> assign(:pending_accept, nil)
+     |> assign(:confirm_stage, nil)
      |> reload()}
   end
 
@@ -32,7 +32,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
       {:ok, booking} ->
         {:noreply,
          socket
-         |> assign(:topup, nil)
          |> assign(:pending_accept, nil)
          |> reload()
          |> put_flash(
@@ -40,12 +39,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
            "Match confirmed. Share the handshake PIN at #{booking.trip.origin_name}."
          )
          |> push_navigate(to: "/rides/#{booking.id}")}
-
-      {:error, {:insufficient_funds, fee, balance, :driver}} ->
-        {:noreply,
-         socket
-         |> assign(:pending_accept, booking_id)
-         |> assign(:topup, %{fee: fee, balance: balance, shortfall: Decimal.sub(fee, balance)})}
 
       {:error, :seat_taken} ->
         {:noreply,
@@ -70,24 +63,48 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
     end
   end
 
-  def handle_event("topup", _params, socket) do
-    case Billing.create_topup(socket.assigns.user, socket.assigns.topup.shortfall) do
-      {:ok, checkout} ->
+  def handle_event("ask_stage_action", %{"id" => id, "action" => action}, socket)
+      when action in ["close", "cancel"] do
+    {:noreply, assign(socket, :confirm_stage, %{id: id, action: action})}
+  end
+
+  def handle_event("dismiss_stage_action", _params, socket) do
+    {:noreply, assign(socket, :confirm_stage, nil)}
+  end
+
+  def handle_event("close_stage", %{"id" => id}, socket) do
+    case Transit.close_stage(socket.assigns.user, id) do
+      {:ok, _trip} ->
         {:noreply,
          socket
-         |> assign(:topup, Map.put(socket.assigns.topup, :checkout, checkout))
-         |> put_flash(:info, "STK push sent. Complete it and then retry the match.")}
+         |> assign(:confirm_stage, nil)
+         |> reload()
+         |> put_flash(:info, "Stage closed. Existing matches stay active; new requests are off.")}
 
-      {:error, :payments_not_configured} ->
+      {:error, reason} ->
         {:noreply,
-         put_flash(
-           socket,
-           :error,
-           "M-Pesa is not configured on this deployment. Add Daraja credentials first."
-         )}
+         socket
+         |> assign(:confirm_stage, nil)
+         |> reload()
+         |> put_flash(:error, stage_error(reason))}
+    end
+  end
 
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not start the M-Pesa top up.")}
+  def handle_event("cancel_stage", %{"id" => id}, socket) do
+    case Transit.cancel_stage(socket.assigns.user, id) do
+      {:ok, _trip} ->
+        {:noreply,
+         socket
+         |> assign(:confirm_stage, nil)
+         |> reload()
+         |> put_flash(:info, "Stage cancelled. Pending riders were released and refunded.")}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(:confirm_stage, nil)
+         |> reload()
+         |> put_flash(:error, stage_error(reason))}
     end
   end
 
@@ -106,6 +123,9 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
       when event in [:new_booking_request, :booking_accepted, :booking_declined] do
     {:noreply, reload(socket)}
   end
+
+  def handle_info({:stage_updated, _trip}, socket), do: {:noreply, reload(socket)}
+  def handle_info({:trip_activated, _trip}, socket), do: {:noreply, reload(socket)}
 
   def handle_info({:wallet_updated, _user_id}, socket) do
     {:noreply, socket}
@@ -246,11 +266,11 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                     </p>
 
                     <p class="text-xs text-muted">
-                      {booking.seats_booked} seat(s) · {Enum.join(booking.selected_seats, ", ")}
+                      {booking.seats_booked} seat(s) Ã‚Â· {Enum.join(booking.selected_seats, ", ")}
                     </p>
 
                     <p class="mt-0.5 text-xs text-muted">
-                      {booking.trip.origin_name} → {booking.trip.destination_name}
+                      {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name}
                     </p>
                   </div>
                 </div>
@@ -265,10 +285,10 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   type="button"
                   phx-click="accept"
                   phx-value-booking-id={booking.id}
-                  phx-disable-with="Accepting…"
+                  phx-disable-with="AcceptingÃ¢â‚¬Â¦"
                   class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
                 >
-                  Accept · {Billing.driver_fee()} KES fee
+                  Accept request
                 </button>
 
                 <button
@@ -306,7 +326,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 </p>
 
                 <p class="text-xs text-muted">
-                  {booking.trip.origin_name} → {booking.trip.destination_name} · {status_label(
+                  {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name} Ã‚Â· {status_label(
                     booking.status
                   )}
                 </p>
@@ -334,59 +354,107 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
               <div class="flex items-start justify-between">
                 <div>
                   <p class="font-display text-sm font-bold text-brand-slate">
-                    {trip.origin_name} → {trip.destination_name}
+                    {trip.origin_name} Ã¢â€ â€™ {trip.destination_name}
                   </p>
 
                   <p class="text-xs text-muted">
-                    {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} · {trip.available_seats}/{trip.total_seats} seats open
+                    {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} Ã‚Â· {trip.available_seats}/{trip.total_seats} seats open
                   </p>
                 </div>
 
                 <span class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-slate ring-1 ring-slate-200">
-                  {trip.status}
+                  {status_label(trip.status)}
                 </span>
               </div>
 
-              <div class="mt-2 flex items-center gap-3 text-xs">
+              <div class="mt-2 flex flex-wrap items-center gap-3 text-xs">
                 <a href={"/trip/#{trip.id}"} class="font-semibold text-brand-cyan-deep">Share preview</a>
                 <span class="text-muted">{trip.fuel_share_price_kes} KES / seat</span>
+              </div>
+
+              <div
+                :if={trip.status in [:pending_activation, :open, :full, :closed]}
+                class="mt-3 flex flex-wrap gap-2 border-t border-slate-200/70 pt-3"
+              >
+                <.link
+                  :if={trip.status == :pending_activation}
+                  navigate={"/driver/trips/#{trip.id}/activate"}
+                  id={"activate-stage-#{trip.id}"}
+                  class="min-h-9 rounded-full bg-amber-600 px-3 text-[11px] font-bold text-white"
+                >
+                  Activate stage
+                </.link>
+
+                <.link
+                  navigate={"/driver/trips/#{trip.id}/edit"}
+                  class="min-h-9 rounded-full bg-white px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200"
+                >
+                  Edit stage
+                </.link>
+
+                <button
+                  :if={trip.status in [:pending_activation, :open, :full]}
+                  type="button"
+                  phx-click="ask_stage_action"
+                  phx-value-id={trip.id}
+                  phx-value-action="close"
+                  class="min-h-9 rounded-full bg-white px-3 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                >
+                  Close stage
+                </button>
+
+                <button
+                  :if={trip.status in [:pending_activation, :open, :full, :closed]}
+                  type="button"
+                  phx-click="ask_stage_action"
+                  phx-value-id={trip.id}
+                  phx-value-action="cancel"
+                  class="min-h-9 rounded-full bg-white px-3 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                >
+                  Cancel stage
+                </button>
+              </div>
+
+              <div
+                :if={@confirm_stage && @confirm_stage.id == trip.id}
+                class="mt-3 rounded-2xl bg-white p-3 text-xs ring-1 ring-slate-200"
+              >
+                <p class="font-semibold text-brand-slate">
+                  {if @confirm_stage.action == "close",
+                    do: "Stop new rider requests on this stage? Existing matches stay active.",
+                    else:
+                      "Cancel this stage? Pending riders will be released; paid matchmaking fees are refunded."}
+                </p>
+
+                <div class="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    phx-click="dismiss_stage_action"
+                    class="min-h-9 rounded-full bg-app-mist px-3 font-semibold text-brand-slate ring-1 ring-slate-200"
+                  >
+                    Keep stage
+                  </button>
+
+                  <button
+                    type="button"
+                    phx-click={
+                      if @confirm_stage.action == "close", do: "close_stage", else: "cancel_stage"
+                    }
+                    phx-value-id={trip.id}
+                    phx-disable-with="Saving..."
+                    class={[
+                      "min-h-9 rounded-full px-3 font-bold text-white",
+                      @confirm_stage.action == "close" && "bg-amber-600",
+                      @confirm_stage.action == "cancel" && "bg-rose-600"
+                    ]}
+                  >
+                    {if @confirm_stage.action == "close", do: "Close stage", else: "Cancel stage"}
+                  </button>
+                </div>
               </div>
             </article>
           </div>
         </section>
-      </div>
-
-      <div
-        :if={@topup}
-        class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 px-0 sm:px-4"
-      >
-        <div class="w-full max-w-[430px] rounded-t-[32px] bg-white px-5 pt-5 pb-8 shadow-2xl">
-          <h2 class="font-display text-xl font-bold text-brand-slate">Cover the driver stage fee</h2>
-
-          <p class="mt-1 text-sm text-muted">
-            Your wallet is short by <span class="font-semibold text-brand-slate">{@topup.shortfall} KES</span>.
-            Top up with M-Pesa to accept this match.
-          </p>
-
-          <button
-            :if={!@topup[:checkout]}
-            type="button"
-            phx-click="topup"
-            phx-disable-with="Sending…"
-            class="mt-4 min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white"
-          >
-            Lipa Na M-Pesa
-          </button>
-
-          <button
-            type="button"
-            phx-click="goto"
-            phx-value-screen="drive"
-            class="mt-3 min-h-11 w-full rounded-full text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
-          >
-            Not now
-          </button>
-        </div>
       </div>
       <PC.bottom_nav active={:drive} role={@role} />
     </div>
@@ -396,8 +464,21 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
   defp first_name(nil), do: "Driver"
   defp first_name(name), do: name |> String.split() |> List.first()
 
+  defp status_label(:pending_activation), do: "awaiting activation"
+  defp status_label(:closed), do: "closed"
+  defp status_label(:expired), do: "expired"
   defp status_label(:accepted), do: "meetup pending"
   defp status_label(:in_transit), do: "on the road"
   defp status_label(:completed), do: "completed"
   defp status_label(other), do: to_string(other)
+
+  defp stage_error(:active_rides),
+    do:
+      "This stage has a rider already accepted or on the road. Complete or escalate that ride first."
+
+  defp stage_error(:has_bookings), do: "Edit is locked while riders are waiting or on board."
+  defp stage_error(:invalid_status), do: "That stage can no longer be changed."
+  defp stage_error(:not_authorized), do: "That stage does not belong to you."
+  defp stage_error(:not_found), do: "That stage could not be found."
+  defp stage_error(_reason), do: "Could not update that stage. Try again."
 end

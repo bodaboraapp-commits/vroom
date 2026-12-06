@@ -107,7 +107,16 @@ defmodule VirtualStage.Fixtures do
       )
 
     {:ok, trip} = Transit.create_trip(driver, attrs)
-    trip
+
+    # Tests exercise the matchable stage lifecycle; production starts a newly
+    # created stage as `pending_activation` until its virtual-stage fee is paid.
+    active =
+      trip
+      |> Ecto.Changeset.change(status: :open, stage_fee_paid_kes: Decimal.new("0.00"))
+      |> Repo.update!()
+
+    _ = Transit.notify_matching_route_alerts(active)
+    active
   end
 
   def named_stage_trip!(driver, vehicle, origin, destination, attrs \\ %{}) do

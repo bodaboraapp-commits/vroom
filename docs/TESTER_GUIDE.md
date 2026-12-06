@@ -37,7 +37,7 @@ log). Codes expire after 5 minutes.
    and the **Ask AI** field (e.g. “women-only ride from Ruiru to CBD tomorrow
    7:30”). The AI hint under the field confirms the parsed filters.
 4. **Match & seat** — swipe/tap **Match**, choose an open seat (or **Any seat**),
-   then **Confirm seat**. With enough wallet credit/promo credits the stage fee
+   then **Confirm seat**. With enough wallet credit/promo credits the matchmaking fee
    is charged instantly and you are taken to `/rides/:id`.
 5. **Empty wallet path** — use Peter and start with a cleaned wallet, or pick a
    second seat: the **Top up to join this stage** sheet appears. Tap
@@ -51,7 +51,9 @@ log). Codes expire after 5 minutes.
    PIN verification unlocks the driver’s **Lipa na Pochi** number for the
    traveller. Try the in-ride chat; phone/Pochi numbers are masked until the PIN
    is verified.
-8. **Complete & rate** — the driver taps **Mark ride complete**. The traveller
+8. **Complete & rate** — target: the rider’s GPS reaching the destination stage completes
+   the ride automatically. In the current demo, the driver taps **Complete ride**; only the
+   driver sees this control, though the backend also authorises the traveller. The traveller
    gets the green receipt and eco-impact card, rates the ride, and can check the
    stage-fee debit on `/wallet`.
 9. **Fallbacks** — on an empty corridor use **Notify me** to create a route

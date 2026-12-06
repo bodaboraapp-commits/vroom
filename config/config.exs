@@ -68,7 +68,9 @@ config :virtual_stage, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        # 05:00 Africa/Nairobi == 02:00 UTC
-       {"0 2 * * *", VirtualStage.Workers.DailyDemandDigestWorker}
+       {"0 2 * * *", VirtualStage.Workers.DailyDemandDigestWorker},
+       # Every 15 minutes: expire stages that departed more than the grace period ago.
+       {"*/15 * * * *", VirtualStage.Workers.ExpireStagesWorker}
      ]}
   ]
 

@@ -23,7 +23,16 @@ defmodule VirtualStage.Admin do
     )
   end
 
-  @stage_statuses [:open, :full, :in_progress, :completed, :cancelled]
+  @stage_statuses [
+    :pending_activation,
+    :open,
+    :full,
+    :in_progress,
+    :closed,
+    :completed,
+    :cancelled,
+    :expired
+  ]
 
   @doc "All platform stages (newest departures first), optionally filtered by status."
   def stages(limit \\ 50, status \\ :all) do

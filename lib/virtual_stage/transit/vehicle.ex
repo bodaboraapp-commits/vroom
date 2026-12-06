@@ -18,6 +18,7 @@ defmodule VirtualStage.Transit.Vehicle do
     field :car_photo_url, :string
     field :ai_verified_plate, :boolean, default: false
     field :max_seats, :integer, default: 4
+    field :default_fuel_share_kes, :decimal, default: Decimal.new("150.00")
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -31,7 +32,8 @@ defmodule VirtualStage.Transit.Vehicle do
       :license_plate,
       :car_photo_url,
       :ai_verified_plate,
-      :max_seats
+      :max_seats,
+      :default_fuel_share_kes
     ])
     |> validate_required([
       :driver_id,
@@ -46,6 +48,7 @@ defmodule VirtualStage.Transit.Vehicle do
     |> update_change(:license_plate, &String.upcase(String.trim(&1)))
     |> validate_format(:license_plate, ~r/^[A-Z]{2,3}\s?\d{3}[A-Z]$/)
     |> validate_number(:max_seats, greater_than_or_equal_to: 1, less_than_or_equal_to: 7)
+    |> validate_number(:default_fuel_share_kes, greater_than_or_equal_to: 0)
     |> unique_constraint(:license_plate)
   end
 end

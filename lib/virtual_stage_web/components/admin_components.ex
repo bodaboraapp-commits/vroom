@@ -151,9 +151,12 @@ defmodule VirtualStageWeb.AdminComponents do
   def status_label(:completed), do: "Completed"
   def status_label(:declined), do: "Declined"
   def status_label(:cancelled), do: "Cancelled"
+  def status_label(:pending_activation), do: "Awaiting activation"
   def status_label(:open), do: "Open"
   def status_label(:full), do: "Full"
   def status_label(:in_progress), do: "In progress"
+  def status_label(:closed), do: "Closed"
+  def status_label(:expired), do: "Expired"
   def status_label(status), do: to_string(status)
 
   @doc "Pill classes for a booking/trip status."
@@ -161,6 +164,12 @@ defmodule VirtualStageWeb.AdminComponents do
     cond do
       status in [:completed, :accepted, :in_transit, :open, :full] ->
         "rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+
+      status in [:pending_activation, :pending_payment, :pending_driver] ->
+        "rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700"
+
+      status in [:closed, :expired, :cancelled] ->
+        "rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600"
 
       status in [:declined, :cancelled] ->
         "rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600"

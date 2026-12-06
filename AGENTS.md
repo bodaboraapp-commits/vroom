@@ -1,5 +1,15 @@
 This is a web application written using the Phoenix web framework.
 
+## Project source of truth — mandatory
+
+**Before editing any journey, pricing, matching, trip, booking, completion or fuel/Pochi code, read
+[`docs/ALIGNED_REQUIREMENTS.md`](docs/ALIGNED_REQUIREMENTS.md).**
+
+All agents must align to that file and reference it in their coordination/status notes. If code
+or an older document conflicts with it, the aligned requirements win. Do not reintroduce the
+driver acceptance fee, platform fuel settlement, pre-PIN Pochi reveal, or free/open unactivated
+stages. Update the journey audits, `docs/GAPS_AND_PENDING.md`, code and tests together.
+
 ## Project guidelines
 
 - Use `mix precommit` alias when you are done with all changes and fix any pending issues

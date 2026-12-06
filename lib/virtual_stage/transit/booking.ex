@@ -55,7 +55,7 @@ defmodule VirtualStage.Transit.Booking do
 
   def statuses, do: @statuses
 
-  @doc "Matching succeeds when the driver accepts (accepted_at is set)."
+  @doc "Matching succeeds when the driver accepts the request (accepted_at is set)."
   def matching_successful?(%__MODULE__{accepted_at: accepted_at}), do: not is_nil(accepted_at)
 
   @doc "Matching is complete only after the handshake PIN is verified."

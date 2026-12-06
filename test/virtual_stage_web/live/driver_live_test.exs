@@ -75,6 +75,62 @@ defmodule VirtualStageWeb.DriverLiveTest do
            )
   end
 
+  test "the driver can close, cancel and edit a published stage", %{
+    conn: conn,
+    driver: driver,
+    trip: trip,
+    traveler: traveler,
+    booking: booking
+  } do
+    {:ok, view, _html} = live(sign_in(conn, driver), "/driver")
+
+    assert has_element?(view, "a[href='/driver/trips/#{trip.id}/edit']")
+    assert has_element?(view, "button", "Close stage")
+    assert has_element?(view, "button", "Cancel stage")
+
+    render_click(view, "ask_stage_action", %{"id" => trip.id, "action" => "close"})
+    assert has_element?(view, "button", "Keep stage")
+    render_click(view, "dismiss_stage_action")
+
+    render_click(view, "close_stage", %{"id" => trip.id})
+    assert Repo.get!(VirtualStage.Transit.Trip, trip.id).status == :closed
+
+    render_click(view, "cancel_stage", %{"id" => trip.id})
+    assert Repo.get!(VirtualStage.Transit.Trip, trip.id).status == :cancelled
+    assert Repo.get!(VirtualStage.Transit.Booking, booking.id).status == :cancelled
+
+    assert Decimal.equal?(
+             Repo.get!(VirtualStage.Accounts.User, traveler.id).wallet_balance_kes,
+             Decimal.new("500.00")
+           )
+  end
+
+  test "the driver can edit a stage from the dashboard", %{
+    conn: conn,
+    driver: driver,
+    trip: trip
+  } do
+    # Remove the seeded pending booking so the stage is editable.
+    Repo.delete_all(from(b in VirtualStage.Transit.Booking, where: b.trip_id == ^trip.id))
+
+    {:ok, view, html} = live(sign_in(conn, driver), "/driver/trips/#{trip.id}/edit")
+    assert html =~ "Edit virtual stage"
+    assert has_element?(view, "#trip-form")
+
+    assert {:error, {:live_redirect, %{to: "/driver"}}} =
+             view
+             |> form("#trip-form", %{
+               fuel_share: "210",
+               departure_time:
+                 DateTime.add(DateTime.utc_now(), 172_800, :second)
+                 |> Calendar.strftime("%Y-%m-%dT%H:%M")
+             })
+             |> render_submit()
+
+    assert Repo.get!(VirtualStage.Transit.Trip, trip.id).fuel_share_price_kes ==
+             Decimal.new("210.00")
+  end
+
   test "the create-trip page shows the AI fuel advisor and publishes a stage",
        %{conn: conn, driver: driver} do
     {:ok, view, html} = live(sign_in(conn, driver), "/driver/create")
@@ -99,8 +155,10 @@ defmodule VirtualStageWeb.DriverLiveTest do
       })
       |> render_submit()
 
-    assert html =~ "Stage is live"
-    assert html =~ "AI WhatsApp copy"
+    assert html =~ "Stage saved"
+    render_click(view, "activate_stage", %{"source" => "wallet"})
+    assert render(view) =~ "Stage is live"
+    assert render(view) =~ "AI WhatsApp copy"
 
     assert Repo.aggregate(
              from(t in VirtualStage.Transit.Trip, where: t.driver_id == ^driver.id),

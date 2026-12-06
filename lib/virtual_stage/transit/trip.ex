@@ -30,8 +30,21 @@ defmodule VirtualStage.Transit.Trip do
     field :current_lat, :float
     field :current_lng, :float
 
+    field :stage_fee_paid_kes, :decimal, default: Decimal.new("0.00")
+    field :stage_payment_source, :string
+    field :stage_fee_checkout_id, :string
+
     field :status, Ecto.Enum,
-      values: [:open, :full, :in_progress, :completed, :cancelled],
+      values: [
+        :pending_activation,
+        :open,
+        :full,
+        :in_progress,
+        :closed,
+        :completed,
+        :cancelled,
+        :expired
+      ],
       default: :open
 
     has_many :bookings, VirtualStage.Transit.Booking
@@ -57,6 +70,9 @@ defmodule VirtualStage.Transit.Trip do
       :women_only,
       :current_lat,
       :current_lng,
+      :stage_fee_paid_kes,
+      :stage_payment_source,
+      :stage_fee_checkout_id,
       :status
     ])
     |> validate_required([

@@ -12,11 +12,13 @@
 **Concept:** A high-trust, AI-assisted, gamified carpooling and commuter matchmaking Progressive Web App (PWA) ("Tinder for Public Transit") built for Kenyan commuter corridors (e.g., Ruiru, Thika Road, Mombasa Road, Waiyaki Way to Nairobi CBD).
 *   **Drivers** create "Virtual Bus Stops" (scheduled trips along fixed routes with selectable seats, AI-recommended fuel splits, and safe stage landmarks).
 *   **Travelers** input their pickup/dropoff (or search via natural language), filter by route and commuter preferences ("vibes"), swipe right on matching verified drivers, and pick their exact seat on a Right-Hand Drive top-down car seat map.
-*   **Zero-Escrow Regulatory-Clean Payment Model:**
+*   **Zero-Escrow Matchmaking Fee Model:**
     *   The platform **never holds or processes fuel money**.
-    *   The platform only collects a fixed **Virtual Stage Fee** from the traveler and driver upon match confirmation (configured dynamically by Admin in KES).
-    *   Travelers pay the driver's fuel share directly via **Lipa na Pochi (Pochi la Biashara)** *only* after meeting physically at the stage and verifying identity with a **4-digit Handshake PIN**.
-    *   If a driver declines or fails to respond within **15 minutes**, the traveler's paid Virtual Stage Fee automatically converts into **in-app wallet credits** (`wallet_balance_kes`) for instant reuse.
+    *   The platform collects only **matchmaking fees**: a fixed **rider matchmaking fee** per booking/seat, plus a **non-refundable virtual-stage fee per trip** from the driver to publish/activate the stage (configured dynamically by Admin in KES).
+    *   There is **no driver acceptance fee** in the target model; accepting a match is free for the driver.
+    *   The driver shows the per-seat fuel share and **Lipa na Pochi (Pochi la Biashara)** number; the traveler pays the driver directly *only* after meeting physically and verifying the **4-digit Handshake PIN**. Vroom does not process, collect, hold or reconcile that fuel share.
+    *   If a driver declines or fails to respond within **15 minutes**, the traveler's paid matchmaking fee automatically converts into **in-app wallet credits** (`wallet_balance_kes`) for instant reuse.
+    *   Matching is **successful/ends** when the driver accepts after the rider has paid; the handshake PIN makes matching **complete**; the ride is **complete** when the rider’s geolocation reaches the destination stage.
 
 ---
 
@@ -30,7 +32,7 @@
 *   **Real-Time PubSub:** `Phoenix.PubSub` for live GPS coordinates, real-time chat with AI anti-bypass guarding, and instant Lipa na Pochi card reveal upon PIN verification.
 *   **Applied AI Layer:** Structured LLM & Vision API integration via Elixir **`Req`** (`~> 0.5`) (compatible with OpenAI / Gemini multimodal endpoints) executed non-blockingly via LiveView `assign_async/3` and Oban workers.
 *   **3P Biometric Selfie KYC:** **Smile ID** (SmartSelfie™ + National ID/DL Web SDK) via JS Hook + HMAC-verified webhook (`POST /webhooks/kyc`) for instant automated approval (`verified` / `failed`).
-*   **Payments (Stage Fees Only):** **Safaricom Daraja API** (M-Pesa STK Push) via `Req` for wallet top-ups and single Virtual Stage Fee payments.
+*   **Payments (Matchmaking Fees Only):** **Safaricom Daraja API** (M-Pesa STK Push) via `Req` for wallet top-ups, rider matchmaking fees and non-refundable driver virtual-stage fees. Fuel share is never processed.
 *   **SMS & OTP:** **Africa's Talking** SMS API via `Req` for 6-digit login OTPs.
 *   **Maps & Routing:** Google Maps JavaScript API (Places Autocomplete, Directions polyline encoding, live tracking map).
 
@@ -60,14 +62,14 @@
 1.  Selects Origin ("Virtual Stage") and Destination via Google Places JS Hook, with a manual stage picker fallback (Section 10.3) when GPS/Places is denied, times out or is unavailable.
 2.  **AI Safe Stage & Fuel-Split Advisor (`assign_async`):** Suggests well-lit, traffic-safe pickup landmarks (e.g., Shell/Rubis petrol stations, footbridges, malls) along the corridor and recommends an optimal KES fuel-split range based on route distance.
 3.  Toggles open seat positions on Right-Hand Drive layout (`front_left`, `rear_right`, `rear_middle`, `rear_left`) and sets Departure Time.
-4.  Listing is **100% free**. Driver only pays `driver_stage_fee_kes` when accepting a match.
+4.  The driver sets the per-seat fuel share (display only) and pays a **non-refundable virtual-stage fee per trip** to publish/activate the stage. Accepting a match does not charge a driver fee.
 5.  **AI WhatsApp Viral Copy Generator:** Generates a one-tap shareable WhatsApp group message tailored to the route, departure time, and driver vibe tags alongside the OpenGraph link (`/trip/:id`).
 
 ### D. Traveler Flow: Smart Search, Swipe Deck & Top-Down Seat Map (`/explore`)
 1.  Traveler inputs Pickup, Dropoff, Date (`Today`, `Tomorrow`, `Pick Date`), and Passenger Count (`1–4`), **or** types a natural-language query (e.g., *"Women-only ride from Kahawa Sukari to Westlands tomorrow at 7:30 AM"*) parsed via `Services.AI.parse_commute_query/1`.
 2.  **PostGIS Matching:** Finds `open` trips where pickup is within `1,500m` (`st_dwithin`) of `route_polyline`, dropoff is within `1,500m` further along the line (`st_line_locate_point`), and `available_seats >= seats_needed`.
-3.  **Swipe Deck (`SwipeCardHook`):** Displays verified driver badge, car details, fuel split, stage fee, and a crisp 1-line **AI Review & Vibe Summary** (`user.ai_review_summary`). Swipe Left (`swiped_left`) or Swipe Right (opens `SeatSelectorComponent`).
-4.  **Seat Map & Checkout:** Traveler taps `+` seat hotspots (or `Any Seat`) and taps `Confirm`. Stage fee (`traveler_stage_fee_kes * count`) is deducted in strict order:
+3.  **Swipe Deck (`SwipeCardHook`):** Displays verified driver badge, car details, display-only fuel share, rider matchmaking fee, and a crisp 1-line **AI Review & Vibe Summary** (`user.ai_review_summary`). Swipe Left (`swiped_left`) or Swipe Right (opens `SeatSelectorComponent`).
+4.  **Seat Map & Checkout:** Traveler taps `+` seat hotspots (or `Any Seat`) and taps `Confirm`. Rider matchmaking fee (`traveler_stage_fee_kes * count`) is deducted in strict order:
     1. `free_traveler_credits`
     2. `wallet_balance_kes`
     3. **M-Pesa STK Push** via Daraja API.
@@ -75,7 +77,7 @@
 
 ### E. Driver Acceptance & Oban Auto-Refund
 1.  Driver receives Web Push + SMS + live banner alert. Push is attempted only after feature detection; if `push_subscription` is `nil` or the push service returns `410 Gone`, `PushNotifyWorker` falls back to Africa's Talking SMS for **Match Request Received**, **Match Accepted** and **PIN Verified** (Section 10.4).
-2.  **Accept (`Transit.accept_booking/2`):** Deducts `driver_stage_fee_kes` (from `free_driver_credits`, `wallet_balance_kes`, or STK Push). Inside `Ecto.Multi` (`lock: "FOR UPDATE"`), verifies `selected_seats` are still open, removes them from `open_seat_positions`, decrements `available_seats`, generates a random 4-digit `meetup_pin`, sets `status = :accepted`, cancels the Oban timeout job, and unlocks real-time chat.
+2.  **Accept (`Transit.accept_booking/2`):** No driver acceptance fee in the target model (the non-refundable virtual-stage fee is collected at publish/activation instead). Inside `Ecto.Multi` (`lock: "FOR UPDATE"`), verifies `selected_seats` are still open, removes them from `open_seat_positions`, decrements `available_seats`, generates a random 4-digit `meetup_pin`, sets `status = :accepted`, cancels the Oban timeout job, and unlocks real-time chat.
 3.  **AI Meetup Landmark Tip:** Upon acceptance, an async task posts an AI-generated visual meetup landmark tip into the booking chat (e.g., *"Suggested meetup point: Rubis Petrol Station exit along Thika Superhighway"*).
 4.  **Decline or 15-Min Timeout (`Transit.decline_booking/2` & `ExpireBookingWorker`):** Sets `status = :declined` and **atomically refunds `traveler_fee_paid_kes` into `users.wallet_balance_kes`** (or restores promo credit) with a `WalletTransaction` audit record.
 
@@ -587,16 +589,20 @@ the app must survive a dropped socket without losing work.
 
 ### 10.7 Service Worker Caching & Offline Fallback
 
-*   **App shell cache:** precache `/`, `/offline.html`, the manifest, maskable
-    icons, fonts (`.woff2`) and hashed CSS/JS assets.
-*   **Strategies:** cache-first for static assets; network-first with cache
-    fallback for navigation; never intercept `/live`, `/phoenix`, WebSocket or
-    poll transports.
+*   **App shell cache:** a small public precache only: `/offline.html`, the
+    manifest and install icons. Root `/` is not precached because it can be
+    personalized. Fonts, app bundles and authenticated pages are fetched at
+    runtime. See Section 10.10.
+*   **Strategies:** cache-first for digested static assets and fonts/images;
+    network-first for unversioned entrypoints and navigation; never intercept
+    `/live`, `/phoenix`, WebSocket or poll transports.
 *   **Offline page:** navigation failures resolve to `/offline.html` with a
-    "Try again" action and no sensitive data.
-*   **Cache safety:** version the cache (`virtual-stage-vN`), activate cleans old
-    caches, and never cache API responses, booking data, PINs, Pochi numbers or
-    GPS coordinates. Service worker registration is skipped in development.
+    "Try again" action and no sensitive data. Authenticated navigation is never
+    written to CacheStorage.
+*   **Cache safety:** version the cache (`virtual-stage-v8`), activate cleans old
+    caches, and never cache API responses, booking data, PINs, Pochi numbers,
+    KYC/driver photos or GPS coordinates. The worker registers on localhost and
+    HTTPS; production installability requires HTTPS.
 *   **Updates:** a new service worker calls `skipWaiting()` + `clients.claim()`;
     beacons/pushes may wake the app and must not depend on a stale cached shell.
 
@@ -644,6 +650,64 @@ throttling and offline mode.
 
 ---
 
+### 10.10 Full-Feature PWA Optimization (Authoritative Reference: `PWA.md`)
+
+The PWA is the same Phoenix/LiveView application, not a reduced or separately
+built mobile product. It must expose the complete feature set online: sign-in,
+role selection, explore, seat map, stage-fee payment, booking, handshake PIN,
+Pochi reveal, chat, live GPS, driver verification, wallet, settings, admin and
+support. Device/network adaptations may remove decorative cost only; they must
+never hide a route, form, payment method, map, permission prompt or action.
+
+**Weight budget and loading**
+
+* The service-worker precache contains only the public shell (roughly <=150 KB):
+  `/offline.html`, the manifest and install icons. Never precache `/` (it can be
+  personalized), authenticated ride HTML, booking data, KYC images, driver
+  photos or GPS.
+* Only the regular Lufga weight is preloaded; other weights use
+  `font-display: swap`. Firebase and Google Maps stay behind dynamic `import()`
+  and load on first use only.
+* Digested CSS/JS is cache-first; unversioned `app.js`/`app.css` is
+  network-first so deploys are not pinned. Static image/font entries use a
+  1.2 MB per-response cache cap.
+
+**Environment hints (`assets/js/pwa_environment.js`)**
+
+| Attribute on `<html>` | Trigger | Effect |
+| :--- | :--- | :--- |
+| `data-network="slow"` / `data-save-data="true"` | Save-Data or `slow-2g`/`2g`/`3g` | Data-saver banner, hide `[data-pwa-heavy]` decorative blocks, remove blur |
+| `data-device="low-end"` | `deviceMemory <= 2` or `hardwareConcurrency <= 4` | Disable ping/spin/pulse, backdrop blur and heavy shadows |
+| `data-motion="reduced"` | `prefers-reduced-motion` | Collapse animation/transition durations |
+| `data-network="fast"` / `data-device="standard"` | Default | Full visual treatment |
+
+The adapter also lazy-loads below-the-fold images and listens for online/offline
+and connection changes. All functional flows must remain usable under every
+combination of these attributes; CI/manual QA must verify slow 3G and a 2 GB
+Android phone.
+
+**Service worker and privacy**
+
+* Cache version is `virtual-stage-v8`; bump it whenever the strategy or
+  precache list changes. Activation deletes older caches.
+* Navigation is network-first with `/offline.html` fallback. Authenticated pages
+  are never cached. `/live`, `/phoenix`, `/auth`, `/admin`, `/verifications`,
+  `/driver-photo` and `/api` are never intercepted or cached; responses with
+  `Set-Cookie` or `Cache-Control: no-store` are never stored.
+* Offline UI must not display cached PII, PINs, Pochi numbers or GPS data.
+* The install manifest must keep `scope: /`, `start_url: /`, standalone launch,
+  shortcuts, `launch_handler: navigate-existing` and `handle_links: preferred`.
+
+**Acceptance**
+
+Tests/manual QA must confirm: offline navigation serves `/offline.html`; slow
+3G does not block booking/PIN/chat/payment; low-end phone keeps all screens
+usable; reconnect clears the banner without losing form state; installed app
+opens standalone at `/`; `mix precommit` passes; `/`, `/offline.html`,
+`/manifest.json` and `/sw.js` return 200.
+
+---
+
 ## 11. Carbon & Impact Engine (Sustainability Telemetry & Feel-Good Gamification)
 
 Virtual Stage must prove its core promise with numbers: every completed shared
@@ -681,6 +745,8 @@ Rules:
 ### 11.2 Impact Calculation & Atomic Completion
 
 New context: **`VirtualStage.Impact`** (`lib/virtual_stage/impact/impact.ex`).
+
+**Completion trigger** — the target trigger is the **rider’s device geolocation matching the destination stage** while the booking is `in_transit`. Completion runs idempotently with the rider’s location update; a manual fallback is allowed when geolocation is denied or unavailable. The current demo uses a driver **Complete ride** button until the geofence trigger is built.
 
 **Segment distance** — when a booking transitions to `:completed`:
 1.  Primary source: PostGIS

@@ -18,7 +18,8 @@ defmodule VirtualStage.Billing.MpesaCheckoutRequest do
   schema "mpesa_checkout_requests" do
     belongs_to :user, VirtualStage.Accounts.User
     belongs_to :booking, VirtualStage.Transit.Booking
-    field :purpose, Ecto.Enum, values: [:wallet_topup, :traveler_fee, :driver_fee]
+    belongs_to :trip, VirtualStage.Transit.Trip
+    field :purpose, Ecto.Enum, values: [:wallet_topup, :traveler_fee, :driver_fee, :stage_fee]
     field :amount_kes, :decimal
     field :checkout_request_id, :string
     field :merchant_request_id, :string
@@ -37,6 +38,7 @@ defmodule VirtualStage.Billing.MpesaCheckoutRequest do
     |> cast(attrs, [
       :user_id,
       :booking_id,
+      :trip_id,
       :purpose,
       :amount_kes,
       :checkout_request_id,

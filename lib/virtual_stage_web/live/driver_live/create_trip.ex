@@ -1,7 +1,6 @@
 defmodule VirtualStageWeb.DriverLive.CreateTrip do
   @moduledoc """
-  Publish a "Virtual Bus Stop". Listing is free; the driver pays the stage fee
-  only when accepting a match.
+  Publish or edit a "Virtual Bus Stop".
 
   The AI safe-stage & fuel-split advisor runs asynchronously (`assign_async/3`)
   so route selection never waits on an external provider, and the WhatsApp copy
@@ -10,7 +9,8 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.{Accounts, RouteCatalog, Transit}
+  alias VirtualStage.{Accounts, Billing, Integrations, RouteCatalog, Transit}
+  alias VirtualStage.Transit.Trip
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   @seat_options [
@@ -20,18 +20,24 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     {"rear_left", "Rear left"}
   ]
 
-  def mount(_params, _session, socket) do
+  @editable_statuses [:pending_activation, :open, :full, :closed]
+
+  def mount(params, _session, socket) do
+    cond do
+      socket.assigns[:live_action] == :edit -> mount_edit(params, socket)
+      socket.assigns[:live_action] == :activate -> mount_activate(params, socket)
+      true -> mount_new(socket)
+    end
+  end
+
+  defp mount_new(socket) do
     user = socket.assigns.current_user
     vehicle = Transit.get_vehicle_for(user)
     ready? = Accounts.driver_ready?(user)
     origin = "Ruiru Stage"
     destination = "Afya Centre CBD"
     ai_enabled = VirtualStage.Services.AI.enabled?()
-
-    default_departure =
-      DateTime.add(DateTime.utc_now(), 18 * 3600, :second)
-      |> DateTime.add(3 * 3600, :second)
-      |> Calendar.strftime("%Y-%m-%dT%H:%M")
+    departure = default_departure()
 
     {:ok,
      socket
@@ -43,24 +49,126 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
      |> assign(:seat_options, @seat_options)
      |> assign(:origin, origin)
      |> assign(:destination, destination)
-     |> assign(:departure_time, default_departure)
-     |> assign(:fuel_share, 150)
+     |> assign(:departure_time, departure)
+     |> assign(:fuel_share, fuel_share_default(vehicle))
      |> assign(:open_seats, ["front_left", "rear_right", "rear_left"])
      |> assign(:women_only, false)
+     |> assign(:editing, false)
+     |> assign(:edit_trip_id, nil)
      |> assign(:created_trip, nil)
      |> assign(:share_copy, nil)
+     |> assign(:stage_fee, Billing.stage_fee())
+     |> assign(:wallet_balance, user.wallet_balance_kes)
+     |> assign(:driver_credits, user.free_driver_credits)
+     |> assign(
+       :payments_available?,
+       Integrations.payment_configured?() or
+         Application.get_env(:virtual_stage, :environment) == :test
+     )
+     |> assign(:stage_payment_pending?, false)
      |> assign(:error, nil)
      |> assign(:stages, RouteCatalog.stages())
-     |> assign_async(:advice, fn ->
-       case advise({origin, destination}, ai_enabled) do
-         {:ok, result} -> {:ok, %{advice: result}}
-         {:error, reason} -> {:error, reason}
-       end
-     end)}
+     |> assign_advice(origin, destination, ai_enabled)}
   end
 
-  def handle_info(:maybe_advise, socket) do
-    {:noreply, socket}
+  defp mount_activate(%{"id" => id}, socket) do
+    user = socket.assigns.current_user
+
+    case Transit.get_trip_for_driver(user, id) do
+      %Trip{status: :pending_activation} = trip ->
+        {:ok, fresh_socket} = mount_new(socket)
+        {:ok, assign(fresh_socket, :created_trip, Transit.get_public_trip!(trip.id))}
+
+      %Trip{status: :open} = trip ->
+        {:ok,
+         socket
+         |> put_flash(:info, "That stage is already active.")
+         |> push_navigate(to: "/driver/trips/#{trip.id}/edit")}
+
+      _ ->
+        {:ok,
+         socket
+         |> put_flash(:error, "That stage is not waiting for activation.")
+         |> push_navigate(to: "/driver")}
+    end
+  end
+
+  defp mount_edit(%{"id" => id}, socket) do
+    user = socket.assigns.current_user
+    vehicle = Transit.get_vehicle_for(user)
+    ready? = Accounts.driver_ready?(user)
+    ai_enabled = VirtualStage.Services.AI.enabled?()
+
+    case Transit.get_trip_for_driver(user, id) do
+      %Trip{} = trip when trip.status in @editable_statuses ->
+        origin = trip.origin_name
+        destination = trip.destination_name
+
+        departure =
+          trip.departure_time
+          |> DateTime.add(3 * 3600, :second)
+          |> Calendar.strftime("%Y-%m-%dT%H:%M")
+
+        {:ok,
+         socket
+         |> assign(:page_title, "Edit stage")
+         |> assign(:user, user)
+         |> assign(:ai_enabled, ai_enabled)
+         |> assign(:vehicle, vehicle)
+         |> assign(:ready?, ready?)
+         |> assign(:seat_options, @seat_options)
+         |> assign(:origin, origin)
+         |> assign(:destination, destination)
+         |> assign(:departure_time, departure)
+         |> assign(:fuel_share, trip.fuel_share_price_kes)
+         |> assign(:open_seats, trip.open_seat_positions)
+         |> assign(:women_only, trip.women_only)
+         |> assign(:editing, true)
+         |> assign(:edit_trip_id, trip.id)
+         |> assign(:created_trip, nil)
+         |> assign(:share_copy, nil)
+         |> assign(:stage_fee, Billing.stage_fee())
+         |> assign(:wallet_balance, user.wallet_balance_kes)
+         |> assign(:driver_credits, user.free_driver_credits)
+         |> assign(:payments_available?, true)
+         |> assign(:stage_payment_pending?, false)
+         |> assign(:error, nil)
+         |> assign(:stages, RouteCatalog.stages())
+         |> assign_advice(origin, destination, ai_enabled)}
+
+      _ ->
+        {:ok,
+         socket
+         |> put_flash(:error, "That stage cannot be edited.")
+         |> push_navigate(to: "/driver")}
+    end
+  end
+
+  defp mount_edit(_params, socket) do
+    {:ok, socket |> put_flash(:error, "Stage not found.") |> push_navigate(to: "/driver")}
+  end
+
+  defp assign_advice(socket, origin, destination, ai_enabled) do
+    assign_async(socket, :advice, fn ->
+      case advise({origin, destination}, ai_enabled) do
+        {:ok, result} -> {:ok, %{advice: result}}
+        {:error, reason} -> {:error, reason}
+      end
+    end)
+  end
+
+  def handle_info(:maybe_advise, socket), do: {:noreply, socket}
+
+  def handle_info({:trip_activated, trip}, socket) do
+    if socket.assigns.created_trip && socket.assigns.created_trip.id == trip.id do
+      {:noreply,
+       socket
+       |> assign(:created_trip, Transit.get_public_trip!(trip.id))
+       |> assign(:stage_payment_pending?, false)
+       |> put_flash(:info, "Stage activated. It is now in the matching pool.")}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_event("update_route", params, socket) do
@@ -76,12 +184,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         |> assign(:origin, origin)
         |> assign(:destination, destination)
         |> assign(:error, nil)
-        |> assign_async(:advice, fn ->
-          case advise({origin, destination}, ai_enabled) do
-            {:ok, result} -> {:ok, %{advice: result}}
-            {:error, reason} -> {:error, reason}
-          end
-        end)
+        |> assign_advice(origin, destination, ai_enabled)
 
       {:noreply, socket}
     end
@@ -103,49 +206,19 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
   end
 
   def handle_event("create_trip", params, socket) do
-    fuel_share = Map.get(params, "fuel_share", "150")
-    departure = Map.get(params, "departure_time", socket.assigns.departure_time)
-
-    attrs = %{
-      vehicle_id: socket.assigns.vehicle && socket.assigns.vehicle.id,
-      origin_name: socket.assigns.origin,
-      origin_point: stage_point(socket.assigns.origin),
-      destination_name: socket.assigns.destination,
-      destination_point: stage_point(socket.assigns.destination),
-      departure_time: parse_departure(departure),
-      fuel_share_price_kes: fuel_share,
-      open_seat_positions: socket.assigns.open_seats,
-      women_only: socket.assigns.women_only
-    }
-
-    case Transit.create_trip(socket.assigns.user, attrs) do
+    case Transit.create_trip(socket.assigns.user, stage_attrs(socket, params)) do
       {:ok, trip} ->
         trip = Transit.get_public_trip!(trip.id)
-
-        copy =
-          VirtualStage.Services.AI.generate_whatsapp_copy(%{
-            origin_name: trip.origin_name,
-            destination_name: trip.destination_name,
-            departure_time: VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time),
-            seats: length(trip.open_seat_positions),
-            fuel_share_price_kes: trip.fuel_share_price_kes,
-            driver_name: socket.assigns.user.full_name,
-            car: "#{trip.vehicle.color} #{trip.vehicle.make_model}",
-            vibe_tags: socket.assigns.user.vibe_tags,
-            link: url(~p"/trip/#{trip.id}")
-          })
-
-        share_copy =
-          case copy do
-            {:ok, %{"whatsapp_message" => message}} -> message
-            _ -> "Seats open on my stage: #{url(~p"/trip/#{trip.id}")}"
-          end
+        share_copy = share_copy(trip, socket.assigns.user)
 
         {:noreply,
          socket
          |> assign(:created_trip, trip)
          |> assign(:share_copy, share_copy)
-         |> put_flash(:info, "Virtual stage published. Share it with your route.")}
+         |> put_flash(
+           :info,
+           "Stage saved. Pay the non-refundable virtual-stage fee to activate it."
+         )}
 
       {:error, :kyc_required} ->
         {:noreply, put_flash(socket, :error, "Verify your identity before listing a stage.")}
@@ -162,8 +235,136 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     end
   end
 
+  def handle_event("update_stage", params, socket) do
+    case Transit.update_stage(
+           socket.assigns.user,
+           socket.assigns.edit_trip_id,
+           stage_attrs(socket, params)
+         ) do
+      {:ok, _trip} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Stage updated.")
+         |> push_navigate(to: "/driver")}
+
+      {:error, {:changeset, %Ecto.Changeset{} = changeset}} ->
+        {:noreply, assign(socket, :error, error_text(changeset))}
+
+      {:error, :has_bookings} ->
+        {:noreply,
+         assign(
+           socket,
+           :error,
+           "This stage has riders waiting or on board, so it cannot be edited."
+         )}
+
+      {:error, :invalid_status} ->
+        {:noreply, assign(socket, :error, "This stage can no longer be edited.")}
+
+      {:error, :not_found} ->
+        {:noreply,
+         socket |> put_flash(:error, "Stage not found.") |> push_navigate(to: "/driver")}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, :error, "Could not update the stage: #{inspect(reason)}")}
+    end
+  end
+
+  def handle_event("activate_stage", %{"source" => source}, socket) do
+    trip = socket.assigns.created_trip
+
+    if is_nil(trip) do
+      {:noreply, socket}
+    else
+      case Transit.activate_trip(socket.assigns.user, trip.id, source) do
+        {:ok, {:active, active_trip}} ->
+          {:noreply,
+           socket
+           |> assign(:created_trip, Transit.get_public_trip!(active_trip.id))
+           |> assign(:stage_payment_pending?, false)
+           |> put_flash(:info, "Stage activated. It is now in the matching pool.")}
+
+        {:ok, {:pending_payment, pending_trip, _checkout}} ->
+          {:noreply,
+           socket
+           |> assign(:created_trip, Transit.get_public_trip!(pending_trip.id))
+           |> assign(:stage_payment_pending?, true)
+           |> put_flash(:info, "STK push sent. Enter your M-Pesa PIN to activate the stage.")}
+
+        {:error, :insufficient_credits} ->
+          {:noreply,
+           put_flash(
+             socket,
+             :error,
+             "No driver credit available. Pay from your wallet or M-Pesa."
+           )}
+
+        {:error, :insufficient_funds} ->
+          {:noreply,
+           put_flash(
+             socket,
+             :error,
+             "Your wallet does not cover the stage fee. Top up or use M-Pesa."
+           )}
+
+        {:error, :payments_not_configured} ->
+          {:noreply,
+           put_flash(
+             socket,
+             :error,
+             "M-Pesa is not configured on this deployment. Use a driver credit or wallet."
+           )}
+
+        {:error, reason} ->
+          {:noreply,
+           put_flash(socket, :error, "Could not activate the stage: #{inspect(reason)}")}
+      end
+    end
+  end
+
   def handle_event("goto", %{"screen" => screen}, socket) do
     {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  end
+
+  defp stage_attrs(socket, params) do
+    %{
+      vehicle_id: socket.assigns.vehicle && socket.assigns.vehicle.id,
+      origin_name: socket.assigns.origin,
+      origin_point: stage_point(socket.assigns.origin),
+      destination_name: socket.assigns.destination,
+      destination_point: stage_point(socket.assigns.destination),
+      departure_time:
+        parse_departure(Map.get(params, "departure_time", socket.assigns.departure_time)),
+      fuel_share_price_kes: Map.get(params, "fuel_share", socket.assigns.fuel_share),
+      open_seat_positions: socket.assigns.open_seats,
+      women_only: socket.assigns.women_only
+    }
+  end
+
+  defp share_copy(trip, user) do
+    copy =
+      VirtualStage.Services.AI.generate_whatsapp_copy(%{
+        origin_name: trip.origin_name,
+        destination_name: trip.destination_name,
+        departure_time: VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time),
+        seats: length(trip.open_seat_positions),
+        fuel_share_price_kes: trip.fuel_share_price_kes,
+        driver_name: user.full_name,
+        car: "#{trip.vehicle.color} #{trip.vehicle.make_model}",
+        vibe_tags: user.vibe_tags,
+        link: url(~p"/trip/#{trip.id}")
+      })
+
+    case copy do
+      {:ok, %{"whatsapp_message" => message}} -> message
+      _ -> "Seats open on my stage: #{url(~p"/trip/#{trip.id}")}"
+    end
+  end
+
+  defp default_departure do
+    DateTime.add(DateTime.utc_now(), 18 * 3600, :second)
+    |> DateTime.add(3 * 3600, :second)
+    |> Calendar.strftime("%Y-%m-%dT%H:%M")
   end
 
   defp nav_path("drive", _), do: "/driver"
@@ -185,6 +386,13 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
       enabled: ai_enabled
     )
   end
+
+  defp fuel_share_default(%{default_fuel_share_kes: %Decimal{} = value}) do
+    Decimal.to_integer(value)
+  end
+
+  defp fuel_share_default(%{default_fuel_share_kes: value}) when is_number(value), do: value
+  defp fuel_share_default(_vehicle), do: 150
 
   defp stage_point(name) do
     name
@@ -216,10 +424,12 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">Driver</p>
+
             <h1 class="mt-1 font-display text-2xl leading-tight font-extrabold">
-              Open a virtual stage
+              {if @editing, do: "Edit virtual stage", else: "Open a virtual stage"}
             </h1>
           </div>
+
           <.link
             navigate="/driver"
             class="rounded-full bg-white/20 px-3 py-2 text-xs font-semibold"
@@ -227,8 +437,11 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
             Dashboard
           </.link>
         </div>
+
         <p class="mt-2 text-sm text-white/80">
-          Listing is free. You pay the KES stage fee only when you accept a match.
+          {if @editing,
+            do: "Change the route, departure, seats, women-only setting or fuel share.",
+            else: "Choose the route, departure, seats and fuel share. Publish when ready."}
         </p>
       </div>
 
@@ -237,10 +450,12 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
           <p class="flex items-center gap-2 font-display text-base font-bold text-amber-800">
             <.icon name="hero-shield-check" class="size-5" /> Driver setup not complete
           </p>
+
           <p class="mt-1 text-sm text-amber-800/80">
             A verified selfie, a vehicle and a Lipa na Pochi number are required
             before you can publish a stage.
           </p>
+
           <.link
             navigate="/onboarding"
             class="mt-3 inline-flex min-h-11 items-center rounded-full bg-amber-800 px-4 text-sm font-semibold text-white"
@@ -250,41 +465,130 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
         </div>
 
         <div :if={@created_trip} class="space-y-4">
-          <div class="rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200">
-            <p class="flex items-center gap-2 font-display text-base font-bold text-emerald-700">
-              <.icon name="hero-check-badge" class="size-5" /> Stage is live
-            </p>
-            <p class="mt-1 text-sm text-emerald-800/80">
-              {@created_trip.origin_name} → {@created_trip.destination_name} · {VirtualStageWeb.ViewModels.time_hhmm(
-                @created_trip.departure_time
-              )}
-            </p>
-          </div>
+          <%= if @created_trip.status == :pending_activation do %>
+            <div class="rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200">
+              <p class="flex items-center gap-2 font-display text-base font-bold text-amber-900">
+                <.icon name="hero-bolt" class="size-5" /> Stage saved - activate to go live
+              </p>
 
-          <div class="rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100">
-            <p class="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-brand-cyan-deep uppercase">
-              <.icon name="hero-sparkles" class="size-4" /> AI WhatsApp copy
-            </p>
-            <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-brand-slate">
-              {@share_copy}
-            </p>
-            <div class="mt-3 flex gap-2">
-              <a
-                href={"https://wa.me/?text=#{URI.encode_www_form(@share_copy)}"}
-                target="_blank"
-                rel="noopener"
-                class="min-h-11 flex-1 rounded-full bg-emerald-600 py-2.5 text-center text-sm font-semibold text-white"
-              >
-                Share on WhatsApp
-              </a>
-              <a
-                href={~p"/trip/#{@created_trip.id}"}
-                class="min-h-11 flex-1 rounded-full bg-white py-2.5 text-center text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
-              >
-                Preview
-              </a>
+              <p class="mt-1 text-sm text-amber-900/80">
+                {@created_trip.origin_name} -> {@created_trip.destination_name} - {VirtualStageWeb.ViewModels.time_hhmm(
+                  @created_trip.departure_time
+                )}
+              </p>
+
+              <div class="mt-4 rounded-2xl bg-white p-4 ring-1 ring-amber-200">
+                <p class="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
+                  Non-refundable virtual-stage fee
+                </p>
+
+                <p class="mt-1 font-display text-2xl font-extrabold text-brand-slate">
+                  KES {VirtualStageWeb.ViewModels.money(@stage_fee)}
+                </p>
+
+                <p class="mt-1 text-[11px] text-muted">
+                  The stage is not matchable until this fee is settled. Fuel share is separately paid to your Pochi.
+                </p>
+
+                <div
+                  :if={@stage_payment_pending?}
+                  class="mt-4 rounded-2xl bg-brand-cyan-soft p-3 text-xs font-semibold text-brand-cyan-deep"
+                >
+                  STK push sent. Enter your M-Pesa PIN to activate the stage; this page updates automatically.
+                </div>
+
+                <div :if={!@stage_payment_pending?} class="mt-4 space-y-2">
+                  <button
+                    :if={@driver_credits > 0}
+                    type="button"
+                    id="activate-stage-credit"
+                    phx-click="activate_stage"
+                    phx-value-source="free_credit"
+                    phx-disable-with="Activating..."
+                    class="min-h-11 w-full rounded-full bg-brand-slate px-4 text-sm font-bold text-white"
+                  >
+                    Use 1 driver credit
+                  </button>
+
+                  <button
+                    :if={Decimal.compare(@wallet_balance, @stage_fee) != :lt}
+                    type="button"
+                    id="activate-stage-wallet"
+                    phx-click="activate_stage"
+                    phx-value-source="wallet"
+                    phx-disable-with="Activating..."
+                    class="min-h-11 w-full rounded-full bg-brand-cyan px-4 text-sm font-bold text-white"
+                  >
+                    Pay KES {VirtualStageWeb.ViewModels.money(@stage_fee)} from wallet
+                  </button>
+
+                  <button
+                    :if={@payments_available?}
+                    type="button"
+                    id="activate-stage-mpesa"
+                    phx-click="activate_stage"
+                    phx-value-source="mpesa"
+                    phx-disable-with="Sending STK..."
+                    class="min-h-11 w-full rounded-full bg-white px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
+                  >
+                    Pay with M-Pesa
+                  </button>
+                </div>
+
+                <p
+                  :if={
+                    !@stage_payment_pending? && @driver_credits == 0 &&
+                      Decimal.compare(@wallet_balance, @stage_fee) == :lt && !@payments_available?
+                  }
+                  class="mt-3 text-xs font-semibold text-rose-600"
+                >
+                  No payment method is available.
+                  <.link navigate="/wallet" class="underline underline-offset-2">Top up your wallet</.link>
+                  or ask an admin to configure M-Pesa.
+                </p>
+              </div>
             </div>
-          </div>
+          <% else %>
+            <div class="rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200">
+              <p class="flex items-center gap-2 font-display text-base font-bold text-emerald-700">
+                <.icon name="hero-check-badge" class="size-5" /> Stage is live
+              </p>
+
+              <p class="mt-1 text-sm text-emerald-800/80">
+                {@created_trip.origin_name} -> {@created_trip.destination_name} - {VirtualStageWeb.ViewModels.time_hhmm(
+                  @created_trip.departure_time
+                )}
+              </p>
+            </div>
+
+            <div class="rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100">
+              <p class="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-brand-cyan-deep uppercase">
+                <.icon name="hero-sparkles" class="size-4" /> AI WhatsApp copy
+              </p>
+
+              <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-brand-slate">
+                {@share_copy}
+              </p>
+
+              <div class="mt-3 flex gap-2">
+                <a
+                  href={"https://wa.me/?text=#{URI.encode_www_form(@share_copy)}"}
+                  target="_blank"
+                  rel="noopener"
+                  class="min-h-11 flex-1 rounded-full bg-emerald-600 py-2.5 text-center text-sm font-semibold text-white"
+                >
+                  Share on WhatsApp
+                </a>
+
+                <a
+                  href={~p"/trip/#{@created_trip.id}"}
+                  class="min-h-11 flex-1 rounded-full bg-white py-2.5 text-center text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
+                >
+                  Preview
+                </a>
+              </div>
+            </div>
+          <% end %>
 
           <.link
             navigate="/driver"
@@ -294,7 +598,12 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
           </.link>
         </div>
 
-        <form :if={!@created_trip} id="trip-form" phx-submit="create_trip" class="space-y-4">
+        <form
+          :if={!@created_trip}
+          id="trip-form"
+          phx-submit={if @editing, do: "update_stage", else: "create_trip"}
+          class="space-y-4"
+        >
           <div id="route-fields" phx-change="update_route">
             <div class="grid grid-cols-2 gap-2">
               <label class="block">
@@ -308,6 +617,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                   </option>
                 </select>
               </label>
+
               <label class="block">
                 <span class="mb-1.5 block text-xs font-semibold text-brand-slate">To</span>
                 <select
@@ -333,11 +643,13 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                 <p class="flex items-center gap-1.5 font-semibold text-brand-cyan-deep">
                   <.icon name="hero-sparkles" class="size-3.5" /> AI fuel advisor
                 </p>
+
                 <p class="mt-1">
-                  Suggested split: KES {@advice.result["recommended_fuel_min_kes"]} – {@advice.result[
+                  Suggested split: KES {@advice.result["recommended_fuel_min_kes"]} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ {@advice.result[
                     "recommended_fuel_max_kes"
                   ]} per seat
                 </p>
+
                 <div class="mt-2 flex flex-wrap gap-1.5">
                   <span
                     :for={landmark <- @advice.result["safe_landmarks"]}
@@ -361,6 +673,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                 required
               />
             </label>
+
             <label class="block">
               <span class="mb-1.5 block text-xs font-semibold text-brand-slate">Fuel per seat (KES)</span>
               <input
@@ -377,6 +690,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
           <div>
             <p class="mb-2 text-xs font-semibold text-brand-slate">Open seat positions (RHD)</p>
+
             <div class="grid grid-cols-2 gap-2">
               <button
                 :for={{value, label} <- @seat_options}
@@ -417,14 +731,13 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
           <button
             type="submit"
-            phx-disable-with="Publishing…"
+            phx-disable-with="PublishingÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦"
             class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
           >
             Publish virtual stage
           </button>
         </form>
       </div>
-
       <PC.bottom_nav active={:create} role={@role} />
     </div>
     """

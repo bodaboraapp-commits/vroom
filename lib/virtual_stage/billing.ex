@@ -13,6 +13,7 @@ defmodule VirtualStage.Billing do
   alias VirtualStage.Accounts.User
   alias VirtualStage.Billing.{MpesaCheckoutRequest, PlatformSetting, WalletTransaction}
   alias VirtualStage.Services
+  alias VirtualStage.Transit.Trip
 
   ## Platform settings
 
@@ -45,6 +46,8 @@ defmodule VirtualStage.Billing do
   def driver_fee do
     get_settings().driver_stage_fee_kes
   end
+
+  def stage_fee, do: driver_fee()
 
   ## Charging (always executed inside a Repo.transaction/Ecto.Multi)
 
@@ -339,6 +342,52 @@ defmodule VirtualStage.Billing do
     end
   end
 
+  @doc """
+  Starts the non-refundable virtual-stage fee checkout for a published stage.
+  The stage remains `pending_activation` until the callback activates it.
+  """
+  def create_stage_fee_checkout(%User{} = user, %Trip{} = trip, phone \\ nil) do
+    phone = if is_binary(phone) and String.trim(phone) != "", do: phone, else: user.phone_number
+    account_ref = "VS-STAGE-" <> String.slice(trip.id, 0, 8)
+
+    case Services.Payments.stk_push(
+           phone,
+           stage_fee(),
+           account_ref,
+           "Vroom virtual stage fee"
+         ) do
+      {:ok, %{checkout_request_id: checkout_id} = checkout} ->
+        Logger.info(
+          "[M-PESA] stage STK accepted for #{mask_phone(phone)} on trip #{trip.id} (checkout #{checkout_id})"
+        )
+
+        %MpesaCheckoutRequest{}
+        |> MpesaCheckoutRequest.changeset(%{
+          user_id: user.id,
+          trip_id: trip.id,
+          purpose: :stage_fee,
+          amount_kes: stage_fee(),
+          checkout_request_id: checkout_id,
+          merchant_request_id: checkout[:merchant_request_id],
+          response_payload: Map.get(checkout, :response_payload),
+          initiated_at: DateTime.utc_now()
+        })
+        |> Repo.insert()
+        |> case do
+          {:ok, request} -> {:ok, request}
+          {:error, changeset} -> {:error, changeset}
+        end
+
+      {:error, reason} ->
+        Logger.error(
+          "[M-PESA] stage STK failed for #{mask_phone(phone)} on trip #{trip.id}: #{inspect(reason)}"
+        )
+
+        record_failed_checkout(user.id, :stage_fee, stage_fee(), nil, reason)
+        {:error, reason}
+    end
+  end
+
   defp traveler_phone(%{traveler: %{phone_number: phone}}, _user)
        when is_binary(phone) and phone != "",
        do: phone
@@ -386,6 +435,9 @@ defmodule VirtualStage.Billing do
 
                 {:topup, request}
 
+              :stage_fee ->
+                {:trip_stage_fee, request}
+
               purpose when purpose in [:traveler_fee, :driver_fee] ->
                 {:stage_fee, request}
             end
@@ -402,6 +454,21 @@ defmodule VirtualStage.Billing do
 
       {:ok, {:failed, request}} ->
         {:error, {:checkout_failed, request}}
+
+      {:ok, {:trip_stage_fee, request}} ->
+        case VirtualStage.Transit.activate_stk_trip(request.trip_id, request.amount_kes) do
+          {:ok, trip} ->
+            {:ok,
+             %{
+               request: request,
+               purpose: :stage_fee,
+               trip: trip,
+               already_processed: false
+             }}
+
+          {:error, reason} ->
+            {:error, reason}
+        end
 
       {:ok, {:stage_fee, request}} ->
         # Move the booking forward now that the platform fee has been received.

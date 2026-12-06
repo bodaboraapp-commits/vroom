@@ -1,9 +1,9 @@
 # Vroom
 
-A mobile-first **Progressive Web App for Kenyan commuter carpooling** — "Tinder
+A mobile-first **Progressive Web App for Kenyan commuter carpooling** ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â "Tinder
 for public transit". Drivers publish scheduled trips along fixed corridors with
 selectable seats; travelers swipe through verified matches, pick their exact seat
-on a right-hand-drive seat map, and pay a fixed **Vroom Fee**. Fuel money
+on a right-hand-drive seat map, and pay a fixed **rider matchmaking fee**; drivers pay a **non-refundable virtual-stage fee per trip**. Fuel money
 never touches the platform: after a physical meetup and a 4-digit handshake PIN,
 the traveler pays the driver directly with **Lipa na Pochi**.
 
@@ -18,7 +18,7 @@ with deterministic local fallbacks).
   corridor stages, with an offline `RouteCatalog` fallback for Google Directions.
 * Seat-level concurrency: `Ecto.Multi` + `FOR UPDATE` locking, per-seat state,
   15-minute Oban expiry with atomic wallet/promo refunds.
-* Zero-escrow payments: strict fee funding order (free credit → wallet → M-Pesa
+* Zero-escrow payments: strict fee funding order (free credit ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ wallet ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ M-Pesa
   STK), idempotent Daraja webhooks, append-only wallet ledger.
 * 4-digit handshake PIN gates the Lipa na Pochi reveal and live GPS tracking.
 * AI anti-bypass chat guard, safe-stage/fuel advisor, NL commute parser, viral
@@ -91,16 +91,20 @@ Demo accounts (in demo mode the OTP is also shown on the login screen; otherwise
 
 ## Progressive Web App
 
-* `/manifest.json` (installable, `start_url: /`, 192/512 icons, shortcuts) and
-  `/sw.js` (network-first shell, offline fallback, push + notification click) are
-  served as static assets.
-* `app.js` registers the service worker on localhost and HTTPS, and exposes an
-  install pill via the `PwaInstall` hook (browser prompt on Chrome/Edge, Share →
-  Add to Home Screen hint on iOS).
-* `/offline.html` is a branded offline shell; VAPID keys enable web push match
-  alerts for installed apps.
-* Installability requires HTTPS in production (`localhost` is allowed during
-  development).
+The PWA wraps the **full-feature web app** in a lightweight installable shell;
+it is not a reduced mobile product. Optimizations only remove network and paint
+cost on slow connections and low-spec phones. See [`PWA.md`](PWA.md) for the
+normative policy.
+
+* `/manifest.json` is installable (`start_url: /`, 192/512/maskable icons,
+  shortcuts, standalone launch) and `/sw.js` handles the public shell, offline
+  fallback and push notifications.
+* `app.js` registers the service worker on localhost and HTTPS; `PwaInstall`
+  exposes the install prompt on Chrome/Edge and the Share -> Add to Home Screen
+  hint on iOS.
+* `/offline.html` is a branded, no-PII offline shell.
+* Low-network/low-spec hints are applied by `pwa_environment.js` and never hide
+  a booking, PIN, chat, KYC or payment action.
 
 ## Tests
 
@@ -116,22 +120,23 @@ driver dashboard.
 
 ## Production deploy
 
-* [`Dockerfile`](Dockerfile) + [`docs/DEPLOY_DOCKER.md`](docs/DEPLOY_DOCKER.md) —
+* [`Dockerfile`](Dockerfile) + [`docs/DEPLOY_DOCKER.md`](docs/DEPLOY_DOCKER.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â
   multi-stage release image, automatic migrations, `/health` probe, PWA notes.
-* [`.env.example`](.env.example) — every required secret/provider variable.
-* [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) — shared-host deployment.
+* [`.env.example`](.env.example) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â every required secret/provider variable.
+* [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â shared-host deployment.
 
 ## Documentation
 
-* [`docs/DEV_SETUP.md`](docs/DEV_SETUP.md) — portable PostgreSQL + PostGIS, dev
+* [`docs/DEV_SETUP.md`](docs/DEV_SETUP.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â portable PostgreSQL + PostGIS, dev
   providers, demo accounts, troubleshooting.
-* [`docs/ROADMAP.md`](docs/ROADMAP.md) — module map, booking/KYC state machines,
+* [`docs/ROADMAP.md`](docs/ROADMAP.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â module map, booking/KYC state machines,
   AI feature table, MVP and incremental delivery plan.
-* [`docs/DEPLOY_DOCKER.md`](docs/DEPLOY_DOCKER.md) — production container,
+* [`docs/DEPLOY_DOCKER.md`](docs/DEPLOY_DOCKER.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â production container,
   migrations, health probe and PWA hosting notes.
-* [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) — GitHub → cPanel pull and
+* [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â GitHub ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ cPanel pull and
   Elixir host deployment.
-* [`PROJECT_SPEC-v2.md`](PROJECT_SPEC-v2.md) — product + engineering spec.
+* [`PWA.md`](PWA.md) - full-feature PWA policy, low-network and low-spec rules.
+* [`PROJECT_SPEC-v2.md`](PROJECT_SPEC-v2.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â product + engineering spec.
 
 ## Repository layout
 
