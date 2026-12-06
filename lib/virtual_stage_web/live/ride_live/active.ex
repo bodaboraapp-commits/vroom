@@ -461,7 +461,7 @@ defmodule VirtualStageWeb.RideLive.Active do
                            0
                          ),
                          :rated?,
-                         false
+                         VirtualStage.Transit.reviewed_booking?(booking.id, user.id)
                        ),
                        :rating_error,
                        nil
@@ -1836,26 +1836,6 @@ defmodule VirtualStageWeb.RideLive.Active do
               Submit rating
             </button>
           </form>
-        </div>
-
-        <div
-          :if={@booking.status == :completed && @rated?}
-          class="mt-4 rounded-3xl bg-emerald-50 p-4 ring-1 ring-emerald-200"
-        >
-          <p class="font-display text-sm font-bold text-emerald-900">Thanks for your rating!</p>
-
-          <PC.star_rating
-            rating={@submitted_rating || 0}
-            interactive={false}
-            id="submitted-rating"
-            class="mt-3"
-          />
-          <p
-            :if={@submitted_comment not in [nil, ""]}
-            class="mt-2 text-center text-xs text-emerald-800"
-          >
-            {@submitted_comment}
-          </p>
         </div>
 
         <div :if={@booking.status in [:accepted, :in_transit, :completed]} class="mt-6">

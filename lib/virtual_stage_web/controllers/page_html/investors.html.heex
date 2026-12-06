@@ -6,14 +6,14 @@
     >
       Skip to content
     </a>
-    
+
     <header class="sticky top-0 z-50 border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
       <div class="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <a href="/" class="flex items-center gap-2.5" aria-label="Vroom home">
           <PreviewComponents.brand_mark class="size-9" />
           <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-brand-slate" />
         </a>
-        
+
         <nav class="hidden items-center gap-6 md:flex" aria-label="Investor sections">
           <a
             href="#problem"
@@ -21,28 +21,28 @@
           >
             Problem
           </a>
-          
+
           <a
             href="#product"
             class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
           >
             Product
           </a>
-          
+
           <a
             href="#charts"
             class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
           >
             Data
           </a>
-          
+
           <a
             href="#economics"
             class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
           >
             Economics
           </a>
-          
+
           <a
             href="#roadmap"
             class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
@@ -50,7 +50,7 @@
             Roadmap
           </a>
         </nav>
-        
+
         <div class="flex items-center gap-2">
           <a
             href="/"
@@ -58,7 +58,7 @@
           >
             Back to Vroom
           </a>
-          
+
           <a
             href={@dashboard_path || "/login"}
             class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-slate px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
@@ -69,7 +69,7 @@
         </div>
       </div>
     </header>
-    
+
     <main id="main">
       <%!-- ============================== HERO ============================== --%>
       <section class="relative overflow-hidden bg-callout-navy text-white">
@@ -78,31 +78,31 @@
           aria-hidden="true"
         >
         </div>
-        
+
         <div
           class="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-white/10 blur-3xl"
           aria-hidden="true"
         >
         </div>
-        
+
         <div class="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pt-14 pb-16 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:px-8 lg:pt-20 lg:pb-24">
           <div class="max-w-2xl">
             <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20">
               <.icon name="hero-map-pin" class="size-3.5" /> Investor briefing · Nairobi, Kenya
             </p>
-            
+
             <h1 class="mt-5 font-display text-[2.65rem] leading-[1.02] font-extrabold tracking-tight text-white sm:text-6xl lg:text-[4.25rem]">
               The commuter network Nairobi already uses.
               <span class="text-brand-cyan">Now matched, verified and measurable.</span>
             </h1>
-            
+
             <p class="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
               Vroom makes the daily commute easier to trust. Riders book a real
               seat with an ID-checked driver, meet with a simple 4-digit code and
               pay the driver directly. Vroom earns one small flat fee — never a
               cut of the fuel.
             </p>
-            
+
             <div class="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
               <a
                 href={"mailto:" <> @support_email <> "?subject=Vroom%20investor%20deck"}
@@ -110,7 +110,7 @@
               >
                 Request the investor deck <.icon name="hero-paper-airplane" class="size-4" />
               </a>
-              
+
               <a
                 href="/preview"
                 class="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-white/10 px-6 font-display text-base font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/20 active:scale-[0.98]"
@@ -118,74 +118,74 @@
                 <span class="size-2 rounded-full bg-emerald-400"></span> Try the live product
               </a>
             </div>
-            
+
             <p class="mt-5 text-xs font-medium text-white/55">
               Pre-seed conversation · Built by WanCom Engineering Sol
             </p>
           </div>
-          
+
           <div class="rounded-[28px] border border-white/15 bg-white/[0.07] p-6 shadow-2xl backdrop-blur-md">
             <div class="flex items-center justify-between gap-3">
               <p class="font-display text-sm font-bold text-white">Investment highlights</p>
-              
+
               <span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/25">
                 Live product
               </span>
             </div>
-            
+
             <dl class="mt-5 grid grid-cols-2 gap-3">
               <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
                 <dt class="text-[11px] font-semibold tracking-wide text-white/55 uppercase">
                   Stages live
                 </dt>
-                
+
                 <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
                   {@stats.stages}
                 </dd>
               </div>
-              
+
               <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
                 <dt class="text-[11px] font-semibold tracking-wide text-white/55 uppercase">
                   Routes
                 </dt>
-                
+
                 <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
                   {@stats.corridors}
                 </dd>
               </div>
-              
+
               <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
                 <dt class="text-[11px] font-semibold tracking-wide text-white/55 uppercase">
                   Pickup range
                 </dt>
-                
+
                 <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
                   {@stats.radius}
                 </dd>
               </div>
-              
+
               <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
                 <dt class="text-[11px] font-semibold tracking-wide text-white/55 uppercase">
                   Reply time
                 </dt>
-                
+
                 <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
                   {@stats.driver_window}
                 </dd>
               </div>
             </dl>
-            
+
             <ul class="mt-5 space-y-3 border-t border-white/10 pt-5 text-sm text-white/75">
               <li class="flex items-start gap-2.5">
                 <.icon name="hero-check-badge" class="mt-0.5 size-4 shrink-0 text-brand-cyan" />
                 The full journey is live: sign-up, ID checks, seat booking, meet-up code, wallet and driver tools.
               </li>
-              
+
               <li class="flex items-start gap-2.5">
                 <.icon name="hero-check-badge" class="mt-0.5 size-4 shrink-0 text-brand-cyan" />
                 Drivers are paid directly — Vroom never holds fuel money.
               </li>
-              
+
               <li class="flex items-start gap-2.5">
                 <.icon name="hero-check-badge" class="mt-0.5 size-4 shrink-0 text-brand-cyan" />
                 Installs from the browser, opens offline and sends SMS when app alerts fail.
@@ -194,17 +194,17 @@
           </div>
         </div>
       </section>
-       <%!-- ============================== PROBLEM ============================== --%>
+      <%!-- ============================== PROBLEM ============================== --%>
       <section id="problem" class="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div class="max-w-3xl">
           <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
             The opportunity
           </p>
-          
+
           <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             Nairobi moves on stages, not schedules.
           </h2>
-          
+
           <p class="mt-4 text-base leading-relaxed text-slate-600">
             Millions of commuter trips a day still start at a roadside stage and
             end in a cash negotiation. Riders accept uncertainty, drivers accept
@@ -212,43 +212,43 @@
             receipt. The behaviour already exists — the trust layer does not.
           </p>
         </div>
-        
+
         <div class="mt-10 grid gap-4 md:grid-cols-3">
           <div class="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80 shadow-sm">
             <span class="grid size-11 place-items-center rounded-2xl bg-rose-50 text-rose-600">
               <.icon name="hero-user-group" class="size-5" />
             </span>
-            
+
             <h3 class="mt-4 font-display text-lg font-bold">No trust at the stage</h3>
-            
+
             <p class="mt-2 text-sm leading-relaxed text-slate-600">
               Riders cannot verify the driver, the plate or the seat before
               committing. Women-only options and safe-stage data are missing from
               the informal market.
             </p>
           </div>
-          
+
           <div class="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80 shadow-sm">
             <span class="grid size-11 place-items-center rounded-2xl bg-amber-50 text-amber-600">
               <.icon name="hero-banknotes" class="size-5" />
             </span>
-            
+
             <h3 class="mt-4 font-display text-lg font-bold">Cash and delays</h3>
-            
+
             <p class="mt-2 text-sm leading-relaxed text-slate-600">
               Most fares are still cash. Any platform that sits on the fuel money
               adds delay and risk for the driver. Nobody wants a middleman —
               everybody wants proof.
             </p>
           </div>
-          
+
           <div class="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80 shadow-sm">
             <span class="grid size-11 place-items-center rounded-2xl bg-sky-50 text-brand-cyan-deep">
               <.icon name="hero-chart-bar" class="size-5" />
             </span>
-            
+
             <h3 class="mt-4 font-display text-lg font-bold">No measurable supply</h3>
-            
+
             <p class="mt-2 text-sm leading-relaxed text-slate-600">
               Operators cannot see demand gaps by route, departure time or
               stage. Seat utilisation is anecdotal, which keeps supply fragmented
@@ -257,7 +257,7 @@
           </div>
         </div>
       </section>
-       <%!-- ============================== PRODUCT ============================== --%>
+      <%!-- ============================== PRODUCT ============================== --%>
       <section id="product" class="border-y border-slate-200/70 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:gap-16">
@@ -265,11 +265,11 @@
               <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
                 The product
               </p>
-              
+
               <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
                 A trust layer for the stage, not another matatu app.
               </h2>
-              
+
               <p class="mt-4 text-base leading-relaxed text-slate-600">
                 Vroom runs the whole journey from “I need a seat” to “we met and
                 checked the code”. Every step removes a reason to bail: real
@@ -277,23 +277,23 @@
                 meet-up code, then a payment handoff that never routes fuel money
                 through us.
               </p>
-              
+
               <div class="mt-8 rounded-3xl bg-canvas p-5 ring-1 ring-slate-200/80">
                 <p class="font-display text-sm font-bold">Why it works</p>
-                
+
                 <ul class="mt-3 space-y-3 text-sm text-slate-600">
                   <li class="flex items-start gap-2.5">
                     <.icon name="hero-check" class="mt-0.5 size-4 shrink-0 text-brand-cyan-deep" />
                     <span><strong class="text-brand-slate">Small can win:</strong>
                     one route and two stages is enough to be useful.</span>
                   </li>
-                  
+
                   <li class="flex items-start gap-2.5">
                     <.icon name="hero-check" class="mt-0.5 size-4 shrink-0 text-brand-cyan-deep" />
                     <span><strong class="text-brand-slate">We earn from matching, not moving:</strong>
                     one small booking fee; fuel goes peer-to-peer.</span>
                   </li>
-                  
+
                   <li class="flex items-start gap-2.5">
                     <.icon name="hero-check" class="mt-0.5 size-4 shrink-0 text-brand-cyan-deep" />
                     <span><strong class="text-brand-slate">No new habits:</strong>
@@ -302,42 +302,42 @@
                 </ul>
               </div>
             </div>
-            
+
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
                 <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft font-display text-sm font-extrabold text-brand-cyan-deep">1</span>
                 <h3 class="mt-4 font-display text-base font-bold">Swipe to match</h3>
-                
+
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">
                   Riders see only drivers heading their way within 1.5 km, ranked
                   by fit, with a women-only filter.
                 </p>
               </div>
-              
+
               <div class="rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
                 <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft font-display text-sm font-extrabold text-brand-cyan-deep">2</span>
                 <h3 class="mt-4 font-display text-base font-bold">Pick the exact seat</h3>
-                
+
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">
                   Choose your seat before paying, so there is no “is there room for
                   me?” gamble when you arrive.
                 </p>
               </div>
-              
+
               <div class="rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
                 <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft font-display text-sm font-extrabold text-brand-cyan-deep">3</span>
                 <h3 class="mt-4 font-display text-base font-bold">Meet and check the code</h3>
-                
+
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">
                   Check the plate, share your 4-digit code, and only then unlock
                   the contact and payment details.
                 </p>
               </div>
-              
+
               <div class="rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
                 <span class="grid size-10 place-items-center rounded-2xl bg-brand-cyan-soft font-display text-sm font-extrabold text-brand-cyan-deep">4</span>
                 <h3 class="mt-4 font-display text-base font-bold">Pay the driver directly</h3>
-                
+
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">
                   The rider pays the driver on the spot. Vroom only collects its
                   small booking fee and never holds fuel money.
@@ -347,7 +347,7 @@
           </div>
         </div>
       </section>
-       <%!-- ================================ DATA ================================ --%>
+      <%!-- ================================ DATA ================================ --%>
       <section
         id="charts"
         class="scroll-mt-32 border-y border-slate-200/70 bg-canvas py-16 lg:py-24"
@@ -358,127 +358,127 @@
               <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
                 The deck · live data
               </p>
-              
+
               <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
                 The model on one page.
               </h2>
-              
+
               <p class="mt-4 text-base leading-relaxed text-slate-600">
                 Every chart below is either live product data or an explicitly
                 labelled assumption. Definitions sit next to the chart so the
                 numbers can be checked in a data-room conversation.
               </p>
             </div>
-            
+
             <span class="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">
               <.icon name="hero-clock" class="size-3.5 text-brand-cyan-deep" />
               Data as of {@traction.as_of}
             </span>
           </div>
-          
+
           <div class="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
               <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 Commuters
               </p>
-              
+
               <p class="mt-1 font-display text-3xl font-extrabold tabular-nums">
                 {@traction.users}
               </p>
-              
+
               <p class="text-[11px] text-slate-500">registered accounts</p>
             </div>
-            
+
             <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
               <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 Verified supply
               </p>
-              
+
               <p class="mt-1 font-display text-3xl font-extrabold tabular-nums">
                 {@traction.drivers}
               </p>
-              
+
               <p class="text-[11px] text-slate-500">drivers with live trips</p>
             </div>
-            
+
             <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
               <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 Completed rides
               </p>
-              
+
               <p class="mt-1 font-display text-3xl font-extrabold tabular-nums">
                 {@traction.completed}
               </p>
-              
+
               <p class="text-[11px] text-slate-500">
                 {@traction.completion_rate}% of ride requests
               </p>
             </div>
-            
+
             <div class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-100">
               <p class="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">
                 CO₂ avoided
               </p>
-              
+
               <p class="mt-1 font-display text-3xl font-extrabold tabular-nums">
                 {@traction.co2_kg} <span class="text-sm font-bold text-slate-500">kg</span>
               </p>
-              
+
               <p class="text-[11px] text-slate-500">completed rides only</p>
             </div>
           </div>
-          
+
           <div class="mt-5 grid gap-4 lg:grid-cols-2">
             <%!-- Funnel --%>
             <div class="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <h3 class="font-display text-base font-bold">Platform funnel</h3>
-                  
+
                   <p class="mt-1 text-xs text-slate-500">From account to completed ride.</p>
                 </div>
-                
+
                 <span class="rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[10px] font-bold text-brand-cyan-deep uppercase">
                   Live
                 </span>
               </div>
-              
+
               <div class="mt-6 space-y-3">
                 <div :for={row <- @traction.funnel}>
                   <div class="flex items-center justify-between gap-3 text-xs">
                     <span class="font-medium text-slate-600">{row.label}</span>
                     <span class="font-display font-bold tabular-nums text-brand-slate">{row.value}</span>
                   </div>
-                  
+
                   <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100">
                     <div class="h-full rounded-full bg-brand-cyan" style={"width: #{row.width}%"}>
                     </div>
                   </div>
                 </div>
               </div>
-              
+
               <p class="mt-5 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500">
                 <span class="font-semibold text-slate-600">Definition:</span>
                 accounts in the users table; supply = distinct drivers with a
                 listed trip; completion rate = completed ÷ ride requests.
               </p>
             </div>
-             <%!-- Unit economics --%>
+            <%!-- Unit economics --%>
             <div class="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <h3 class="font-display text-base font-bold">Value per match</h3>
-                  
+
                   <p class="mt-1 text-xs text-slate-500">
                     Booking fees retained vs fuel paid peer-to-peer.
                   </p>
                 </div>
-                
+
                 <span class="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 uppercase">
                   Settings
                 </span>
               </div>
-              
+
               <div class="mt-6 flex h-9 overflow-hidden rounded-full ring-1 ring-slate-200">
                 <div
                   class="flex h-full items-center justify-center bg-brand-slate text-[10px] font-bold text-white"
@@ -486,7 +486,7 @@
                 >
                   KES {@unit.retained}
                 </div>
-                
+
                 <div
                   class="flex h-full items-center justify-center bg-brand-cyan text-[10px] font-bold text-white"
                   style={"width: #{@unit.fuel_pct}%"}
@@ -494,70 +494,70 @@
                   KES {@unit.fuel}
                 </div>
               </div>
-              
+
               <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span class="flex items-center gap-1.5 text-slate-600">
                   <span class="size-2 rounded-full bg-brand-slate"></span>
                   Vroom booking fees: KES {@unit.retained}
                 </span>
-                
+
                 <span class="flex items-center gap-1.5 text-slate-600">
                   <span class="size-2 rounded-full bg-brand-cyan"></span>
                   Driver fuel share: KES {@unit.fuel}
                 </span>
               </div>
-              
+
               <div class="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-app-mist p-3 text-center">
                 <div>
                   <p class="text-[10px] font-semibold text-slate-500 uppercase">Rider fee</p>
-                  
+
                   <p class="font-display text-sm font-bold tabular-nums">KES {@unit.traveler}</p>
                 </div>
-                
+
                 <div>
                   <p class="text-[10px] font-semibold text-slate-500 uppercase">
                     Virtual-stage fee
                   </p>
-                  
+
                   <p class="font-display text-sm font-bold tabular-nums">KES {@unit.driver}</p>
                 </div>
-                
+
                 <div>
                   <p class="text-[10px] font-semibold text-slate-500 uppercase">Fuel take</p>
-                  
+
                   <p class="font-display text-sm font-bold text-emerald-700">
                     {@unit.fuel_take_rate}
                   </p>
                 </div>
               </div>
-              
+
               <p class="mt-4 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500">
                 <span class="font-semibold text-slate-600">Definition:</span>
                 booking fees are admin settings; fuel is the average listed fuel
                 share and is never held or commissioned by Vroom.
               </p>
             </div>
-             <%!-- Route coverage --%>
+            <%!-- Route coverage --%>
             <div class="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <h3 class="font-display text-base font-bold">Route coverage</h3>
-                  
+
                   <p class="mt-1 text-xs text-slate-500">Live stages per corridor.</p>
                 </div>
-                
+
                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 uppercase">
                   Catalogue
                 </span>
               </div>
-              
+
               <div class="mt-6 space-y-3">
                 <div :for={corridor <- @coverage}>
                   <div class="flex items-center justify-between gap-3 text-xs">
                     <span class="font-medium text-slate-600">{corridor.name}</span>
                     <span class="font-display font-bold tabular-nums text-brand-slate">{corridor.stages}</span>
                   </div>
-                  
+
                   <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
                     <div
                       class="h-full rounded-full bg-emerald-500"
@@ -567,79 +567,79 @@
                   </div>
                 </div>
               </div>
-              
+
               <p class="mt-5 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500">
                 <span class="font-semibold text-slate-600">Definition:</span>
                 named stages per live route in the route catalogue; a stage is
                 only shown if it has a real pickup point.
               </p>
             </div>
-             <%!-- Market sizing --%>
+            <%!-- Market sizing --%>
             <div class="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <h3 class="font-display text-base font-bold">Market sizing</h3>
-                  
+
                   <p class="mt-1 text-xs text-slate-500">Illustrative commuter opportunity.</p>
                 </div>
-                
+
                 <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 uppercase">
                   Assumption
                 </span>
               </div>
-              
+
               <div class="mt-6 space-y-4">
                 <div>
                   <div class="flex items-end justify-between gap-3">
                     <div>
                       <p class="text-xs font-semibold text-slate-600">TAM</p>
-                      
+
                       <p class="text-[11px] text-slate-500">Nairobi daily commuter trips</p>
                     </div>
-                    
+
                     <p class="font-display text-lg font-extrabold tabular-nums">1.2M</p>
                   </div>
-                  
+
                   <div class="mt-1.5 h-3 overflow-hidden rounded-full bg-amber-100">
                     <div class="h-full rounded-full bg-amber-400" style="width: 100%"></div>
                   </div>
                 </div>
-                
+
                 <div>
                   <div class="flex items-end justify-between gap-3">
                     <div>
                       <p class="text-xs font-semibold text-slate-600">SAM</p>
-                      
+
                       <p class="text-[11px] text-slate-500">
                         15% — trips on our six live corridors
                       </p>
                     </div>
-                    
+
                     <p class="font-display text-lg font-extrabold tabular-nums">180k</p>
                   </div>
-                  
+
                   <div class="mt-1.5 h-3 overflow-hidden rounded-full bg-amber-100">
                     <div class="h-full rounded-full bg-amber-500" style="width: 15%"></div>
                   </div>
                 </div>
-                
+
                 <div>
                   <div class="flex items-end justify-between gap-3">
                     <div>
                       <p class="text-xs font-semibold text-slate-600">SOM</p>
-                      
+
                       <p class="text-[11px] text-slate-500">1% — year-one shared trips target</p>
                     </div>
-                    
+
                     <p class="font-display text-lg font-extrabold tabular-nums">1,800</p>
                   </div>
-                  
+
                   <div class="mt-1.5 h-3 overflow-hidden rounded-full bg-amber-100">
                     <div class="h-full rounded-full bg-amber-600" style="width: 1.5%"></div>
                   </div>
                 </div>
               </div>
-              
+
               <p class="mt-5 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500">
                 <span class="font-semibold text-amber-700">Illustrative, not a forecast.</span>
                 TAM is a working assumption for Nairobi daily commuter trips; SAM
@@ -648,20 +648,20 @@
               </p>
             </div>
           </div>
-           <%!-- Use of funds --%>
+          <%!-- Use of funds --%>
           <div class="mt-4 rounded-3xl bg-callout-navy p-6 text-white">
             <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
                 <p class="text-xs font-bold tracking-[0.16em] text-white/45 uppercase">
                   Pre-seed plan
                 </p>
-                
+
                 <h3 class="mt-1 font-display text-lg font-bold">Indicative use of funds</h3>
               </div>
-              
+
               <p class="text-[11px] text-white/50">Illustrative allocation, not a commitment.</p>
             </div>
-            
+
             <div class="mt-5 flex h-8 overflow-hidden rounded-full ring-1 ring-white/15">
               <div
                 class="grid h-full place-items-center bg-brand-cyan text-[10px] font-bold text-callout-navy"
@@ -669,21 +669,21 @@
               >
                 40%
               </div>
-              
+
               <div
                 class="grid h-full place-items-center bg-violet-400 text-[10px] font-bold text-callout-navy"
                 style="width: 25%"
               >
                 25%
               </div>
-              
+
               <div
                 class="grid h-full place-items-center bg-emerald-400 text-[10px] font-bold text-callout-navy"
                 style="width: 20%"
               >
                 20%
               </div>
-              
+
               <div
                 class="grid h-full place-items-center bg-amber-300 text-[10px] font-bold text-callout-navy"
                 style="width: 15%"
@@ -691,20 +691,20 @@
                 15%
               </div>
             </div>
-            
+
             <div class="mt-4 grid grid-cols-2 gap-2 text-xs text-white/70 sm:grid-cols-4">
               <p class="flex items-center gap-2">
                 <span class="size-2 rounded-full bg-brand-cyan"></span> Driver supply 40%
               </p>
-              
+
               <p class="flex items-center gap-2">
                 <span class="size-2 rounded-full bg-violet-400"></span> Product 25%
               </p>
-              
+
               <p class="flex items-center gap-2">
                 <span class="size-2 rounded-full bg-emerald-400"></span> Route expansion 20%
               </p>
-              
+
               <p class="flex items-center gap-2">
                 <span class="size-2 rounded-full bg-amber-300"></span> Operations 15%
               </p>
@@ -712,89 +712,89 @@
           </div>
         </div>
       </section>
-       <%!-- ============================== ECONOMICS ============================== --%>
+      <%!-- ============================== ECONOMICS ============================== --%>
       <section id="economics" class="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div class="grid gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:items-start lg:gap-16">
           <div>
             <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
               Unit economics
             </p>
-            
+
             <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
               One small fee from each side. Never your fuel money.
             </h2>
-            
+
             <p class="mt-4 text-base leading-relaxed text-slate-600">
               Vroom earns from the match, not the ride. Riders and drivers pay one
               small flat fee when a match is confirmed, while the full fuel share
               goes straight to the driver. That keeps payments simple, refunds
               quick and the business easy to explain.
             </p>
-            
+
             <div class="mt-8 grid grid-cols-2 gap-3">
               <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
                 <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                   Rider booking fee
                 </p>
-                
+
                 <p class="mt-1 font-display text-2xl font-extrabold tabular-nums">
                   KES {@pricing.traveler}
                 </p>
-                
+
                 <p class="text-[11px] text-slate-500">per booked seat</p>
               </div>
-              
+
               <div class="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
                 <p class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                   Driver booking fee
                 </p>
-                
+
                 <p class="mt-1 font-display text-2xl font-extrabold tabular-nums">
                   KES {@pricing.driver}
                 </p>
-                
+
                 <p class="text-[11px] text-slate-500">per accepted match</p>
               </div>
             </div>
-            
+
             <p class="mt-4 text-xs leading-relaxed text-slate-500">
               Fees are set by the team and can change for launch offers. Figures
               are illustrative, not a projection.
             </p>
           </div>
-          
+
           <div class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
             <div class="border-b border-slate-200/80 bg-canvas px-6 py-4">
               <p class="font-display text-sm font-bold">Where the money goes</p>
             </div>
-            
+
             <div class="divide-y divide-slate-100">
               <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
                 <span class="text-slate-600">Rider pays the driver directly</span>
                 <span class="shrink-0 font-display font-bold text-brand-slate">100% direct</span>
               </div>
-              
+
               <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
                 <span class="text-slate-600">Vroom's cut of the fuel share</span>
                 <span class="shrink-0 font-display font-bold text-emerald-600">0%</span>
               </div>
-              
+
               <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
                 <span class="text-slate-600">How Vroom earns</span>
                 <span class="shrink-0 font-display font-bold text-brand-slate">Booking fees</span>
               </div>
-              
+
               <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
                 <span class="text-slate-600">Refund if the driver declines</span>
                 <span class="shrink-0 font-display font-bold text-brand-slate">15 min</span>
               </div>
-              
+
               <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
                 <span class="text-slate-600">Pickup range</span>
                 <span class="shrink-0 font-display font-bold text-brand-slate">{@stats.radius}</span>
               </div>
             </div>
-            
+
             <div class="border-t border-slate-200/80 bg-brand-cyan-soft/50 px-6 py-4">
               <p class="text-xs leading-relaxed text-brand-cyan-deep">
                 <span class="font-bold">Why now:</span> mobile payments are already
@@ -805,104 +805,104 @@
           </div>
         </div>
       </section>
-       <%!-- ============================== ROADMAP ============================== --%>
+      <%!-- ============================== ROADMAP ============================== --%>
       <section id="roadmap" class="border-y border-slate-200/70 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="max-w-3xl">
             <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
               Roadmap
             </p>
-            
+
             <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
               From one route to the whole commute.
             </h2>
-            
+
             <p class="mt-4 text-base leading-relaxed text-slate-600">
               The product already works end to end. The next step is making a
               handful of routes so reliable that riders stop looking anywhere else.
             </p>
           </div>
-          
+
           <div class="mt-10 grid gap-4 md:grid-cols-4">
             <div class="relative rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
               <p class="text-[11px] font-bold tracking-wide text-brand-cyan-deep uppercase">
                 Now
               </p>
-              
+
               <h3 class="mt-2 font-display text-base font-bold">Live product</h3>
-              
+
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 {@stats.stages} stages across {@stats.corridors} routes, the full
                 rider and driver journey, wallet, operations tools and browser install.
               </p>
             </div>
-            
+
             <div class="relative rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
               <p class="text-[11px] font-bold tracking-wide text-brand-cyan-deep uppercase">
                 Next
               </p>
-              
+
               <h3 class="mt-2 font-display text-base font-bold">Pilot density</h3>
-              
+
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 Build a strong group of ID-checked drivers on Thika Road and
                 Mombasa Road; track repeat rides, seats filled and refunds.
               </p>
             </div>
-            
+
             <div class="relative rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
               <p class="text-[11px] font-bold tracking-wide text-brand-cyan-deep uppercase">
                 Then
               </p>
-              
+
               <h3 class="mt-2 font-display text-base font-bold">Route expansion</h3>
-              
+
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 Add Waiyaki Way, Kiambu Road, Ngong and Magadi; turn on
                 women-only rides, repeat trips and corporate commutes.
               </p>
             </div>
-            
+
             <div class="relative rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
               <p class="text-[11px] font-bold tracking-wide text-brand-cyan-deep uppercase">
                 Later
               </p>
-              
+
               <h3 class="mt-2 font-display text-base font-bold">More Kenyan cities</h3>
-              
+
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 Take the same simple model to Mombasa, Kisumu and Nakuru with local
                 drivers and local routes.
               </p>
             </div>
           </div>
-          
+
           <div class="mt-8 rounded-3xl bg-callout-navy p-6 text-white sm:p-8">
             <div class="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div>
                 <p class="font-display text-xl font-extrabold">What exists today</p>
-                
+
                 <p class="mt-1 max-w-2xl text-sm leading-relaxed text-white/70">
                   Sign-up, ID checks, smart route search, seat maps, 4-digit meet-up
                   code, private chat, automatic refunds, driver tools and operations
                   reporting — all in one product.
                 </p>
               </div>
-              
+
               <div class="flex shrink-0 gap-3">
                 <div class="rounded-2xl bg-white/10 px-4 py-3 text-center ring-1 ring-white/10">
                   <p class="font-display text-2xl font-extrabold tabular-nums">{@stats.stages}</p>
-                  
+
                   <p class="text-[10px] font-semibold tracking-wide text-white/55 uppercase">
                     Stages
                   </p>
                 </div>
-                
+
                 <div class="rounded-2xl bg-white/10 px-4 py-3 text-center ring-1 ring-white/10">
                   <p class="font-display text-2xl font-extrabold tabular-nums">
                     {@stats.corridors}
                   </p>
-                  
+
                   <p class="text-[10px] font-semibold tracking-wide text-white/55 uppercase">
                     Corridors
                   </p>
@@ -912,18 +912,18 @@
           </div>
         </div>
       </section>
-       <%!-- ============================== CONTACT ============================== --%>
+      <%!-- ============================== CONTACT ============================== --%>
       <section id="contact" class="bg-brand-cyan py-16 lg:py-20">
         <div class="mx-auto w-full max-w-4xl px-4 text-center sm:px-6 lg:px-8">
           <h2 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             Building the trust layer for African commutes.
           </h2>
-          
+
           <p class="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-white/85">
             We are raising a pre-seed round to fund route coverage and driver
             verification. If that is your thesis, we would love to talk.
           </p>
-          
+
           <div class="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a
               href={"mailto:" <> @support_email <> "?subject=Vroom%20investor%20conversation"}
@@ -931,7 +931,7 @@
             >
               Talk to the team <.icon name="hero-arrow-right" class="size-4" />
             </a>
-            
+
             <a
               href="/preview"
               class="inline-flex min-h-14 items-center justify-center rounded-full bg-white/80 px-6 font-display text-base font-semibold text-brand-slate ring-1 ring-white/60 transition hover:bg-white"
@@ -939,7 +939,7 @@
               Explore the product
             </a>
           </div>
-          
+
           <p class="mt-5 text-xs font-medium text-white/70">
             {(@current_user && "You are signed in — your dashboard is one tap away.") ||
               "Kindaruma Apt, Kindaruma Rd · Nairobi, Kenya · hi@vroom.com"}
@@ -947,7 +947,7 @@
         </div>
       </section>
     </main>
-    
+
     <footer class="bg-callout-navy text-white">
       <div class="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div class="flex flex-col justify-between gap-8 lg:flex-row lg:items-start">
@@ -956,13 +956,13 @@
               <PreviewComponents.brand_mark class="size-10" />
               <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-white" />
             </a>
-            
+
             <p class="mt-3 text-sm leading-relaxed text-white/60">
               A high-trust commuter platform for splitting fuel fees on the routes
               you already use. Verified drivers, a 4-digit handshake and zero-escrow
               Lipa na Pochi payments direct to the driver.
             </p>
-            
+
             <a
               href={"mailto:" <> @support_email}
               class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-cyan"
@@ -970,61 +970,61 @@
               {@support_email}
             </a>
           </div>
-          
+
           <div class="grid grid-cols-2 gap-10 text-sm sm:grid-cols-3">
             <div>
               <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">
                 Product
               </p>
-              
+
               <ul class="mt-3 space-y-2 text-white/65">
                 <li><a href="/#how" class="transition hover:text-white">How it works</a></li>
-                
+
                 <li><a href="/#pricing" class="transition hover:text-white">Stage fees</a></li>
-                
+
                 <li><a href="/#routes" class="transition hover:text-white">Routes</a></li>
-                
+
                 <li>
                   <a href="/preview" class="transition hover:text-white">Product preview</a>
                 </li>
               </ul>
             </div>
-            
+
             <div>
               <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">
                 Company
               </p>
-              
+
               <ul class="mt-3 space-y-2 text-white/65">
                 <li><a href="/investors" class="text-white">Investors</a></li>
-                
+
                 <li><a href="/#faq" class="transition hover:text-white">FAQ</a></li>
-                
+
                 <li>
                   <a href={"mailto:" <> @support_email} class="transition hover:text-white">Contact</a>
                 </li>
               </ul>
             </div>
-            
+
             <div>
               <p class="font-display text-xs font-bold tracking-[0.16em] text-white/40 uppercase">
                 Legal
               </p>
-              
+
               <ul class="mt-3 space-y-2 text-white/65">
                 <li><a href="/terms" class="transition hover:text-white">Terms</a></li>
-                
+
                 <li><a href="/privacy" class="transition hover:text-white">Privacy</a></li>
-                
+
                 <li><a href="/community" class="transition hover:text-white">Community</a></li>
               </ul>
             </div>
           </div>
         </div>
-        
+
         <div class="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
           <p class="text-white">© {@year} WanCom Engineering Sol with ❤️.</p>
-          
+
           <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>Terms</span> <span>Privacy</span> <span>Community</span>
           </p>

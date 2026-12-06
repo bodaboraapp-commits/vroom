@@ -6,7 +6,7 @@
           <PreviewComponents.brand_mark class="size-9" />
           <VirtualStageWeb.BrandComponents.wordmark class="text-lg text-brand-slate" />
         </a>
-        
+
         <nav class="hidden items-center gap-6 md:flex" aria-label="Company links">
           <a
             href="/#how"
@@ -14,21 +14,21 @@
           >
             Product
           </a>
-           <a href="/about" class="text-sm font-semibold text-brand-slate">About us</a>
+          <a href="/about" class="text-sm font-semibold text-brand-slate">About us</a>
           <a
             href="/about#team"
             class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
           >
             Team
           </a>
-          
+
           <a
             href="/about#contact"
             class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
           >
             Contact
           </a>
-          
+
           <a
             href="/investors"
             class="text-sm font-semibold text-slate-600 transition hover:text-brand-slate"
@@ -36,7 +36,7 @@
             Investors
           </a>
         </nav>
-        
+
         <a
           href={@dashboard_path || "/login"}
           class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-slate px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
@@ -46,7 +46,7 @@
         </a>
       </div>
     </header>
-    
+
     <main>
       <section class="relative overflow-hidden bg-callout-navy text-white">
         <div
@@ -54,67 +54,67 @@
           aria-hidden="true"
         >
         </div>
-        
+
         <div class="relative mx-auto w-full max-w-7xl px-4 pt-16 pb-16 sm:px-6 lg:px-8 lg:pt-24 lg:pb-24">
           <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20">
             <.icon name="hero-information-circle" class="size-3.5" /> About Vroom
           </p>
-          
+
           <h1 class="mt-5 max-w-4xl font-display text-[2.65rem] leading-[1.04] font-extrabold tracking-tight text-white sm:text-6xl">
             We are making the daily commute simpler and safer.
           </h1>
-          
+
           <p class="mt-5 max-w-2xl text-base leading-relaxed text-white/80 sm:text-lg">
             Vroom helps commuters share fuel costs on the routes Nairobi already
             uses. Ride with ID-checked drivers, meet with a simple 4-digit code,
             and pay the driver directly — with one small flat fee keeping the
             platform running.
           </p>
-          
+
           <dl class="mt-10 grid max-w-2xl grid-cols-3 gap-3">
             <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
               <dt class="text-[11px] font-semibold tracking-wide text-white/55 uppercase">
                 Stages live
               </dt>
-              
+
               <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums">
                 {@stats.stages}
               </dd>
             </div>
-            
+
             <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
               <dt class="text-[11px] font-semibold tracking-wide text-white/55 uppercase">
                 Routes
               </dt>
-              
+
               <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums">
                 {@stats.corridors}
               </dd>
             </div>
-            
+
             <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
               <dt class="text-[11px] font-semibold tracking-wide text-white/55 uppercase">
                 Based in
               </dt>
-              
+
               <dd class="mt-1 font-display text-lg font-extrabold">Nairobi</dd>
             </div>
           </dl>
         </div>
       </section>
-      
+
       <section class="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div class="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
           <div>
             <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
               Our story
             </p>
-            
+
             <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
               Built from the stage, not from a boardroom.
             </h2>
           </div>
-          
+
           <div class="space-y-4 text-base leading-relaxed text-slate-600">
             <p>
               Every Nairobi commuter knows the routine: walk to the stage, wait,
@@ -122,14 +122,14 @@
               never met. It mostly works — but it runs on trust that nobody can
               verify.
             </p>
-            
+
             <p>
               Vroom started with a simple question: what if the stage kept its
               human rhythm, but every match came with an ID-checked driver, a real
               seat and a clear payment trail? No new matatu network. No money held
               by a middleman. No cut of a driver's fuel.
             </p>
-            
+
             <p>
               We are a small product team in Nairobi making the daily commute
               easier to trust — one route at a time. The first product is live
@@ -139,51 +139,51 @@
           </div>
         </div>
       </section>
-      
+
       <section class="border-y border-slate-200/70 bg-white py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
             What we believe
           </p>
-          
+
           <h2 class="mt-3 max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             Trust is a product feature, not a marketing line.
           </h2>
-          
+
           <div class="mt-10 grid gap-4 md:grid-cols-3">
             <div class="rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
               <span class="grid size-11 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <.icon name="hero-shield-check" class="size-5" />
               </span>
-              
+
               <h3 class="mt-4 font-display text-lg font-bold">Verify first</h3>
-              
+
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 A driver should never be an anonymous stranger. ID checks, plates
                 and ratings are part of the booking, not an afterthought.
               </p>
             </div>
-            
+
             <div class="rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
               <span class="grid size-11 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <.icon name="hero-lock-closed" class="size-5" />
               </span>
-              
+
               <h3 class="mt-4 font-display text-lg font-bold">Never hold the fuel</h3>
-              
+
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 The passenger pays the driver directly. Paying on the spot keeps
                 payouts fast, refunds simple and the platform honest.
               </p>
             </div>
-            
+
             <div class="rounded-3xl bg-canvas p-6 ring-1 ring-slate-200/80">
               <span class="grid size-11 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                 <.icon name="hero-map-pin" class="size-5" />
               </span>
-              
+
               <h3 class="mt-4 font-display text-lg font-bold">Respect the stage</h3>
-              
+
               <p class="mt-2 text-sm leading-relaxed text-slate-600">
                 We work with existing pickup points and commuter habits instead of
                 asking people to change how they move.
@@ -192,7 +192,7 @@
           </div>
         </div>
       </section>
-      
+
       <section id="team" class="border-t border-slate-200/70 bg-canvas py-16 lg:py-24">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -200,18 +200,18 @@
               <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
                 Our team
               </p>
-              
+
               <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
                 Small team. One shared commute.
               </h2>
-              
+
               <p class="mt-4 text-base leading-relaxed text-slate-600">
                 Vroom is led by a small leadership team at WanCom Engineering Sol
                 in Nairobi. We work close to the stage and with the people who use
                 it every day.
               </p>
             </div>
-            
+
             <a
               href={"mailto:" <> @support_email <> "?subject=Joining%20the%20Vroom%20team"}
               class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-200 transition hover:bg-brand-cyan-soft"
@@ -219,7 +219,7 @@
               Join the team <.icon name="hero-arrow-right" class="size-4" />
             </a>
           </div>
-          
+
           <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div
               :for={member <- @team}
@@ -245,23 +245,23 @@
                     class="aspect-square w-[78%] max-w-[230px] shrink-0 rounded-full shadow-sm ring-2 ring-white"
                   />
                   <h3 class="mt-5 font-display text-base font-bold">{member.role}</h3>
-                  
+
                   <p class="mt-1 text-[11px] font-semibold tracking-[0.14em] text-brand-cyan-deep uppercase">
                     {member.focus}
                   </p>
-                  
+
                   <p class="mt-4 text-[11px] text-slate-400">Hover or tap to connect</p>
                 </div>
-                
+
                 <div class="team-flip-face team-flip-back absolute inset-0 flex flex-col items-center justify-center rounded-3xl bg-brand-cyan p-6 text-center text-white">
                   <span class="grid size-10 place-items-center rounded-full bg-white/10 ring-1 ring-white/20">
                     <.icon name="hero-paper-airplane" class="size-4" />
                   </span>
-                  
+
                   <h3 class="mt-3 font-display text-sm font-bold text-white">{member.role}</h3>
-                  
+
                   <p class="mt-2 text-xs leading-relaxed text-white/70">{member.blurb}</p>
-                  
+
                   <div class="mt-5 flex items-center justify-center gap-2">
                     <.team_social
                       network={:linkedin}
@@ -281,29 +281,29 @@
           </div>
         </div>
       </section>
-      
+
       <section id="contact" class="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div class="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:gap-16">
           <div>
             <p class="text-xs font-bold tracking-[0.18em] text-brand-cyan-deep uppercase">
               Contact
             </p>
-            
+
             <h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
               Tell us what would make your commute better.
             </h2>
-            
+
             <p class="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
               Questions, feedback, a route you want us to add, or something that
               happened on a trip — write to us. A real person reads every message.
             </p>
-            
+
             <ul class="mt-8 space-y-4 text-sm text-slate-600">
               <li class="flex items-start gap-3">
                 <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                   <.icon name="hero-paper-airplane" class="size-4" />
                 </span>
-                
+
                 <span>
                   <span class="block font-semibold text-brand-slate">Email</span>
                   <a
@@ -314,36 +314,36 @@
                   </a>
                 </span>
               </li>
-              
+
               <li class="flex items-start gap-3">
                 <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                   <.icon name="hero-map-pin" class="size-4" />
                 </span>
-                
+
                 <span>
                   <span class="block font-semibold text-brand-slate">Where we are</span>
                   Kindaruma Apt, Kindaruma Rd<br />Nairobi, Kenya
                 </span>
               </li>
-              
+
               <li class="flex items-start gap-3">
                 <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep">
                   <.icon name="hero-clock" class="size-4" />
                 </span>
-                
+
                 <span>
                   <span class="block font-semibold text-brand-slate">When we reply</span>
                   Mon–Sat · 05:00–22:00 EAT
                 </span>
               </li>
             </ul>
-            
+
             <p class="mt-6 rounded-2xl bg-amber-50 p-4 text-xs leading-relaxed text-amber-800 ring-1 ring-amber-200">
               For an emergency on a trip, call <span class="font-bold">999</span> first,
               then report the trip in the app.
             </p>
           </div>
-          
+
           <div class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/80 sm:p-8">
             <.form
               for={@contact_form}
@@ -359,7 +359,7 @@
                 >
                   Your name
                 </label>
-                
+
                 <input
                   id="contact-name"
                   type="text"
@@ -372,7 +372,7 @@
                   class="min-h-12 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-base text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
                 />
               </div>
-              
+
               <div>
                 <label
                   for="contact-detail"
@@ -380,7 +380,7 @@
                 >
                   Phone or email
                 </label>
-                
+
                 <input
                   id="contact-detail"
                   type="text"
@@ -393,7 +393,7 @@
                   class="min-h-12 w-full rounded-2xl border border-slate-200 bg-app-mist px-4 text-base text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
                 />
               </div>
-              
+
               <div>
                 <label
                   for="contact-message"
@@ -401,7 +401,7 @@
                 >
                   How can we help?
                 </label>
-                 <textarea
+                <textarea
                   id="contact-message"
                   name="contact[message]"
                   required
@@ -412,14 +412,14 @@
                   class="w-full rounded-2xl border border-slate-200 bg-app-mist px-4 py-3 text-base text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
                 ></textarea>
               </div>
-              
+
               <button
                 type="submit"
                 class="min-h-12 w-full rounded-full bg-brand-slate py-3 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.99]"
               >
                 Send message
               </button>
-              
+
               <p class="text-center text-[11px] text-slate-500">
                 We use your details only to reply to this message.
               </p>
@@ -427,19 +427,19 @@
           </div>
         </div>
       </section>
-      
+
       <section class="bg-brand-cyan py-16 lg:py-20">
         <div class="mx-auto w-full max-w-4xl px-4 text-center sm:px-6 lg:px-8">
           <h2 class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             Want to make the daily commute better with us?
           </h2>
-          
+
           <p class="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-white/85">
             We are hiring collaborators, drivers and partners across Nairobi. If
             you care about trust, payments or public transport, we would love to
             hear from you.
           </p>
-          
+
           <div class="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a
               href={"mailto:" <> @support_email}
@@ -447,7 +447,7 @@
             >
               Talk to the team <.icon name="hero-paper-airplane" class="size-4" />
             </a>
-            
+
             <a
               href="/investors"
               class="inline-flex min-h-14 items-center justify-center rounded-full bg-white/80 px-6 font-display text-base font-semibold text-brand-slate ring-1 ring-white/60 transition hover:bg-white"
@@ -458,14 +458,14 @@
         </div>
       </section>
     </main>
-    
+
     <footer class="bg-callout-navy text-white">
       <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <div class="flex items-center gap-2.5">
           <PreviewComponents.brand_mark class="size-8" />
           <VirtualStageWeb.BrandComponents.wordmark class="text-base text-white" />
         </div>
-        
+
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-white/60">
           <a href="/" class="transition hover:text-white">Home</a>
           <a href="/investors" class="transition hover:text-white">Investors</a>
@@ -474,7 +474,7 @@
           <a href="/community" class="transition hover:text-white">Community</a>
           <a href={"mailto:" <> @support_email} class="transition hover:text-white">Contact</a>
         </div>
-        
+
         <p class="text-white">© {@year} WanCom Engineering Sol with ❤️.</p>
       </div>
     </footer>

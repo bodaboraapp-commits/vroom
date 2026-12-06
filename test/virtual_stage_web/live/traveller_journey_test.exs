@@ -200,6 +200,13 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
       |> render_submit()
 
     assert html =~ "Thanks"
+    refute html =~ "Thanks for your rating!"
+    refute has_element?(traveller_view, "#rating-form")
+    refute has_element?(driver_ride, "#rating-form")
+
+    reloaded_conn = Phoenix.ConnTest.build_conn() |> sign_in(driver, "driver")
+    {:ok, reloaded_ride, _} = live(reloaded_conn, ride_path)
+    refute has_element?(reloaded_ride, "#rating-form")
 
     assert Repo.aggregate(
              from(r in VirtualStage.Transit.Review, where: r.booking_id == ^booking.id),
