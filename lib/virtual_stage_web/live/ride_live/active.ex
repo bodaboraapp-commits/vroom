@@ -227,8 +227,7 @@ defmodule VirtualStageWeb.RideLive.Active do
       >
         <defs>
           <linearGradient id="ride-map-bg" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#F0F9FC" />
-            <stop offset="1" stop-color="#E2E8F0" />
+            <stop stop-color="#F0F9FC" /> <stop offset="1" stop-color="#E2E8F0" />
           </linearGradient>
         </defs>
         <rect width="320" height="220" fill="url(#ride-map-bg)" />
@@ -266,8 +265,7 @@ defmodule VirtualStageWeb.RideLive.Active do
           fill="#E11D48"
           stroke="#fff"
           stroke-width="2"
-        />
-        <circle cx={elem(@point, 0)} cy={elem(@point, 1)} r="13" fill="#0284C7" opacity="0.28" />
+        /> <circle cx={elem(@point, 0)} cy={elem(@point, 1)} r="13" fill="#0284C7" opacity="0.28" />
         <circle
           cx={elem(@point, 0)}
           cy={elem(@point, 1)}
@@ -284,6 +282,7 @@ defmodule VirtualStageWeb.RideLive.Active do
 
       <div class="absolute right-2.5 bottom-2.5 rounded-xl bg-callout-navy px-3 py-1.5 text-white shadow-lg">
         <p class="text-[9px] tracking-[0.14em] text-white/60 uppercase">ETA</p>
+
         <p class="font-display text-sm font-bold tabular-nums">{@eta} min</p>
       </div>
 
@@ -1140,10 +1139,12 @@ defmodule VirtualStageWeb.RideLive.Active do
           <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-white text-brand-slate ring-1 ring-slate-200">
             <.icon name="hero-lock-closed" class="size-5" />
           </span>
+
           <div class="min-w-0">
             <p class="font-display text-sm font-bold text-brand-slate">
               Contact and chat stay private
             </p>
+
             <p class="mt-1 text-[11px] leading-relaxed text-muted">
               Phone numbers, in-app chat and the Lipa na Pochi collection number stay private
               while you wait. Chat opens once payment and a match are confirmed; phone and Pochi
@@ -1463,7 +1464,6 @@ defmodule VirtualStageWeb.RideLive.Active do
               last_location={@last_location}
               maps_key={@maps_key}
             />
-
             <p class="mt-2 text-center text-[11px] leading-relaxed text-muted">
               Meetup confirmed. Follow the live position as you head to the destination stage.
             </p>
@@ -1581,6 +1581,7 @@ defmodule VirtualStageWeb.RideLive.Active do
               <p class="truncate font-display text-lg font-bold">
                 {if @role == :traveler, do: @driver_view.name, else: @traveler_view.name}
               </p>
+
               <PC.rating
                 rating={if @role == :traveler, do: @driver_view.rating, else: @traveler_view.rating}
                 rides={if @role == :traveler, do: @driver_view.rides, else: @traveler_view.rides}
@@ -1593,10 +1594,12 @@ defmodule VirtualStageWeb.RideLive.Active do
             <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-brand-cyan">
               <.icon name="hero-map-pin" class="size-3.5" />
             </span>
+
             <div class="min-w-0">
               <p class="truncate text-xs font-semibold">
                 {@booking.trip.origin_name} -&gt; {@booking.trip.destination_name}
               </p>
+
               <p class="mt-0.5 text-[10px] text-white/55">
                 Departure {VirtualStageWeb.ViewModels.time_hhmm(@booking.trip.departure_time)}
               </p>
@@ -1606,11 +1609,13 @@ defmodule VirtualStageWeb.RideLive.Active do
           <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div class="rounded-2xl bg-white/10 px-3 py-2.5">
               <p class="text-[10px] uppercase text-white/50">Vehicle</p>
+
               <p class="mt-0.5 font-semibold">{@driver_view.vehicle}</p>
             </div>
 
             <div class="rounded-2xl bg-white/10 px-3 py-2.5">
               <p class="text-[10px] uppercase text-white/50">Plate</p>
+
               <p class="mt-0.5 font-bold">{@driver_view.plate}</p>
             </div>
           </div>
@@ -1618,11 +1623,13 @@ defmodule VirtualStageWeb.RideLive.Active do
           <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div class="rounded-2xl bg-white/10 px-3 py-2.5">
               <p class="text-[10px] uppercase text-white/50">Driver</p>
+
               <p class="mt-0.5 truncate font-semibold">{@driver_view.name}</p>
             </div>
 
             <div class="rounded-2xl bg-white/10 px-3 py-2.5">
               <p class="text-[10px] uppercase text-white/50">Rider</p>
+
               <p class="mt-0.5 truncate font-semibold">{@traveler_view.name}</p>
             </div>
           </div>
@@ -1640,12 +1647,14 @@ defmodule VirtualStageWeb.RideLive.Active do
             <p class="text-[10px] font-semibold tracking-wide text-brand-cyan uppercase">
               Lipa na Pochi
             </p>
+
             <a
               href={"tel:" <> @pochi.phone}
               class="mt-0.5 block font-display text-base font-bold tabular-nums"
             >
               {@pochi.phone}
             </a>
+
             <p class="mt-0.5 text-[10px] text-white/60">
               Pay {@pochi.amount} KES fuel share directly to {@pochi.driver_name}.
             </p>
@@ -1655,6 +1664,7 @@ defmodule VirtualStageWeb.RideLive.Active do
             <p class="text-[10px] font-semibold tracking-wide text-brand-cyan uppercase">
               Live tracking
             </p>
+
             <p class="mt-0.5 text-[10px] leading-relaxed text-white/55">
               Private link with this trip, car and driver details for someone you trust.
             </p>
@@ -1693,6 +1703,7 @@ defmodule VirtualStageWeb.RideLive.Active do
               The ride completes automatically when GPS reaches the destination stage. Use the fallback only if
               needed.
             </p>
+
             <button
               type="button"
               id="complete-ride"
@@ -1796,7 +1807,6 @@ defmodule VirtualStageWeb.RideLive.Active do
           <form id="rating-form" phx-submit="rate" class="mt-2 space-y-3">
             <div class="mt-3">
               <PC.star_rating rating={@rating} id="rating-stars" />
-
               <p class="mt-2 text-center text-xs text-muted">
                 {if @rating > 0,
                   do: "#{@rating} of 5 stars selected",
@@ -1840,7 +1850,6 @@ defmodule VirtualStageWeb.RideLive.Active do
             id="submitted-rating"
             class="mt-3"
           />
-
           <p
             :if={@submitted_comment not in [nil, ""]}
             class="mt-2 text-center text-xs text-emerald-800"

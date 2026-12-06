@@ -17,10 +17,13 @@ defmodule VirtualStageWeb.AuthLiveTest do
     assert html =~ "Vroom"
     assert html =~ "M50 34C38 6 5 8 5 34"
     assert has_element?(view, "#phone-form")
+    assert html =~ "Send me a verification code"
+    assert has_element?(view, "#phone-form button[disabled]")
   end
 
   test "requesting a code switches to the OTP step with the dev hint", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/login")
+    render_click(view, "toggle_agree")
 
     html =
       view
@@ -37,6 +40,7 @@ defmodule VirtualStageWeb.AuthLiveTest do
 
   test "an invalid phone number shows an error", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/login")
+    render_click(view, "toggle_agree")
 
     html =
       view

@@ -23,6 +23,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
        |> assign(:otp, "")
        |> assign(:dev_code, nil)
        |> assign(:error, nil)
+       |> assign(:agreed, false)
        |> assign(:submitting, false)
        |> assign(:auth_mode, if(Firebase.login_enabled?(), do: :firebase, else: :otp))
        |> assign(:firebase_config, Firebase.client_config() || %{})}
@@ -77,6 +78,18 @@ defmodule VirtualStageWeb.AuthLive.Login do
        |> assign(:phone, phone)
        |> assign(:error, "Enter a valid Kenyan phone number.")}
     end
+  end
+
+  def handle_event("toggle_agree", _params, socket) do
+    {:noreply, assign(socket, :agreed, not socket.assigns.agreed)}
+  end
+
+  def handle_event(
+        "request_code",
+        %{"phone" => _phone},
+        %{assigns: %{agreed: false}} = socket
+      ) do
+    {:noreply, assign(socket, :error, "Tick the safety agreement before we send your code.")}
   end
 
   def handle_event("request_code", %{"phone" => phone}, socket) do
@@ -266,14 +279,31 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 </div>
               </label>
 
+              <label class="flex items-start gap-2.5 rounded-2xl bg-app-mist p-3 text-xs leading-relaxed text-muted ring-1 ring-slate-200">
+                <input
+                  type="checkbox"
+                  checked={@agreed}
+                  phx-click="toggle_agree"
+                  required
+                  aria-required="true"
+                  aria-label="Agree to travel safely and pay the driver directly"
+                  class="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-brand-slate focus:ring-2 focus:ring-brand-cyan/30"
+                />
+                <span>
+                  By continuing you agree to travel safely, verify the number plate at
+                  the stage and pay fuel share directly to the Driver.
+                </span>
+              </label>
+
               <p :if={@error} class="text-sm font-medium text-rose-600">{@error}</p>
 
               <button
                 type="submit"
+                disabled={not @agreed}
                 phx-disable-with="Sending code…"
-                class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98]"
+                class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md transition active:scale-[0.98] disabled:opacity-50"
               >
-                Send me a code
+                Send me a verification code
               </button>
             </form>
           </div>

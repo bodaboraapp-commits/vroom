@@ -107,8 +107,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
           </span>
 
           <span class="flex items-center gap-1 text-[11px] text-muted">
-            App name · tagline · colour
-            <.icon name="hero-chevron-right" class="size-4" />
+            App name · tagline · colour <.icon name="hero-chevron-right" class="size-4" />
           </span>
         </a>
       </section>
@@ -239,8 +238,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
             </span>
 
             <span class="flex items-center gap-1 text-[11px] text-muted">
-              SMS · M-Pesa · KYC · Push · AI
-              <.icon name="hero-chevron-right" class="size-4" />
+              SMS · M-Pesa · KYC · Push · AI <.icon name="hero-chevron-right" class="size-4" />
             </span>
           </a>
 

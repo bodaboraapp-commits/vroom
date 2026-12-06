@@ -74,6 +74,7 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
   } do
     # 1. Phone OTP login (dev code is rendered in the LiveView).
     {:ok, login, _html} = live(conn, "/login")
+    render_click(login, "toggle_agree")
 
     html =
       login
