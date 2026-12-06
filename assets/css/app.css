@@ -486,44 +486,41 @@ input.phx-click-loading {
   }
 }
 
-/* Floating thumb-zone tab bar (mobile) ---------------------------------------
- * A translucent, elevated capsule with the active tab lifted out of the bar as
- * a circular action button. The bar rises in once, and the active bubble pops
- * between tabs for a fluid, tactile transition.
+/* Fixed thumb-zone tab bar (mobile) ------------------------------------------
+ * Pinned to the viewport bottom so new requests or page content never push the
+ * bar around. Transitions are short and never change layout height.
  * ------------------------------------------------------------------------- */
 .app-mobile-nav {
-  animation: nav-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nav-fade 140ms ease-out both;
 }
 
-.app-mobile-nav button[aria-current="page"] > span:first-child {
-  animation: nav-bubble-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.app-mobile-nav [aria-current="page"] > span:first-child {
+  animation: nav-bubble-in 160ms ease-out both;
 }
 
-@keyframes nav-rise {
+@keyframes nav-fade {
   from {
     opacity: 0;
-    transform: translateY(16px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 @keyframes nav-bubble-in {
   from {
-    opacity: 0.4;
-    transform: translateY(10px) scale(0.82);
+    opacity: 0.6;
+    transform: scale(0.92);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .app-mobile-nav,
-  .app-mobile-nav button[aria-current="page"] > span:first-child {
+  .app-mobile-nav [aria-current="page"] > span:first-child {
     animation: none;
   }
 }

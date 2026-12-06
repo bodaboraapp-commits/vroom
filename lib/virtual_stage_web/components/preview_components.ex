@@ -1330,7 +1330,7 @@ defmodule VirtualStageWeb.PreviewComponents do
     ~H"""
     <nav
       data-role={@role_key}
-      class="app-mobile-nav sticky bottom-0 z-40 mt-2 w-full border-t border-slate-200/80 bg-white/95 px-2 pt-2 pb-[max(env(safe-area-inset-bottom),8px)] shadow-[0_-10px_30px_-22px_rgba(30,41,59,0.35)] backdrop-blur-xl"
+      class="app-mobile-nav fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-slate-200/80 bg-white/95 px-2 pt-2 pb-[max(env(safe-area-inset-bottom),8px)] shadow-[0_-10px_30px_-22px_rgba(30,41,59,0.35)] backdrop-blur-xl lg:hidden"
     >
       <div class={["grid items-end", (length(@tabs) == 4 && "grid-cols-4") || "grid-cols-5"]}>
         <.link
@@ -1338,7 +1338,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           navigate={nav_href(screen, @ride_href)}
           aria-current={@active == screen && "page"}
           data-nav-screen={screen}
-          class="group relative flex h-14 touch-manipulation select-none flex-col items-center justify-end transition duration-150 [-webkit-tap-highlight-color:transparent] active:scale-95 active:opacity-80"
+          class="group relative flex h-14 touch-manipulation select-none flex-col items-center justify-end transition duration-100 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] active:opacity-90"
         >
           <span class={[
             "grid place-items-center rounded-full transition-all duration-200 ease-out",
@@ -1355,7 +1355,7 @@ defmodule VirtualStageWeb.PreviewComponents do
 
           <span
             :if={Map.get(@badges, screen, 0) > 0}
-            class="absolute top-0 right-[18%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[8px] font-bold leading-4 text-white ring-2 ring-white"
+            class="absolute top-1 right-[18%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[8px] font-bold leading-4 text-white ring-2 ring-white"
             aria-label={"#{Map.get(@badges, screen, 0)} updates"}
           >
             {Map.get(@badges, screen, 0)}
