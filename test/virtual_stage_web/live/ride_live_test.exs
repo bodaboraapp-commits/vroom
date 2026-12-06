@@ -92,6 +92,29 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ "+254711000999"
   end
 
+  test "in-transit riders get a private live tracking link", %{
+    conn: conn,
+    driver: driver,
+    booking: booking
+  } do
+    {:ok, view, _html} = live(sign_in(conn, driver), "/rides/#{booking.id}")
+
+    for digit <- String.graphemes(booking.meetup_pin) do
+      render_click(view, "driver_pin_digit", %{"digit" => digit})
+    end
+
+    render_click(view, "driver_pin_verify")
+
+    assert has_element?(view, "#ride-tracking-share")
+
+    assert has_element?(
+             view,
+             "#ride-tracking-share[data-track-url='/track/#{booking.live_share_token}']"
+           )
+
+    assert has_element?(view, "a[href='/track/#{booking.live_share_token}']")
+  end
+
   test "the traveler sees the driver's full contact details after acceptance",
        %{conn: conn, traveler: traveler, booking: booking, driver: driver} do
     {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")

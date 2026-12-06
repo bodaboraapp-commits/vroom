@@ -1260,6 +1260,7 @@ defmodule VirtualStageWeb.PreviewComponents do
             {:home, "hero-home", "Home"},
             {:explore, "hero-map", "Explore"},
             {:ride, "hero-key", "Ride"},
+            {:history, "hero-clock", "History"},
             {:wallet, "hero-wallet", "Wallet"}
           ]
 
@@ -1268,6 +1269,7 @@ defmodule VirtualStageWeb.PreviewComponents do
             {:home, "hero-home", "Home"},
             {:drive, "hero-car", "Drive"},
             {:create, "hero-plus", "Offer"},
+            {:driver_history, "hero-clock", "History"},
             {:wallet, "hero-wallet", "Wallet"}
           ]
 
@@ -1328,6 +1330,8 @@ defmodule VirtualStageWeb.PreviewComponents do
   defp nav_href(:drive, _), do: "/driver"
   defp nav_href(:create, _), do: "/driver/create"
   defp nav_href(:wallet, _), do: "/wallet"
+  defp nav_href(:history, _), do: "/rides"
+  defp nav_href(:driver_history, _), do: "/driver/history"
   defp nav_href(_, _), do: "/explore"
   @doc "Numeric keypad for the driver PIN handshake."
   attr :pin, :string, required: true

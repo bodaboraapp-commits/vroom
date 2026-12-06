@@ -109,7 +109,7 @@ seats, decrement `available_seats`, generate the random 4 digit `meetup_pin`, se
 `accepted`, cancel the expiry job, unlock chat, push-notify the traveler and post
 the AI meetup landmark tip into the thread. **No driver acceptance fee is charged
 in the target model**; the driver pays the non-refundable virtual-stage fee when
-the stage is published/activated. The current code still charges a driver fee on
+the stage is published/activated. Acceptance is free. The current code charges the stage fee on
 accept and must be migrated.
 
 ### Decline / timeout refund

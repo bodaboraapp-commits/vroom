@@ -1,6 +1,6 @@
-# Vroom — Riding Journey, End to End
+# Vroom â€” Riding Journey, End to End
 
-**Consolidated backlog:** [GAPS_AND_PENDING.md](GAPS_AND_PENDING.md) — gaps and pending driver/rider items.
+**Consolidated backlog:** [GAPS_AND_PENDING.md](GAPS_AND_PENDING.md) â€” gaps and pending driver/rider items.
 
 **Audit scope:** the traveller path as implemented in the current workspace, checked against
 [PROJECT_SPEC-v2.md](../PROJECT_SPEC-v2.md), [docs/TESTER_GUIDE.md](TESTER_GUIDE.md) and
@@ -19,7 +19,7 @@ Login -> Profile -> Rider view -> Explore/search -> Match
 
 **Matching lifecycle:** matching is successful/ends when the **driver accepts** after the
 rider has paid the matchmaking fee. The handshake PIN makes matching **complete**. The ride is
-**complete** when the rider’s geolocation reaches the destination stage. Lipa na Pochi is paid
+**complete** when the riderâ€™s geolocation reaches the destination stage. Lipa na Pochi is paid
 directly and is outside the platform.
 
 **Business model:** Vroom is a **matchmaking platform**. The rider pays the **matchmaking
@@ -28,7 +28,7 @@ share is display-only** and is paid directly to the driver through the displayed
 number; Vroom never processes, collects, holds or reconciles fuel money.
 
 **Cross-flow note:** the driving flow now matches the riding order:
-**Accept (no acceptance fee; rider has paid matchmaking fee) → Handshake PIN → In transit**.
+**Accept (no acceptance fee; rider has paid matchmaking fee) â†’ Handshake PIN â†’ In transit**.
 See [DRIVER_JOURNEY_AUDIT.md](DRIVER_JOURNEY_AUDIT.md).
 
 **Verdict:** the demo happy path is fully wired. The real-world loop is **not fully closed**:
@@ -89,15 +89,15 @@ pending_driver        pending_payment
        Matchmaking fee visible in wallet
 ```
 
-> Both updated flows use the same order: accept → handshake PIN. The remaining cross-flow
+> Both updated flows use the same order: accept â†’ handshake PIN. The remaining cross-flow
 > gap is the driver stage-fee activation gate described below. Fuel share is intentionally
 > outside the platform and is not counted as a gap.
 
 The automated proof of this path is
 [`test/virtual_stage_web/live/traveller_journey_test.exs`](../test/virtual_stage_web/live/traveller_journey_test.exs).
-It covers OTP → rider view → explore → seat → wallet payment → driver accept → PIN →
-Pochi unlock → completion → rating → wallet, plus the empty-wallet M-Pesa path and the
-“Notify me” fallback.
+It covers OTP â†’ rider view â†’ explore â†’ seat â†’ wallet payment â†’ driver accept â†’ PIN â†’
+Pochi unlock â†’ completion â†’ rating â†’ wallet, plus the empty-wallet M-Pesa path and the
+â€œNotify meâ€ fallback.
 
 ---
 
@@ -111,33 +111,33 @@ Pochi unlock → completion → rating → wallet, plus the empty-wallet M-Pesa 
 | 3 | Chooses rider view | `/choose-role` | Session role `traveler`; redirect to `/explore` | **Closed** |
 | 4 | Searches for a ride | `/explore` | Manual origin/destination/date/passengers, women-only/vibe filters, AI commute parser | **Closed, with fallback** |
 | 5 | Swipes / matches | `/explore` | PostGIS corridor matching, verified-driver card, seat availability | **Closed** |
-| 6 | Picks a seat | seat map | `SeatSelectorComponent`; selected seats held in LiveView state | **Partial — pending payment does not reserve seats** |
-| 7 | Pays the Vroom matchmaking fee | payment sheet | `Transit.request_booking/3`: credit → wallet → M-Pesa; booking becomes `pending_driver` or `pending_payment`; 15 min driver expiry or 10 min payment expiry is scheduled | **Closed for wallet/credit; real M-Pesa is sandbox** |
-| 8 | Waits for the driver | `/rides/:id` | Pending-payment STK waiting state, resend number, check status; then pending-driver countdown | **Partial — page is reachable by URL, but not surfaced in nav after leaving** |
-| 9 | Driver accepts | driver dashboard | Seats removed, PIN generated, traveller pushed to ride. **Matching is successful/ends here. No driver acceptance fee in the target model**; current code still charges one. | **Partial — fee model mismatch** |
+| 6 | Picks a seat | seat map | `SeatSelectorComponent`; selected seats held in LiveView state | **Partial â€” pending payment does not reserve seats** |
+| 7 | Pays the Vroom matchmaking fee | payment sheet | `Transit.request_booking/3`: credit â†’ wallet â†’ M-Pesa; booking becomes `pending_driver` or `pending_payment`; 15 min driver expiry or 10 min payment expiry is scheduled | **Closed for wallet/credit; real M-Pesa is sandbox** |
+| 8 | Waits for the driver | `/rides/:id` | Pending-payment STK waiting state, resend number, check status; then pending-driver countdown | **Partial â€” page is reachable by URL, but not surfaced in nav after leaving** |
+| 9 | Driver accepts | driver dashboard | Seats removed, PIN generated, traveller pushed to ride. **Matching is successful/ends here. Accepting a match is free for the driver.** | **Partial â€” fee model mismatch** |
 | 10 | Meets driver and reads PIN | `/rides/:id` | Traveller sees PIN and car/plate; driver enters PIN | **Closed, with a Pochi privacy leak before PIN** |
 | 10b | Post-accept safety | `/rides/:id` | If the driver cancels, marks a no-show, or the PIN window expires, the match is released, the matchmaking fee is refunded and the seats reopen. | **Closed** |
-| 11 | Pays fuel share directly | Pochi card | Number unlocked after PIN, amount shown, dial/copy action. **Fuel share is display-only and settled off-platform by design.** | **Closed — no platform settlement expected** |
-| 12 | Rides / chats | `/rides/:id` | Chat guard masks phone/Pochi numbers until PIN; live GPS token exists | **Partial — tracking link is not exposed** |
+| 11 | Pays fuel share directly | Pochi card | Number unlocked after PIN, amount shown, dial/copy action. **Fuel share is display-only and settled off-platform by design.** | **Closed â€” no platform settlement expected** |
+| 12 | Rides / chats | `/rides/:id` | Chat guard masks phone/Pochi numbers until PIN; live GPS token exists | **Partial â€” tracking link is not exposed** |
 | 13 | Ride completes | `/rides/:id` | Rider/driver geolocation reaches the destination stage; the app auto-completes idempotently at the 200 m destination geofence, with manual **Complete ride** as fallback. Receipt/impact generated. | **Closed** |
 | 14 | Rates driver | `/rides/:id` | Review stored, rating refreshed, AI summary job enqueued | **Closed** |
 | 15 | Checks wallet | `/wallet` | Matchmaking-fee/refund/top-up ledger | **Closed** |
-| 16 | Looks for past rides | — | `Transit.list_bookings_for_traveler/1` exists but is not used by any UI | **Not closed** |
+| 16 | Looks for past rides | â€” | `Transit.list_bookings_for_traveler/1` exists but is not used by any UI | **Not closed** |
 
 ---
 
 ## 3. What is genuinely closed
 
 - **Search and matching:** corridor search, date/passenger filters, women-only/vibe filters,
-  PostGIS pickup/dropoff ordering, empty-result “Notify me”.
-- **Happy-path booking:** credit → wallet → M-Pesa funding order, booking state machine,
+  PostGIS pickup/dropoff ordering, empty-result â€œNotify meâ€.
+- **Happy-path booking:** credit â†’ wallet â†’ M-Pesa funding order, booking state machine,
   15-minute driver-response expiry with refund, 10-minute pending-payment expiry.
 - **Driver side of the loop:** pending request notification, accept/decline (accept is free in
   the target model), refund on decline/timeout, seat removal, PIN generation.
 - **Handshake:** PIN verification, invalid-PIN limit, move to `in_transit`, Pochi card
   data and chat unlock after PIN.
-- **Ride completion:** target trigger is the rider’s GPS reaching the destination stage. The current UI only renders **Complete ride** for the driver, so this remains partial; impact calculation, green receipt, rating, wallet debit and review summary follow completion.
-- **Route-alert demand loop:** “Notify me” rows are fulfilled when a matching trip is
+- **Ride completion:** target trigger is the riderâ€™s GPS reaching the destination stage. The current UI only renders **Complete ride** for the driver, so this remains partial; impact calculation, green receipt, rating, wallet debit and review summary follow completion.
+- **Route-alert demand loop:** â€œNotify meâ€ rows are fulfilled when a matching trip is
   published, with push/SMS fallback.
 - **PWA:** installable shell, offline fallback, push permission flow, public tracking route.
 - **Fuel share/Pochi (by design):** the driver shows the per-seat fuel share and Pochi
@@ -155,15 +155,15 @@ Pochi unlock → completion → rating → wallet, plus the empty-wallet M-Pesa 
 | Rider view | Required | Required | Closed |
 | Matchmaking fee to Vroom | Pay per seat | n/a | Closed in demo; real Daraja sandbox |
 | Driver virtual-stage fee | Stage only appears after driver pays/activates | Required and non-refundable per trip | **Not implemented** |
-| Handshake PIN | After driver accepts | After accept (no acceptance fee) | Accept → PIN |
-| Driver acceptance fee | None — free | None — free | Charged on accept (must be removed) |
+| Handshake PIN | After driver accepts | After accept (no acceptance fee) | Accept â†’ PIN |
+| Driver acceptance fee | None â€” free | None â€” free | Free (closed) |
 | Fuel share per seat | Display only; paid direct via Pochi | Set/displayed by driver | Entered on `/driver/create`; not platform-collected |
 | Matching end | Driver accepts | Driver accepts | Closed |
-| Ride completion | GPS reaches destination stage → receipt → rating → wallet | Same | Manual driver-only; geofence missing |
+| Ride completion | GPS reaches destination stage â†’ receipt â†’ rating â†’ wallet | Same | Manual driver-only; geofence missing |
 
 ---
 
-### P1 — Riders can see stages before the new virtual-stage activation gate
+### P1 â€” Riders can see stages before the new virtual-stage activation gate
 
 The corrected driving flow adds:
 
@@ -180,7 +180,7 @@ has been confirmed; keep pending-activation stages private.
 
 ---
 
-### P0 — Production is still a demo/sandbox, not a real payment loop
+### P0 â€” Production is still a demo/sandbox, not a real payment loop
 
 **Where:** Render environment and payment/demo wiring.
 
@@ -188,7 +188,7 @@ has been confirmed; keep pending-activation stages private.
 - `DARAJA_BASE_URL` is `https://sandbox.safaricom.co.ke` with the sandbox shortcode.
 - `VROOM_FIREBASE_LOGIN=0` and no Africa's Talking credentials are configured, so real OTP
   delivery is not available; the login UI exposes the dev OTP in demo mode.
-- Demo mode makes the ride page render **“Simulate M-Pesa confirmation”**. That action calls
+- Demo mode makes the ride page render **â€œSimulate M-Pesa confirmationâ€**. That action calls
   the same confirmation path as a real callback, so a traveller can mark the matchmaking fee paid
   without paying.
 
@@ -202,12 +202,12 @@ rendered when live payments are enabled.
 
 ---
 
-### P0 — Lipa na Pochi and the driver’s phone are revealed before PIN verification
+### P0 â€” Lipa na Pochi and the driverâ€™s phone are revealed before PIN verification
 
 **Where:** [`lib/virtual_stage_web/live/ride_live/active.ex`](../lib/virtual_stage_web/live/ride_live/active.ex)
 
 `driver_contact/2` exposes both `phone` and `pochi_phone` for statuses
-`pending_driver`, `accepted`, `in_transit` and `completed`. The “Driver confirmed” card is
+`pending_driver`, `accepted`, `in_transit` and `completed`. The â€œDriver confirmedâ€ card is
 rendered for every status except `pending_driver`, and it renders the Pochi link whenever
 `@driver_contact.pochi_phone` is present.
 
@@ -223,7 +223,7 @@ currently asserts the Pochi number is visible immediately after acceptance.
 
 ---
 
-### P0 — Pending requests disappear from navigation
+### P0 â€” Pending requests disappear from navigation
 
 **Where:** [`lib/virtual_stage_web/role_routing.ex`](../lib/virtual_stage_web/role_routing.ex)
 and [`lib/virtual_stage/transit.ex`](../lib/virtual_stage/transit.ex)
@@ -231,18 +231,18 @@ and [`lib/virtual_stage/transit.ex`](../lib/virtual_stage/transit.ex)
 `Transit.active_ride_for/1` only returns `accepted` and `in_transit` bookings.
 `RoleRouting.traveler_path/1`, the `/ride` shortcut and the bottom nav therefore send a
 traveller with `pending_payment` or `pending_driver` back to `/explore`. There is also no
-“waiting requests” card on Explore. The request exists only on the original `/rides/:id`
+â€œwaiting requestsâ€ card on Explore. The request exists only on the original `/rides/:id`
 screen or in push notifications.
 
 **Effect:** if the traveller closes the tab while waiting for payment or for the driver, the
 app loses the waiting request until they remember the ride URL or a push arrives.
 
 **Close it:** add a traveller pending-request query and card (or include pending states in
-the “Ride” shortcut), with countdown and “waiting/retry/cancel” actions.
+the â€œRideâ€ shortcut), with countdown and â€œwaiting/retry/cancelâ€ actions.
 
 ---
 
-### P1 — No traveller cancellation or no-show exit after payment
+### P1 â€” No traveller cancellation or no-show exit after payment
 
 **Where:** `Transit`, RideLive, Explore.
 
@@ -255,7 +255,7 @@ the “Ride” shortcut), with countdown and “waiting/retry/cancel” actions.
   `accepted`.
 - The UI has no cancel control on `/rides/:id`.
 
-**Effect:** a driver who accepts and never arrives leaves the traveller’s fee locked with no
+**Effect:** a driver who accepts and never arrives leaves the travellerâ€™s fee locked with no
 self-service way out.
 
 **Close it:** add traveler cancel rules before/after acceptance, a no-show report that
@@ -263,7 +263,7 @@ triggers admin review/refund, and a resolution state for PIN-locked bookings.
 
 ---
 
-### P1 — `pending_payment` does not reserve seats; duplicate requests are possible
+### P1 â€” `pending_payment` does not reserve seats; duplicate requests are possible
 
 **Where:** `Transit.booked_seats`, `validate_request/4`, `upsert_booking/6`.
 
@@ -281,9 +281,9 @@ payment request transactional per traveler/seat and reject while a payment is al
 
 ---
 
-### P1 — Late M-Pesa callback after expiry is not reconciled
+### P1 â€” Late M-Pesa callback after expiry is not reconciled
 
-**Where:** `PendingPaymentExpiryWorker` → `Transit.cancel_unpaid_booking/1`; webhook →
+**Where:** `PendingPaymentExpiryWorker` â†’ `Transit.cancel_unpaid_booking/1`; webhook â†’
 `Billing.confirm_checkout/2`.
 
 The expiry worker cancels the booking but does not mark the checkout request failed. A late
@@ -299,35 +299,35 @@ and immediately refund or create an admin reconciliation task idempotently.
 
 ---
 
-### P1 — Live tracking route exists but the traveller never gets the link
+### P1 â€” Live tracking route exists but the traveller never gets the link
 
 **Where:** `Transit` generates `live_share_token`; `/track/:token` is routed to
 `TripLive.PublicTrack`; no traveller-facing template links to it.
 
-**Effect:** the “live GPS tracking URL” in the spec is unreachable through the product UI.
+**Effect:** the â€œlive GPS tracking URLâ€ in the spec is unreachable through the product UI.
 
-**Close it:** expose a “Share live ride” link on the accepted/in-trip screen, scoped to the
+**Close it:** expose a â€œShare live rideâ€ link on the accepted/in-trip screen, scoped to the
 token and only after PIN verification, with revoke/expiry.
 
 ---
 
-### P0 — Ride completion does not use the destination-stage geofence
+### P0 â€” Ride completion does not use the destination-stage geofence
 
 **Where:** `Transit.complete_booking/2`, RideLive.
 
 The target trigger is **rider geolocation matching the destination stage**. The current code
-only reaches `completed` when the **driver taps “Complete ride”** on `/rides/:id`. The backend
+only reaches `completed` when the **driver taps â€œComplete rideâ€** on `/rides/:id`. The backend
 accepts either participant, but only the driver sees the control. There is no geofence trigger,
 no automatic completion and no stale-ride timeout.
 
-**Close it:** detect destination-stage geofence arrival from the rider’s geolocation, complete
+**Close it:** detect destination-stage geofence arrival from the riderâ€™s geolocation, complete
 the booking idempotently, and keep a manual fallback for denied GPS/dead zones. Add a
 stale-ride timeout for rides that never reach the destination signal.
 
-### P2 — No traveller ride history or receipt index
+### P2 â€” No traveller ride history or receipt index
 
 `Transit.list_bookings_for_traveler/1` is defined but unused. The wallet shows ledger rows,
-but there is no “My rides” list to reopen a completed receipt, re-rate, or download an
+but there is no â€œMy ridesâ€ list to reopen a completed receipt, re-rate, or download an
 impact record.
 
 **Close it:** add a traveller bookings tab using the existing query, with status filters and
@@ -335,21 +335,21 @@ links to `/rides/:id`.
 
 ---
 
-### P2 — M-Pesa payer number is not remembered
+### P2 â€” M-Pesa payer number is not remembered
 
 The checkout sheet defaults to the account phone; a traveller paying from another number has
 to retype it on every booking. The recent form fix makes the typed number reliable, but the
 selection is not persisted as a traveller preference.
 
-**Close it:** store a `payment_phone` preference per traveller (with an explicit “use account
-number” reset) and prefill it on the checkout sheet.
+**Close it:** store a `payment_phone` preference per traveller (with an explicit â€œuse account
+numberâ€ reset) and prefill it on the checkout sheet.
 
 ---
 
-### P2 — Notifications exist, but there is no in-app notification centre
+### P2 â€” Notifications exist, but there is no in-app notification centre
 
 Push/SMS covers driver acceptance, route alerts and match updates, but there is no in-app
-inbox or route-alert status (“waiting / filled”). A traveller who denies push permission has
+inbox or route-alert status (â€œwaiting / filledâ€). A traveller who denies push permission has
 no visible follow-up trail.
 
 **Close it:** add a small notifications feed or route-alert status list; keep push/SMS as the
@@ -362,7 +362,7 @@ delivery channel.
 ```text
 Search -> Match -> Seat -> Pay Vroom fee -> Wait for driver -> Accepted
    |        |        |          |                 |              |
-   |        |        |          |                 +-- accept → handshake PIN (both flows aligned)
+   |        |        |          |                 +-- accept â†’ handshake PIN (both flows aligned)
    |        |        |          +-- stage must be activated after virtual-stage fee
    |        |        |          |                 |              +-- P0 Pochi/phone shown too early
    |        |        |          |                 +-- P0 pending request not in nav
@@ -409,12 +409,12 @@ Search -> Match -> Seat -> Pay Vroom fee -> Wait for driver -> Accepted
 
 ## 7. Source references
 
-- [PROJECT_SPEC-v2.md — traveller flow and handshake](../PROJECT_SPEC-v2.md)
-- [docs/TESTER_GUIDE.md — scripted traveller journey](TESTER_GUIDE.md)
-- [docs/ROADMAP.md — booking state machine and workflow](ROADMAP.md)
-- [README.md — product summary and routes](../README.md)
+- [PROJECT_SPEC-v2.md â€” traveller flow and handshake](../PROJECT_SPEC-v2.md)
+- [docs/TESTER_GUIDE.md â€” scripted traveller journey](TESTER_GUIDE.md)
+- [docs/ROADMAP.md â€” booking state machine and workflow](ROADMAP.md)
+- [README.md â€” product summary and routes](../README.md)
 - [lib/virtual_stage/transit.ex](../lib/virtual_stage/transit.ex)
 - [lib/virtual_stage_web/live/traveler_live/explore.ex](../lib/virtual_stage_web/live/traveler_live/explore.ex)
 - [lib/virtual_stage_web/live/ride_live/active.ex](../lib/virtual_stage_web/live/ride_live/active.ex)
 - [test/virtual_stage_web/live/traveller_journey_test.exs](../test/virtual_stage_web/live/traveller_journey_test.exs)
-- [docs/DRIVER_JOURNEY_AUDIT.md — corrected driving flow](DRIVER_JOURNEY_AUDIT.md)
+- [docs/DRIVER_JOURNEY_AUDIT.md â€” corrected driving flow](DRIVER_JOURNEY_AUDIT.md)

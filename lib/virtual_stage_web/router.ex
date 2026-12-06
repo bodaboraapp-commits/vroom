@@ -61,12 +61,14 @@ defmodule VirtualStageWeb.Router do
 
       # rider modules
       live "/explore", TravelerLive.Explore, :index
+      live "/rides", TravelerLive.History, :index
       live "/rides/:id", RideLive.Active, :show
 
       # driver modules
       live "/driver/create", DriverLive.CreateTrip, :new
       live "/driver/trips/:id/edit", DriverLive.CreateTrip, :edit
       live "/driver/trips/:id/activate", DriverLive.CreateTrip, :activate
+      live "/driver/history", DriverLive.History, :index
       live "/driver", DriverLive.Dashboard, :index
       live "/driver/verify", DriverVerifyLive, :index
 

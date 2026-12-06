@@ -101,6 +101,12 @@ defmodule VirtualStageWeb.Layouts do
               label="Find a stage"
               active={@section == :explore}
             />
+            <.desktop_nav_link
+              href="/rides"
+              icon="hero-clock"
+              label="Ride history"
+              active={@section == :history}
+            />
           </div>
 
           <div :if={@driver_view?}>
@@ -112,6 +118,12 @@ defmodule VirtualStageWeb.Layouts do
               icon="hero-steering-wheel"
               label="Driver dashboard"
               active={@section == :drive}
+            />
+            <.desktop_nav_link
+              href="/driver/history"
+              icon="hero-clock"
+              label="Driver history"
+              active={@section == :driver_history}
             />
             <.desktop_nav_link
               href="/driver/create"
@@ -375,6 +387,8 @@ defmodule VirtualStageWeb.Layouts do
       String.contains?(title, "analytics") -> :analytics
       String.contains?(title, "Find your stage") -> :explore
       String.contains?(title, "Your ride") -> :explore
+      String.contains?(title, "Ride history") -> :history
+      String.contains?(title, "Driver history") -> :driver_history
       String.contains?(title, "Driver dashboard") -> :drive
       String.contains?(title, "Offer a stage") -> :create
       String.contains?(title, "Wallet") -> :wallet

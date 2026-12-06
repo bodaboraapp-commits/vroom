@@ -140,6 +140,12 @@ defmodule VirtualStageWeb.RideLive.Active do
     nil
   end
 
+  defp tracking_url(%{status: :in_transit, live_share_token: token})
+       when is_binary(token) and token != "",
+       do: "/track/#{token}"
+
+  defp tracking_url(_booking), do: nil
+
   defp pochi_for(:traveler, %{pin_verified_at: nil}) do
     nil
   end
@@ -590,44 +596,6 @@ defmodule VirtualStageWeb.RideLive.Active do
     end
   end
 
-  def handle_event("cancel_accepted", _params, socket) do
-    case VirtualStage.Transit.cancel_accepted_booking(
-           socket.assigns.user,
-           socket.assigns.booking.id
-         ) do
-      {:ok, _} ->
-        {:noreply,
-         Phoenix.LiveView.put_flash(
-           reload(socket),
-           :info,
-           "Match cancelled. The traveller was refunded and the seats were released."
-         )}
-
-      {:error, _} ->
-        {:noreply,
-         Phoenix.LiveView.put_flash(socket, :error, "Could not cancel this match.")}
-    end
-  end
-
-  def handle_event("traveller_no_show", _params, socket) do
-    case VirtualStage.Transit.traveller_no_show(
-           socket.assigns.user,
-           socket.assigns.booking.id
-         ) do
-      {:ok, _} ->
-        {:noreply,
-         Phoenix.LiveView.put_flash(
-           reload(socket),
-           :info,
-           "Traveller marked as a no-show. Their fee was refunded and the seats were released."
-         )}
-
-      {:error, _} ->
-        {:noreply,
-         Phoenix.LiveView.put_flash(socket, :error, "Could not record the no-show.")}
-    end
-  end
-
   def handle_event("complete", _params, socket) do
     case VirtualStage.Transit.complete_booking(socket.assigns.user, socket.assigns.booking.id) do
       {:ok, _} ->
@@ -858,15 +826,6 @@ defmodule VirtualStageWeb.RideLive.Active do
     ~H"""
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-
-      <div
-        :if={@booking.status in [:accepted, :in_transit]}
-        id="geo-share"
-        phx-hook="GeoShare"
-        data-interval-ms="10000"
-        class="hidden"
-        aria-hidden="true"
-      />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <div class="mt-3 flex items-start justify-between">
           <.link
@@ -1025,6 +984,10 @@ defmodule VirtualStageWeb.RideLive.Active do
                 M-Pesa number for this STK push
               </label>
 
+              <p class="text-[10px] text-muted">
+                Defaults to the traveler's number - edit it if someone else is paying.
+              </p>
+
               <input
                 id="stk-phone"
                 type="tel"
@@ -1036,24 +999,12 @@ defmodule VirtualStageWeb.RideLive.Active do
               />
               <button
                 type="submit"
-                phx-disable-with="Sending STKÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦"
+                phx-disable-with="Sending STK…"
                 class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
               >
                 Resend STK to this number
               </button>
             </form>
-
-            <p class="mt-1.5 text-center text-[10px] text-muted">
-              Defaults to the traveler's number - edit it if someone else is paying.
-            </p>
-
-            <button
-              type="button"
-              phx-click="check_mpesa"
-              class="mt-2 min-h-10 w-full text-[11px] font-semibold text-brand-cyan-deep underline underline-offset-4"
-            >
-              I have paid - check status
-            </button>
 
             <p class="mt-1.5 text-center text-[10px] text-muted">
               This page updates when Safaricom confirms the STK push.
@@ -1234,40 +1185,6 @@ defmodule VirtualStageWeb.RideLive.Active do
             </div>
           </div>
 
-          <div
-            :if={@role == :driver && @booking.status == :accepted}
-            class="mt-4 rounded-2xl bg-rose-50 p-3 ring-1 ring-rose-200"
-          >
-            <p class="text-xs font-bold text-rose-900">Post-accept safety</p>
-
-            <p class="mt-1 text-[11px] leading-relaxed text-rose-800">
-              If you cannot make it, or the traveller does not show up, release the match.
-              The traveller's matchmaking fee is refunded and the seats reopen.
-            </p>
-
-            <div class="mt-2 flex gap-2">
-              <button
-                type="button"
-                id="cancel-accepted-match"
-                phx-click="cancel_accepted"
-                data-confirm="Cancel this accepted match? The traveller's matchmaking fee will be refunded."
-                class="min-h-10 flex-1 rounded-full bg-rose-600 px-3 text-xs font-bold text-white"
-              >
-                Cancel match
-              </button>
-
-              <button
-                type="button"
-                id="traveller-no-show"
-                phx-click="traveller_no_show"
-                data-confirm="Mark the traveller as a no-show? Their matchmaking fee will be refunded."
-                class="min-h-10 flex-1 rounded-full bg-white px-3 text-xs font-bold text-rose-700 ring-1 ring-rose-300"
-              >
-                Traveller no-show
-              </button>
-            </div>
-          </div>
-
           <div :if={@pochi} class="mt-4 rounded-2xl bg-callout-navy p-4 text-white">
             <p class="text-xs font-semibold text-brand-cyan">Lipa na Pochi</p>
 
@@ -1289,7 +1206,7 @@ defmodule VirtualStageWeb.RideLive.Active do
           class="mt-4 rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200"
         >
           <p class="font-display text-base font-bold text-emerald-900">
-            Matching complete Â· ride in progress
+            Matching complete · ride in progress
           </p>
 
           <p class="mt-1 text-sm leading-relaxed text-emerald-800">
@@ -1375,7 +1292,7 @@ defmodule VirtualStageWeb.RideLive.Active do
             </div>
 
             <div class="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
-              <span class="text-muted">Driver stage fee</span>
+              <span class="text-muted">Virtual-stage fee</span>
               <span class="font-semibold text-brand-slate">KES {VirtualStageWeb.ViewModels.money(
                 @booking.driver_fee_paid_kes
               )}</span>
@@ -1465,6 +1382,47 @@ defmodule VirtualStageWeb.RideLive.Active do
               Submit rating
             </button>
           </form>
+        </div>
+
+        <div
+          :if={tracking_url(@booking)}
+          class="mt-4 rounded-3xl bg-callout-navy p-5 text-white shadow-sm"
+        >
+          <p class="flex items-center gap-2 text-[10px] font-bold tracking-[0.16em] text-brand-cyan uppercase">
+            <.icon name="hero-map-pin" class="size-4" /> Live ride tracking
+          </p>
+
+          <p class="mt-1.5 text-sm text-white/75">
+            Share this private link with someone you trust so they can follow the ride to the
+            destination stage.
+          </p>
+
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <a
+              href={tracking_url(@booking)}
+              target="_blank"
+              rel="noopener"
+              class="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold text-white ring-1 ring-white/15"
+            >
+              <.icon name="hero-arrow-top-right-on-square" class="size-4 text-brand-cyan" />
+              Open live map
+            </a>
+
+            <div
+              id="ride-tracking-share"
+              phx-hook="TrackingShare"
+              data-track-url={tracking_url(@booking)}
+              class="flex-1"
+            >
+              <button
+                type="button"
+                data-share
+                class="min-h-10 w-full rounded-full bg-brand-cyan px-4 text-xs font-bold text-brand-slate"
+              >
+                Share tracking link
+              </button>
+            </div>
+          </div>
         </div>
 
         <div :if={@booking.status in [:accepted, :in_transit, :completed]} class="mt-6">

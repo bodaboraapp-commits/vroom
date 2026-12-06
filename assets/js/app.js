@@ -18,9 +18,11 @@ import PlacesPicker from "./hooks/places_picker"
 import ChatScroll from "./hooks/chat_scroll"
 import PwaInstall from "./hooks/pwa_install"
 import EcoShare from "./hooks/eco_share"
+import TrackingShare from "./hooks/tracking_share"
 import FirebaseLogin from "./hooks/firebase_login"
 import FlashAutoDismiss from "./hooks/flash_auto_dismiss"
 import setupFlashAutoDismiss from "./flash_auto_dismiss"
+import {setupPwaEnvironment} from "./pwa_environment"
 import setupInstallBar from "./install_bar"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
@@ -38,6 +40,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     ChatScroll,
     PwaInstall,
     EcoShare,
+    TrackingShare,
     FirebaseLogin,
     FlashAutoDismiss,
   },
@@ -79,6 +82,9 @@ document.addEventListener("pointerleave", clearPressedTap, {passive: true})
 window.addEventListener("blur", clearPressedTap)
 liveSocket.connect()
 window.liveSocket = liveSocket
+
+// PWA environment: low-network/low-spec presentation hints and an offline banner.
+setupPwaEnvironment()
 
 // Persistent install bar above the marketing nav (controller-rendered pages).
 setupInstallBar()
