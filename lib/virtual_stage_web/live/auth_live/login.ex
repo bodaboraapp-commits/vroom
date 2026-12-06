@@ -23,7 +23,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
        |> assign(:otp, "")
        |> assign(:dev_code, nil)
        |> assign(:error, nil)
-       |> assign(:agreed, false)
+       |> assign(:agreed, true)
        |> assign(:submitting, false)
        |> assign(:auth_mode, if(Firebase.login_enabled?(), do: :firebase, else: :otp))
        |> assign(:firebase_config, Firebase.client_config() || %{})}
@@ -80,6 +80,10 @@ defmodule VirtualStageWeb.AuthLive.Login do
     end
   end
 
+  def handle_event("phone_changed", %{"phone" => phone}, socket) do
+    {:noreply, socket |> assign(:phone, phone) |> assign(:error, nil)}
+  end
+
   def handle_event("toggle_agree", _params, socket) do
     {:noreply, assign(socket, :agreed, not socket.assigns.agreed)}
   end
@@ -116,6 +120,36 @@ defmodule VirtualStageWeb.AuthLive.Login do
   end
 
   def handle_event("verify", %{"code" => code}, socket) do
+    verify_code(socket, code)
+  end
+
+  def handle_event("otp_changed", %{"code" => code}, socket) do
+    digits = String.replace(to_string(code), ~r/[^0-9]/, "") |> String.slice(0, 6)
+    socket = assign(socket, :otp, digits)
+
+    if Regex.match?(~r/^[0-9]{6}$/, digits) do
+      verify_code(socket, digits)
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("resend", _params, socket) do
+    send(self(), :resend)
+    {:noreply, assign(socket, :otp, "")}
+  end
+
+  def handle_event("change_phone", _params, socket) do
+    {:noreply, socket |> assign(:step, :phone) |> assign(:error, nil)}
+  end
+
+  def handle_event("goto", %{"screen" => _screen}, socket) do
+    {:noreply, socket}
+  end
+
+  defp verify_code(socket, code) do
+    code = String.replace(to_string(code), ~r/[^0-9]/, "")
+
     case Accounts.verify_otp(socket.assigns.phone, code) do
       {:ok, user} ->
         token = UserAuth.login_token(user)
@@ -142,19 +176,6 @@ defmodule VirtualStageWeb.AuthLive.Login do
       {:error, _reason} ->
         {:noreply, assign(socket, :error, "Could not verify that code. Try again.")}
     end
-  end
-
-  def handle_event("resend", _params, socket) do
-    send(self(), :resend)
-    {:noreply, assign(socket, :otp, "")}
-  end
-
-  def handle_event("change_phone", _params, socket) do
-    {:noreply, socket |> assign(:step, :phone) |> assign(:error, nil)}
-  end
-
-  def handle_event("goto", %{"screen" => _screen}, socket) do
-    {:noreply, socket}
   end
 
   def handle_info(:resend, socket) do
@@ -269,6 +290,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
                     type="tel"
                     name="phone"
                     value={@phone}
+                    phx-change="phone_changed"
                     inputmode="numeric"
                     autocomplete="tel-national"
                     placeholder="712 345 678"
@@ -336,6 +358,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 type="text"
                 name="code"
                 value={@otp}
+                phx-change="otp_changed"
                 inputmode="numeric"
                 autocomplete="one-time-code"
                 maxlength="6"
@@ -428,6 +451,7 @@ defmodule VirtualStageWeb.AuthLive.Login do
                 <input
                   type="checkbox"
                   data-firebase-agree
+                  checked
                   required
                   aria-required="true"
                   aria-label="Agree to travel safely and pay the driver directly"

@@ -18,12 +18,12 @@ defmodule VirtualStageWeb.AuthLiveTest do
     assert html =~ "M50 34C38 6 5 8 5 34"
     assert has_element?(view, "#phone-form")
     assert html =~ "Send me a verification code"
-    assert has_element?(view, "#phone-form button[disabled]")
+    assert has_element?(view, "#phone-form input[type='checkbox'][checked]")
+    refute has_element?(view, "#phone-form button[disabled]")
   end
 
   test "requesting a code switches to the OTP step with the dev hint", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/login")
-    render_click(view, "toggle_agree")
 
     html =
       view
@@ -40,7 +40,6 @@ defmodule VirtualStageWeb.AuthLiveTest do
 
   test "an invalid phone number shows an error", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/login")
-    render_click(view, "toggle_agree")
 
     html =
       view
@@ -48,6 +47,33 @@ defmodule VirtualStageWeb.AuthLiveTest do
       |> render_submit()
 
     assert html =~ "Enter a valid Kenyan number"
+  end
+
+  test "the typed phone survives consent toggles", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/login")
+
+    render_change(view, "phone_changed", %{"phone" => "0712 345 678"})
+    render_click(view, "toggle_agree")
+    render_click(view, "toggle_agree")
+
+    assert has_element?(
+             view,
+             "#phone-form input[name='phone'][value='0712 345 678']"
+           )
+  end
+
+  test "the 6 digit code auto-verifies without pressing the button", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/login")
+
+    html =
+      view
+      |> form("#phone-form", phone: "0712 345 678")
+      |> render_submit()
+
+    [_, code] = Regex.run(~r/your code is <span[^>]*>(\d{6})<\/span>/, html)
+
+    assert {:error, {:redirect, %{status: 302, to: "/auth/confirm?token=" <> _}}} =
+             render_change(view, "otp_changed", %{"code" => code})
   end
 
   test "a signed-in user is redirected away from login", %{conn: conn} do
@@ -70,6 +96,7 @@ defmodule VirtualStageWeb.AuthLiveTest do
     assert html =~ "Continue with your phone"
     refute has_element?(view, "#phone-form")
     assert has_element?(view, "#firebase-rider-login [data-firebase-agree][required]")
+    assert has_element?(view, "#firebase-rider-login [data-firebase-agree][checked]")
 
     assert has_element?(
              view,

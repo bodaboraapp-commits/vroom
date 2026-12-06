@@ -50,6 +50,12 @@ const FirebaseLogin = {
 
     this.onSend = () => this.sendCode()
     this.onVerify = () => this.verifyCode()
+    this.onCodeInput = () => {
+      const digits = (this.codeInput?.value || "").replace(/[^0-9]/g, "").slice(0, 6)
+      if (this.codeInput) this.codeInput.value = digits
+      if (digits.length === 6 && !this.verifying) this.verifyCode()
+    }
+    this.verifying = false
     this.onChangePhone = () => this.showPhone()
     this.onSms = () => {
       if (this.agreeInput && !this.agreeInput.checked) {
@@ -66,6 +72,7 @@ const FirebaseLogin = {
 
     this.el.querySelector("[data-firebase-send]")?.addEventListener("click", this.onSend)
     this.el.querySelector("[data-firebase-verify]")?.addEventListener("click", this.onVerify)
+    this.codeInput?.addEventListener("input", this.onCodeInput)
     this.el
       .querySelector("[data-firebase-change-phone]")
       ?.addEventListener("click", this.onChangePhone)
@@ -164,6 +171,8 @@ const FirebaseLogin = {
       return
     }
 
+    if (this.verifying) return
+    this.verifying = true
     this.setError("")
     this.setBusy(true)
     this.setStatus("Verifying your number…")
@@ -174,6 +183,7 @@ const FirebaseLogin = {
       this.setStatus("Signed in. Loading your stages…")
       this.pushEvent("firebase_login", { id_token: idToken })
     } catch (error) {
+      this.verifying = false
       this.setError(this.messageFor(error))
       console.error("[Vroom Firebase]", error)
       this.setStatus("")
@@ -187,6 +197,7 @@ const FirebaseLogin = {
     this.setError("")
     this.setStatus("")
     this.codeInput.value = ""
+    this.verifying = false
     this.phoneInput.focus()
     this.resetRecaptcha()
   },
@@ -239,6 +250,7 @@ const FirebaseLogin = {
   destroyed() {
     this.el.querySelector("[data-firebase-send]")?.removeEventListener("click", this.onSend)
     this.el.querySelector("[data-firebase-verify]")?.removeEventListener("click", this.onVerify)
+    this.codeInput?.removeEventListener("input", this.onCodeInput)
     this.el
       .querySelector("[data-firebase-change-phone]")
       ?.removeEventListener("click", this.onChangePhone)
