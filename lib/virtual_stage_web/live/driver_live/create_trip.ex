@@ -696,16 +696,25 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
               </label>
             </div>
 
-            <div :if={@advice} class="mt-3 space-y-2">
-              <div
-                :if={@advice.ok?}
-                class="rounded-2xl bg-brand-cyan-soft p-3 text-xs text-brand-slate ring-1 ring-brand-cyan/25"
-              >
-                <p class="flex items-center gap-1.5 font-semibold text-brand-cyan-deep">
+            <details
+              :if={@advice && @advice.ok?}
+              id="ai-fuel-advisor"
+              phx-hook=".AdvisorAutoExpand"
+              class="group mt-3 rounded-2xl bg-brand-cyan-soft p-3 text-xs text-brand-slate ring-1 ring-brand-cyan/25"
+            >
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                <span class="flex items-center gap-1.5 font-semibold text-brand-cyan-deep">
                   <.icon name="hero-sparkles" class="size-3.5" /> AI fuel advisor
-                </p>
+                </span>
 
-                <p class="mt-1">
+                <span class="flex items-center gap-1 text-[11px] font-semibold text-brand-cyan-deep/80">
+                  <span class="group-open:hidden">Expand</span>
+                  <.icon name="hero-chevron-down" class="size-3.5 transition group-open:rotate-180" />
+                </span>
+              </summary>
+
+              <div class="mt-2">
+                <p>
                   Suggested split: KES {@advice.result["recommended_fuel_min_kes"]} - {@advice.result[
                     "recommended_fuel_max_kes"
                   ]} per seat
@@ -720,7 +729,20 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                   </span>
                 </div>
               </div>
-            </div>
+
+              <script :type={Phoenix.LiveView.ColocatedHook} name=".AdvisorAutoExpand">
+                export default {
+                  mounted() {
+                    this.expandTimer = setTimeout(() => {
+                      this.el.open = true
+                    }, 5000)
+                  },
+                  destroyed() {
+                    clearTimeout(this.expandTimer)
+                  }
+                }
+              </script>
+            </details>
           </div>
 
           <div class="grid grid-cols-2 gap-3">

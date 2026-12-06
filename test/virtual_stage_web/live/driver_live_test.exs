@@ -151,6 +151,12 @@ defmodule VirtualStageWeb.DriverLiveTest do
     html = render_async(view)
     assert html =~ "AI fuel advisor"
 
+    # The advisor card is collapsed by default and auto-expands after 5s.
+    assert has_element?(view, "details#ai-fuel-advisor")
+    refute has_element?(view, "details#ai-fuel-advisor[open]")
+    assert has_element?(view, "details#ai-fuel-advisor[phx-hook]")
+    assert html =~ "AdvisorAutoExpand"
+
     html =
       view
       |> form("#trip-form", %{
