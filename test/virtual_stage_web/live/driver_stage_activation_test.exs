@@ -61,7 +61,9 @@ defmodule VirtualStageWeb.DriverStageActivationTest do
     html = view |> element("#activate-stage-mpesa") |> render_click()
 
     assert html =~ "STK push sent"
-    assert has_element?(view, "#retry-stage-mpesa")
+    assert html =~ "Complete your M-Pesa payment"
+    assert has_element?(view, "#mpesa-progress")
+    assert has_element?(view, "#stage-stk-resend-form")
 
     trip = Repo.one!(from(t in VirtualStage.Transit.Trip, where: t.driver_id == ^driver.id))
     assert trip.status == :pending_activation
@@ -79,5 +81,36 @@ defmodule VirtualStageWeb.DriverStageActivationTest do
              })
 
     assert render(view) =~ "M-Pesa could not complete"
+  end
+
+  test "a successful STK activates the stage and ends the progress card", %{conn: conn} do
+    driver =
+      Fixtures.user!(%{
+        full_name: "STK Success Driver",
+        kyc_status: :verified,
+        pochi_phone_number: "+254712345002"
+      })
+
+    _vehicle = Fixtures.vehicle!(driver)
+    Fixtures.settings!()
+
+    {:ok, view, _html} = live(sign_in_driver(conn, driver), "/driver/create")
+
+    render_click(view, "toggle_women_only")
+    render_submit(view, "create_trip", %{"fuel_share" => "150"})
+
+    view |> element("#activate-stage-mpesa") |> render_click()
+
+    trip = Repo.one!(from(t in VirtualStage.Transit.Trip, where: t.driver_id == ^driver.id))
+
+    checkout =
+      Repo.one!(
+        from(r in VirtualStage.Billing.MpesaCheckoutRequest, where: r.trip_id == ^trip.id)
+      )
+
+    assert {:ok, _} = Billing.confirm_checkout(checkout.checkout_request_id, "TESTRECEIPT")
+    assert Repo.get!(VirtualStage.Transit.Trip, trip.id).status == :open
+    assert render(view) =~ "Stage is live"
+    refute render(view) =~ "Complete your M-Pesa payment"
   end
 end

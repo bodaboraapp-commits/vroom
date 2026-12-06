@@ -69,6 +69,9 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
          Application.get_env(:virtual_stage, :environment) == :test
      )
      |> assign(:stage_payment_pending?, false)
+     |> assign(:payment_step, 1)
+     |> assign(:payment_step_timers, [])
+     |> assign(:payment_check_message, nil)
      |> assign(:error, nil)
      |> assign(:stages, RouteCatalog.stages())
      |> assign_advice(origin, destination, ai_enabled)}
@@ -80,7 +83,22 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     case Transit.get_trip_for_driver(user, id) do
       %Trip{status: :pending_activation} = trip ->
         {:ok, fresh_socket} = mount_new(socket)
-        {:ok, assign(fresh_socket, :created_trip, Transit.get_public_trip!(trip.id))}
+        pending? = is_binary(trip.stage_fee_checkout_id)
+
+        fresh_socket =
+          fresh_socket
+          |> assign(:created_trip, Transit.get_public_trip!(trip.id))
+          |> assign(:stage_payment_pending?, pending?)
+          |> assign(:payment_check_message, nil)
+
+        fresh_socket =
+          if connected?(socket) and pending? do
+            schedule_payment_steps(fresh_socket)
+          else
+            fresh_socket
+          end
+
+        {:ok, fresh_socket}
 
       %Trip{status: :open} = trip ->
         {:ok,
@@ -136,6 +154,9 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
          |> assign(:driver_credits, user.free_driver_credits)
          |> assign(:payments_available?, true)
          |> assign(:stage_payment_pending?, false)
+         |> assign(:payment_step, 1)
+         |> assign(:payment_step_timers, [])
+         |> assign(:payment_check_message, nil)
          |> assign(:error, nil)
          |> assign(:stages, RouteCatalog.stages())
          |> assign_advice(origin, destination, ai_enabled)}
@@ -163,6 +184,15 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
   def handle_info(:maybe_advise, socket), do: {:noreply, socket}
 
+  def handle_info({:payment_step, step}, socket) do
+    if socket.assigns[:stage_payment_pending?] and is_nil(socket.assigns[:payment_check_message]) and
+         socket.assigns.payment_step < step do
+      {:noreply, assign(socket, :payment_step, step)}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_info({:stage_payment_failed, request}, socket) do
     trip = socket.assigns.created_trip
 
@@ -171,9 +201,10 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
       {:noreply,
        socket
-       |> assign(:stage_payment_pending?, false)
-       |> put_flash(
-         :error,
+       |> cancel_payment_step_timers()
+       |> assign(:stage_payment_pending?, true)
+       |> assign(
+         :payment_check_message,
          "M-Pesa could not complete: #{reason}. Check the number and resend the STK push."
        )}
     else
@@ -185,13 +216,38 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     if socket.assigns.created_trip && socket.assigns.created_trip.id == trip.id do
       {:noreply,
        socket
+       |> cancel_payment_step_timers()
        |> assign(:created_trip, Transit.get_public_trip!(trip.id))
        |> assign(:stage_payment_pending?, false)
+       |> assign(:payment_check_message, nil)
+       |> assign(:payment_step, 4)
        |> put_flash(:info, "Stage activated. It is now in the matching pool.")}
     else
       {:noreply, socket}
     end
   end
+
+  defp schedule_payment_steps(socket) do
+    socket = cancel_payment_step_timers(socket)
+
+    timers =
+      for {step, delay_ms} <- [{2, 900}, {3, 1_800}, {4, 2_700}] do
+        Process.send_after(self(), {:payment_step, step}, delay_ms)
+      end
+
+    socket
+    |> assign(:payment_step, 1)
+    |> assign(:payment_step_timers, timers)
+  end
+
+  defp cancel_payment_step_timers(socket) do
+    Enum.each(socket.assigns[:payment_step_timers] || [], &Process.cancel_timer/1)
+    assign(socket, :payment_step_timers, [])
+  end
+
+  defp step_state(step, current) when current > step, do: :done
+  defp step_state(step, current) when current == step, do: :active
+  defp step_state(_step, _current), do: :pending
 
   def handle_event("update_route", params, socket) do
     origin = Map.get(params, "origin", socket.assigns.origin)
@@ -328,6 +384,9 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
              |> assign(:created_trip, Transit.get_public_trip!(pending_trip.id))
              |> assign(:stage_phone, phone)
              |> assign(:stage_payment_pending?, true)
+             |> assign(:payment_step, 1)
+             |> assign(:payment_check_message, nil)
+             |> schedule_payment_steps()
              |> put_flash(:info, "STK push sent. Enter your M-Pesa PIN to activate the stage.")}
 
           {:error, :insufficient_credits} ->
@@ -357,6 +416,75 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
           {:error, reason} ->
             {:noreply, put_flash(socket, :error, payment_error_message(reason))}
         end
+    end
+  end
+
+  def handle_event("stage_resend_stk", %{"phone" => phone}, socket) do
+    trip = socket.assigns.created_trip
+    phone = Accounts.normalize_phone(phone) || socket.assigns.stage_phone
+
+    cond do
+      is_nil(trip) ->
+        {:noreply, socket}
+
+      not Accounts.valid_phone?(phone) ->
+        {:noreply, assign(socket, :payment_check_message, "Enter a valid M-Pesa number.")}
+
+      true ->
+        case Transit.activate_trip(socket.assigns.user, trip.id, "mpesa", phone) do
+          {:ok, {:pending_payment, pending_trip, _checkout}} ->
+            {:noreply,
+             socket
+             |> assign(:created_trip, Transit.get_public_trip!(pending_trip.id))
+             |> assign(:stage_phone, phone)
+             |> assign(:stage_payment_pending?, true)
+             |> assign(:payment_check_message, nil)
+             |> schedule_payment_steps()
+             |> put_flash(:info, "New STK push sent. Enter your M-Pesa PIN.")}
+
+          {:error, reason} ->
+            {:noreply, assign(socket, :payment_check_message, payment_error_message(reason))}
+        end
+    end
+  end
+
+  def handle_event("check_stage_payment", _params, socket) do
+    trip = socket.assigns.created_trip
+
+    with %Trip{} <- trip && Transit.get_trip_for_driver(socket.assigns.user, trip.id),
+         %Trip{stage_fee_checkout_id: checkout_id} when is_binary(checkout_id) <- trip,
+         {:ok, _result} <- Billing.reconcile_checkout(checkout_id) do
+      {:noreply,
+       socket
+       |> cancel_payment_step_timers()
+       |> assign(:created_trip, Transit.get_public_trip!(trip.id))
+       |> assign(:stage_payment_pending?, false)
+       |> assign(:payment_check_message, nil)
+       |> put_flash(:info, "Stage activated. It is now in the matching pool.")}
+    else
+      {:error, {:mpesa_result, code, description}} ->
+        {:noreply,
+         assign(
+           socket,
+           :payment_check_message,
+           "M-Pesa reported: #{description} (#{code}). Try again."
+         )}
+
+      {:error, {:checkout_failed, _request}} ->
+        {:noreply,
+         assign(
+           socket,
+           :payment_check_message,
+           "That M-Pesa payment failed. Resend the STK to retry."
+         )}
+
+      _ ->
+        {:noreply,
+         assign(
+           socket,
+           :payment_check_message,
+           "No confirmation yet. Check your phone and try again."
+         )}
     end
   end
 
@@ -539,7 +667,10 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                   The stage is not matchable until this fee is settled. Fuel share is separately paid to your Pochi.
                 </p>
 
-                <div :if={@payments_available?} class="mt-4">
+                <div
+                  :if={@payments_available? and not @stage_payment_pending?}
+                  class="mt-4"
+                >
                   <label
                     for="stage-mpesa-phone"
                     class="block text-[11px] font-semibold text-brand-slate"
@@ -565,22 +696,166 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
                 <div
                   :if={@stage_payment_pending?}
-                  class="mt-4 rounded-2xl bg-brand-cyan-soft p-3 text-xs font-semibold text-brand-cyan-deep"
+                  class="mt-4 overflow-hidden rounded-3xl bg-brand-cyan-soft ring-1 ring-brand-cyan/30"
+                  role="status"
+                  aria-live="polite"
                 >
-                  STK push sent. Enter your M-Pesa PIN to activate the stage; this page updates automatically.
-                </div>
+                  <div class="p-4">
+                    <div class="relative mx-auto grid size-20 place-items-center">
+                      <span class="absolute size-20 animate-ping rounded-full bg-brand-cyan/25"></span>
+                      <span class="relative grid size-14 place-items-center rounded-full bg-brand-cyan text-white">
+                        <.icon name="hero-device-phone-mobile" class="size-6" />
+                      </span>
+                    </div>
 
-                <button
-                  :if={@stage_payment_pending? && @payments_available?}
-                  type="button"
-                  id="retry-stage-mpesa"
-                  phx-click="activate_stage"
-                  phx-value-source="mpesa"
-                  phx-disable-with="Resending STK..."
-                  class="mt-3 min-h-11 w-full rounded-full bg-white px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
-                >
-                  Resend STK to this number
-                </button>
+                    <p class="mt-3 text-center font-display text-lg font-extrabold text-slate-900">
+                      Complete your M-Pesa payment
+                    </p>
+
+                    <p class="mt-1 text-center text-xs leading-relaxed text-brand-slate">
+                      Safaricom sent an STK push to <span class="font-bold text-slate-900">{@stage_phone}</span>.
+                      Enter your M-Pesa PIN to confirm the
+                      <span class="font-bold text-slate-900">KES {VirtualStageWeb.ViewModels.money(
+                        @stage_fee
+                      )}</span>
+                      stage activation fee.
+                    </p>
+
+                    <ol id="mpesa-progress" class="mt-4 space-y-2 text-left" aria-live="polite">
+                      <%= for {step, title, hint} <- [
+                        {1, "Processing", "Checkout created"},
+                        {2, "STK Push Sent To Your Phone", @stage_phone},
+                        {3, "Enter Your MPESA PIN", "Check your phone now"},
+                        {4, "Waiting Payment Confirmation", "Safaricom is confirming your payment"}
+                      ] do %>
+                        <% state = step_state(step, @payment_step) %>
+                        <li class={[
+                          "flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1 transition-all duration-500",
+                          state == :done && "bg-white/70 ring-brand-cyan/20",
+                          state == :active && "bg-white ring-brand-cyan/40",
+                          state == :pending && "bg-white/50 ring-slate-200"
+                        ]}>
+                          <span class={[
+                            "grid size-6 shrink-0 place-items-center rounded-full transition-colors duration-500",
+                            state in [:done, :active] && "bg-brand-cyan text-white",
+                            state == :pending && "bg-slate-200 text-slate-500"
+                          ]}>
+                            <%= case state do %>
+                              <% :done -> %>
+                                <.icon name="hero-check" class="size-3.5" />
+                              <% :active -> %>
+                                <span class="size-2.5 animate-pulse rounded-full bg-white"></span>
+                              <% :pending -> %>
+                                <span class="size-2 rounded-full bg-slate-300"></span>
+                            <% end %>
+                          </span>
+
+                          <span class="min-w-0">
+                            <span class={[
+                              "block text-xs font-bold transition-colors duration-500",
+                              state == :pending && "text-slate-500",
+                              state != :pending && "text-slate-900"
+                            ]}>
+                              {title}
+                            </span>
+                            <span class="block truncate text-[10px] text-slate-500">{hint}</span>
+                          </span>
+                        </li>
+                      <% end %>
+
+                      <li class={[
+                        "flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1",
+                        @payment_check_message && "bg-rose-50 ring-rose-200",
+                        !@payment_check_message && "bg-white/50 ring-slate-200"
+                      ]}>
+                        <span class={[
+                          "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full",
+                          @payment_check_message && "bg-rose-600 text-white",
+                          !@payment_check_message && "bg-slate-300 text-white"
+                        ]}>
+                          <.icon
+                            name={if @payment_check_message, do: "hero-x-mark", else: "hero-clock"}
+                            class="size-3.5"
+                          />
+                        </span>
+
+                        <span class="min-w-0">
+                          <span class={[
+                            "block text-xs font-bold",
+                            @payment_check_message && "text-rose-700",
+                            !@payment_check_message && "text-slate-500"
+                          ]}>
+                            {if @payment_check_message,
+                              do: "Payment not completed",
+                              else: "Payment Completed"}
+                          </span>
+
+                          <span
+                            :if={@payment_check_message}
+                            class="mt-0.5 block text-[10px] text-rose-600"
+                          >
+                            {@payment_check_message}
+                          </span>
+
+                          <span
+                            :if={!@payment_check_message}
+                            class="mt-0.5 block text-[10px] text-slate-500"
+                          >
+                            We'll update this page automatically
+                          </span>
+
+                          <button
+                            :if={@payment_check_message}
+                            type="button"
+                            phx-click="check_stage_payment"
+                            class="mt-1.5 rounded-full bg-rose-600 px-3 py-1 text-[10px] font-bold text-white"
+                          >
+                            Try again
+                          </button>
+                        </span>
+                      </li>
+                    </ol>
+
+                    <form
+                      id="stage-stk-resend-form"
+                      phx-submit="stage_resend_stk"
+                      phx-change="stage_phone"
+                      class="mt-3 space-y-2"
+                    >
+                      <label
+                        for="stage-stk-phone"
+                        class="block text-[11px] font-semibold text-brand-slate"
+                      >
+                        M-Pesa number for this STK push
+                      </label>
+
+                      <p class="text-[10px] text-muted">
+                        Defaults to your number - edit it if someone else is paying.
+                      </p>
+
+                      <input
+                        id="stage-stk-phone"
+                        type="tel"
+                        name="phone"
+                        value={@stage_phone}
+                        autocomplete="tel"
+                        inputmode="tel"
+                        class="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
+                      />
+                      <button
+                        type="submit"
+                        phx-disable-with="Sending STK..."
+                        class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
+                      >
+                        Resend STK to this number
+                      </button>
+                    </form>
+
+                    <p class="mt-1.5 text-center text-[10px] text-muted">
+                      This page updates when Safaricom confirms the STK push.
+                    </p>
+                  </div>
+                </div>
 
                 <div :if={!@stage_payment_pending?} class="mt-4 space-y-2">
                   <button
