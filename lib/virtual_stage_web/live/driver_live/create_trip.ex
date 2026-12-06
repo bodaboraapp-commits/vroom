@@ -23,6 +23,8 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
   @editable_statuses [:pending_activation, :open, :full, :closed]
 
   def mount(params, _session, socket) do
+    if connected?(socket), do: Transit.subscribe_driver(socket.assigns.current_user.id)
+
     cond do
       socket.assigns[:live_action] == :edit -> mount_edit(params, socket)
       socket.assigns[:live_action] == :activate -> mount_activate(params, socket)
@@ -371,7 +373,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
   defp nav_path("wallet", _), do: "/wallet"
 
   defp nav_path("ride", user) do
-    case Transit.active_ride_for(user) do
+    case Transit.current_booking_for(user) do
       nil -> "/explore"
       booking -> "/rides/#{booking.id}"
     end

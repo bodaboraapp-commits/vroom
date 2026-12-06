@@ -106,7 +106,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
   defp nav_path("drive", _), do: "/driver"
 
   defp nav_path("ride", user) do
-    case Transit.active_ride_for(user) do
+    case Transit.current_booking_for(user) do
       nil -> "/explore"
       booking -> "/rides/#{booking.id}"
     end
@@ -206,7 +206,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
             />
             <button
               type="submit"
-              phx-disable-with="Sending…"
+              phx-disable-with="Sendingâ€¦"
               class="min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white shadow-md"
             >
               Lipa Na M-Pesa
@@ -223,7 +223,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
               <button
                 type="button"
                 phx-click="check_mpesa"
-                phx-disable-with="Checking…"
+                phx-disable-with="Checkingâ€¦"
                 class="min-h-11 flex-1 rounded-full bg-app-mist py-2.5 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
               >
                 Check status
@@ -249,13 +249,13 @@ defmodule VirtualStageWeb.WalletLive.Index do
             </div>
 
             <div class="flex-1 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100">
-              <p class="text-xs text-muted">Driver</p>
+              <p class="text-xs text-muted">Virtual stage</p>
 
               <p class="font-display text-lg font-bold text-brand-slate">
                 KES {@settings.driver_stage_fee_kes}
               </p>
 
-              <p class="text-[11px] text-muted">only when accepting a match</p>
+              <p class="text-[11px] text-muted">per activated stage, non-refundable</p>
             </div>
           </div>
         </section>
@@ -268,14 +268,14 @@ defmodule VirtualStageWeb.WalletLive.Index do
             <h2 class="font-display text-base font-bold text-brand-slate">Eco-impact</h2>
 
             <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-              🌱 {Decimal.round(@impact.co2_saved_kg, 1)} kg CO₂
+              ðŸŒ± {Decimal.round(@impact.co2_saved_kg, 1)} kg COâ‚‚
             </span>
           </div>
 
           <div class="mt-3 grid grid-cols-3 gap-2">
             <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
               <p class="text-[10px] font-semibold text-muted">
-                CO₂ saved
+                COâ‚‚ saved
               </p>
 
               <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
@@ -309,7 +309,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
           <div class="mt-3">
             <div class="flex items-center justify-between text-[11px] text-muted">
               <span class="font-semibold text-brand-slate">Next Karura tree</span>
-              <span>{@impact.kg_to_next_tree} kg to go · {@impact.next_tree_kg} kg target</span>
+              <span>{@impact.kg_to_next_tree} kg to go Â· {@impact.next_tree_kg} kg target</span>
             </div>
 
             <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white ring-1 ring-brand-cyan/15">
@@ -321,7 +321,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
             </div>
 
             <p class="mt-1 text-[10px] text-muted">
-              {@impact.cars_off_road} solo car(s) removed · 20 kg CO₂ saved = 1 Karura tree equivalent
+              {@impact.cars_off_road} solo car(s) removed Â· 20 kg COâ‚‚ saved = 1 Karura tree equivalent
             </p>
           </div>
         </section>
@@ -347,7 +347,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
                 </p>
 
                 <p class="text-xs text-muted">
-                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} · {VirtualStageWeb.ViewModels.time_hhmm(
+                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} Â· {VirtualStageWeb.ViewModels.time_hhmm(
                     transaction.inserted_at
                   )}
                 </p>

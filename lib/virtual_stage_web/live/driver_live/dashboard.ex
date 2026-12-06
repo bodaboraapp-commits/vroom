@@ -160,7 +160,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
   defp nav_path("wallet", _), do: "/wallet"
 
   defp nav_path("ride", user) do
-    case Transit.active_ride_for(user) do
+    case Transit.current_booking_for(user) do
       nil -> "/explore"
       booking -> "/rides/#{booking.id}"
     end
@@ -326,8 +326,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 </p>
 
                 <p class="text-xs text-muted">
-                  {booking.trip.origin_name} -> {booking.trip.destination_name} - {status_label(
-                    booking.status
+                  {booking.trip.origin_name} -> {booking.trip.destination_name} booking.status
                   )}
                 </p>
               </div>

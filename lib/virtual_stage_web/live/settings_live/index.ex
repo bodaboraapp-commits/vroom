@@ -194,7 +194,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
   defp nav_path("drive", _), do: "/driver"
 
   defp nav_path("ride", user) do
-    case Transit.active_ride_for(user) do
+    case Transit.current_booking_for(user) do
       nil -> "/explore"
       booking -> "/rides/#{booking.id}"
     end

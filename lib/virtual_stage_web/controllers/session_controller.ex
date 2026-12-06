@@ -88,7 +88,7 @@ defmodule VirtualStageWeb.SessionController do
         redirect(conn, to: "/login")
 
       user ->
-        case Transit.active_ride_for(user) do
+        case Transit.current_booking_for(user) do
           nil ->
             redirect(conn,
               to:

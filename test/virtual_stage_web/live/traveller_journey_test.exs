@@ -136,13 +136,12 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
 
     assert Repo.get!(Booking, booking.id).status == :accepted
 
-    # 6. Traveller sees the driver's contact details after acceptance.
+    # 6. Contact stays locked until the handshake PIN is verified.
     {:ok, traveller_view, html} = live(conn, ride_path)
-    assert html =~ "Driver confirmed"
-    assert html =~ driver.phone_number
-    # Pochi number unlocks only after the handshake PIN is verified.
+    assert html =~ driver.full_name
+    refute html =~ driver.phone_number
     refute html =~ driver.pochi_phone_number
-    assert html =~ "Terms &amp; Conditions"
+    assert html =~ "Handshake PIN"
 
     # 7. Driver verifies the handshake PIN -> ride starts.
     {:ok, driver_ride, _} = live(driver_conn, ride_path)
@@ -154,8 +153,10 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
 
     assert render_click(driver_ride, "driver_pin_verify") =~ "PIN verified"
 
-    # 8. Pochi card unlocks for the traveller and chat works.
-    assert render(traveller_view) =~ driver.pochi_phone_number
+    # 8. Phone and Pochi card unlock for the traveller and chat works.
+    html = render(traveller_view)
+    assert html =~ driver.phone_number
+    assert html =~ driver.pochi_phone_number
 
     html =
       traveller_view

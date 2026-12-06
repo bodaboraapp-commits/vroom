@@ -26,7 +26,7 @@ defmodule VirtualStageWeb.RoleRouting do
         "/onboarding?role=traveler"
 
       true ->
-        case Transit.active_ride_for(user) do
+        case Transit.current_booking_for(user) do
           nil -> "/explore"
           booking -> "/rides/#{booking.id}"
         end

@@ -27,6 +27,7 @@ defmodule VirtualStage.Transit do
   }
 
   alias VirtualStage.Chat
+  alias VirtualStage.Notifications
 
   @booking_expiry_minutes 15
   @pin_max_attempts 5
@@ -758,7 +759,9 @@ defmodule VirtualStage.Transit do
     booked =
       Repo.all(
         from b in Booking,
-          where: b.trip_id in ^trip_ids and b.status in [:accepted, :in_transit, :completed],
+          where:
+            b.trip_id in ^trip_ids and
+              b.status in [:pending_payment, :pending_driver, :accepted, :in_transit, :completed],
           select: {b.trip_id, b.selected_seats}
       )
       |> Enum.reduce(%{}, fn {trip_id, seats}, acc ->
@@ -895,18 +898,48 @@ defmodule VirtualStage.Transit do
   end
 
   defp validate_request(trip, traveler, seats, existing) do
+    # R4: pending-payment/pending-driver bookings already hold their seats, so a
+    # second traveler cannot reserve the same position while the first payment
+    # is still in flight.
+    live_bookings =
+      Repo.all(
+        from b in Booking,
+          where:
+            b.trip_id == ^trip.id and
+              b.status in [:pending_payment, :pending_driver, :accepted, :in_transit],
+          select: {b.id, b.selected_seats}
+      )
+
+    taken =
+      live_bookings
+      |> Enum.reject(fn {id, _seats} -> existing && id == existing.id end)
+      |> Enum.flat_map(fn {_id, held} -> held || [] end)
+      |> MapSet.new()
+
+    requested = MapSet.new(seats)
+    open = MapSet.new(trip.open_seat_positions)
+    capacity_left = MapSet.size(MapSet.difference(open, taken))
+
     cond do
       trip.status != :open ->
         {:error, :trip_closed}
 
-      not Enum.all?(seats, &(&1 in trip.open_seat_positions)) or seats == [] ->
+      seats == [] or not MapSet.subset?(requested, open) ->
         {:error, :seat_taken}
 
-      length(seats) > trip.available_seats ->
+      MapSet.size(MapSet.intersection(requested, taken)) > 0 ->
+        {:error, :seat_taken}
+
+      length(seats) > capacity_left ->
         {:error, :not_enough_seats}
 
       trip.women_only and traveler.gender not in [:female] ->
         {:error, :women_only}
+
+      existing && existing.status in [:pending_payment, :pending_driver, :accepted, :in_transit] &&
+        existing.traveler_fee_paid_kes in [nil, 0] && existing.status == :pending_payment ->
+        # Retrying the same M-Pesa checkout reuses the existing reservation.
+        {:ok, :validated}
 
       existing && existing.status in [:pending_driver, :accepted, :in_transit] ->
         {:error, :already_booked}
@@ -1061,6 +1094,8 @@ defmodule VirtualStage.Transit do
     _ -> :ok
   end
 
+  defp notify_inbox(user_id, attrs), do: Notifications.create(user_id, attrs)
+
   defp notify_driver(booking) do
     booking = Repo.preload(booking, [:trip, :traveler], force: true)
     broadcast_driver(booking.trip.driver_id, {:new_booking_request, booking})
@@ -1165,9 +1200,107 @@ defmodule VirtualStage.Transit do
     do_decline(booking_id, {:driver, driver.id}, reason)
   end
 
+  @doc "Admin recovery: reissue a handshake PIN after a lock, keeping the match active."
+  def reissue_handshake_pin(booking_id) do
+    case Repo.get(Booking, booking_id) do
+      %Booking{status: :accepted} = booking ->
+        booking
+        |> Booking.accept_changeset(%{
+          meetup_pin: generate_pin(),
+          pin_attempts: 0,
+          pin_verified_at: nil
+        })
+        |> Repo.update()
+        |> case do
+          {:ok, updated} ->
+            updated = Repo.preload(updated, [:traveler, :trip], force: true)
+            broadcast_booking(updated.id, {:pin_reissued, updated})
+            broadcast_driver(updated.trip.driver_id, {:pin_reissued, updated})
+
+            enqueue_push(updated.traveler_id, %{
+              title: "New handshake PIN",
+              body: "Support reissued your meetup PIN. Open the ride to view it.",
+              url: "/rides/#{updated.id}"
+            })
+
+            {:ok, updated}
+
+          {:error, changeset} ->
+            {:error, changeset}
+        end
+
+      %Booking{} ->
+        {:error, :invalid_status}
+
+      nil ->
+        {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Releases an accepted/in-transit match and refunds the traveller. Used by the
+  driver cancel/no-show paths and by admin PIN-lock resolution.
+  """
+  def cancel_active_booking(actor, booking_id) do
+    result =
+      Repo.transaction(fn ->
+        booking =
+          Repo.one!(from b in Booking, where: b.id == ^booking_id, lock: "FOR UPDATE")
+
+        trip = Repo.one!(from t in Trip, where: t.id == ^booking.trip_id, lock: "FOR UPDATE")
+
+        authorized? =
+          case actor do
+            :admin -> true
+            %User{id: id} -> trip.driver_id == id or booking.traveler_id == id
+            _ -> false
+          end
+
+        cond do
+          not authorized? -> Repo.rollback(:not_authorized)
+          booking.status not in [:accepted, :in_transit] -> Repo.rollback(:invalid_status)
+          true -> :ok
+        end
+
+        {:ok, _refund} = Billing.refund_traveler(Repo, booking)
+
+        reopened = Enum.uniq(trip.open_seat_positions ++ booking.selected_seats)
+
+        Repo.update!(Trip.changeset(trip, %{open_seat_positions: reopened, status: :open}))
+
+        Repo.update!(Ecto.Changeset.change(booking, %{status: :cancelled, expiry_job_id: nil}))
+      end)
+
+    case result do
+      {:ok, booking} ->
+        booking = Repo.preload(booking, [:trip, :traveler], force: true)
+        broadcast_booking(booking.id, {:booking_cancelled, booking})
+        broadcast_driver(booking.trip.driver_id, {:booking_cancelled, booking})
+
+        enqueue_push(booking.traveler_id, %{
+          title: "Match released",
+          body: "The meetup could not proceed. Your stage fee was refunded to your wallet.",
+          url: "/explore"
+        })
+
+        {:ok, booking}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
   def expire_booking(booking_id) do
     do_decline(booking_id, :system, :timeout)
   end
+
+  @doc "Driver cancels an accepted match; the traveller is refunded and seats reopen."
+  def cancel_accepted_booking(%User{} = driver, booking_id),
+    do: cancel_active_booking(driver, booking_id)
+
+  @doc "Driver reports a traveller no-show; the match is released and refunded."
+  def traveller_no_show(%User{} = driver, booking_id),
+    do: cancel_active_booking(driver, booking_id)
 
   @doc "Releases an accepted match whose handshake PIN was never verified."
   def expire_accepted_booking(booking_id) do
@@ -1183,13 +1316,7 @@ defmodule VirtualStage.Transit do
 
           reopened = Enum.uniq(trip.open_seat_positions ++ booking.selected_seats)
 
-          Repo.update!(
-            Ecto.Changeset.change(trip,
-              open_seat_positions: reopened,
-              available_seats: length(reopened),
-              status: :open
-            )
-          )
+          Repo.update!(Trip.changeset(trip, %{open_seat_positions: reopened, status: :open}))
 
           Repo.update!(Ecto.Changeset.change(booking, %{status: :declined, expiry_job_id: nil}))
         end
@@ -1657,6 +1784,25 @@ defmodule VirtualStage.Transit do
     )
   end
 
+  @doc """
+  The traveller's current booking, including unpaid/unaccepted requests.
+
+  Used by navigation so a pending request does not disappear from the Ride tab
+  before the driver accepts.
+  """
+  def current_booking_for(%User{} = user) do
+    active_ride_for(user) ||
+      Repo.one(
+        from b in Booking,
+          where:
+            b.traveler_id == ^user.id and
+              b.status in [:pending_payment, :pending_driver],
+          order_by: [desc: b.updated_at],
+          limit: 1,
+          preload: [trip: [:driver, :vehicle]]
+      )
+  end
+
   def has_open_trip?(%User{id: driver_id}) do
     Repo.exists?(
       from t in Trip,
@@ -1766,6 +1912,14 @@ defmodule VirtualStage.Transit do
   end
 
   defp enqueue_push(user_id, payload) do
+    _ =
+      notify_inbox(user_id, %{
+        kind: Map.get(payload, :kind, "activity"),
+        title: Map.get(payload, :title, "Vroom update"),
+        body: Map.get(payload, :body),
+        url: Map.get(payload, :url)
+      })
+
     %{"user_id" => user_id, "payload" => payload}
     |> PushNotifyWorker.new()
     |> Oban.insert()

@@ -458,7 +458,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
   defp nav_path("home", _), do: "/explore"
 
   defp nav_path("ride", user) do
-    case Transit.active_ride_for(user) do
+    case Transit.current_booking_for(user) do
       nil -> "/explore"
       booking -> "/rides/#{booking.id}"
     end
@@ -1196,6 +1196,10 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               M-Pesa number
             </label>
 
+            <p class="text-[10px] text-muted">
+              Defaults to the traveler's number - edit it if someone else is paying.
+            </p>
+
             <input
               id="mpesa-phone"
               type="tel"
@@ -1206,9 +1210,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
               placeholder="+254 7XX XXX XXX"
               class="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate placeholder:text-slate-400 focus:border-brand-cyan focus:ring-0"
             />
-            <p class="mt-1 text-[11px] text-slate-500">
-              Defaults to your own number - edit it if someone else is paying the STK push.
-            </p>
           </form>
 
           <button

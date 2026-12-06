@@ -54,8 +54,8 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ vehicle.make_model
     assert html =~ vehicle.license_plate
     assert html =~ "Stage fee received"
-    assert html =~ "Call driver"
-    assert html =~ driver.phone_number
+    refute html =~ "Call driver"
+    refute html =~ driver.phone_number
   end
 
   test "a pending M-Pesa payment shows the animated STK waiting state", %{conn: conn} do
@@ -105,6 +105,8 @@ defmodule VirtualStageWeb.RideLiveTest do
 
     render_click(view, "driver_pin_verify")
 
+    assert Repo.get!(VirtualStage.Transit.Booking, booking.id).status == :in_transit
+    assert Repo.get!(VirtualStage.Transit.Booking, booking.id).pin_verified_at
     assert has_element?(view, "#ride-tracking-share")
 
     assert has_element?(
@@ -115,17 +117,15 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert has_element?(view, "a[href='/track/#{booking.live_share_token}']")
   end
 
-  test "the traveler sees the driver's full contact details after acceptance",
+  test "the traveler sees the driver but contact stays locked until the PIN",
        %{conn: conn, traveler: traveler, booking: booking, driver: driver} do
     {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Handshake PIN"
-    assert html =~ "Driver confirmed"
     assert html =~ driver.full_name
-    assert html =~ driver.phone_number
-    # Pochi details stay private until the handshake PIN is verified.
+    # Phone and Pochi details stay private until the handshake PIN is verified.
+    refute html =~ driver.phone_number
     refute html =~ driver.pochi_phone_number
-    assert html =~ "Terms &amp; Conditions"
   end
 
   test "the driver sees the keypad and never receives the PIN digits",
@@ -159,6 +159,7 @@ defmodule VirtualStageWeb.RideLiveTest do
 
     html = render(traveler_view)
     assert html =~ driver.pochi_phone_number
+    assert html =~ driver.phone_number
   end
 
   test "a wrong PIN shows remaining attempts", %{conn: conn, driver: driver, booking: booking} do
