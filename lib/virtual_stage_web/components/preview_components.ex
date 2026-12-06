@@ -176,7 +176,7 @@ defmodule VirtualStageWeb.PreviewComponents do
     """
   end
 
-  @doc "Connected origin â†’ destination timeline from the design guardrails."
+  @doc "Connected origin → destination timeline from the design guardrails."
   attr :origin, :string, required: true
   attr :destination, :string, required: true
   attr :meta, :string, default: nil

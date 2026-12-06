@@ -268,14 +268,14 @@ defmodule VirtualStageWeb.WalletLive.Index do
             <h2 class="font-display text-base font-bold text-brand-slate">Eco-impact</h2>
 
             <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-              ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã¢â‚¬â„¢Ãƒâ€šÃ‚Â± {Decimal.round(@impact.co2_saved_kg, 1)} kg COÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡
+              🌱 {Decimal.round(@impact.co2_saved_kg, 1)} kg CO₂
             </span>
           </div>
 
           <div class="mt-3 grid grid-cols-3 gap-2">
             <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
               <p class="text-[10px] font-semibold text-muted">
-                COÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ saved
+                CO₂ saved
               </p>
 
               <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
@@ -309,7 +309,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
           <div class="mt-3">
             <div class="flex items-center justify-between text-[11px] text-muted">
               <span class="font-semibold text-brand-slate">Next Karura tree</span>
-              <span>{@impact.kg_to_next_tree} kg to go ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {@impact.next_tree_kg} kg target</span>
+              <span>{@impact.kg_to_next_tree} kg to go · {@impact.next_tree_kg} kg target</span>
             </div>
 
             <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white ring-1 ring-brand-cyan/15">
@@ -321,7 +321,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
             </div>
 
             <p class="mt-1 text-[10px] text-muted">
-              {@impact.cars_off_road} solo car(s) removed ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· 20 kg COÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ saved = 1 Karura tree equivalent
+              {@impact.cars_off_road} solo car(s) removed · 20 kg CO₂ saved = 1 Karura tree equivalent
             </p>
           </div>
         </section>
@@ -347,7 +347,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
                 </p>
 
                 <p class="text-xs text-muted">
-                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {VirtualStageWeb.ViewModels.time_hhmm(
+                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} · {VirtualStageWeb.ViewModels.time_hhmm(
                     transaction.inserted_at
                   )}
                 </p>

@@ -990,7 +990,7 @@ defmodule VirtualStageWeb.RideLive.Active do
               />
               <button
                 type="submit"
-                phx-disable-with="Sending STKÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦"
+                phx-disable-with="Sending STK…"
                 class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
               >
                 Resend STK to this number

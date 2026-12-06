@@ -99,7 +99,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
       "face_match" => true,
       "plate_readable" => true,
       "liveness" => true,
-      "id_value" => "National ID Â· Kenya",
+      "id_value" => "National ID · Kenya",
       "vehicle_value" => verification.user.full_name,
       "notes" => "Simulated AI match: all four checks passed."
     }
@@ -126,7 +126,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
     <AdminComponents.shell
       flash={@flash}
       active={:verifications}
-      kicker="Admin Â· Verification"
+      kicker="Admin · Verification"
       title="Verification"
       subtitle="AI-assisted review of driver IDs, selfies, car plates and liveness."
     >
@@ -199,9 +199,9 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
                 </p>
 
                 <p class="truncate text-[11px] text-muted">
-                  {verification.user.phone_number} Â· submitted {Calendar.strftime(
+                  {verification.user.phone_number} · submitted {Calendar.strftime(
                     verification.submitted_at || verification.inserted_at,
-                    "%d %b Â· %H:%M"
+                    "%d %b · %H:%M"
                   )}
                 </p>
               </div>
@@ -255,7 +255,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
             >
               <span class="size-5 animate-spin rounded-full border-2 border-brand-cyan border-t-transparent"></span>
               <div>
-                <p class="text-xs font-bold text-brand-slate">Simulated AI review runningâ€¦</p>
+                <p class="text-xs font-bold text-brand-slate">Simulated AI review running…</p>
 
                 <p class="mt-0.5 text-[11px] text-muted">Matching ID, selfie, plate and liveness.</p>
               </div>
@@ -272,7 +272,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
               </button>
 
               <p class="mt-1.5 text-[10px] text-muted">
-                Simulation only â€” no external biometric service is called.
+                Simulation only — no external biometric service is called.
               </p>
             </div>
 
@@ -291,12 +291,12 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
               </div>
 
               <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 sm:grid-cols-4">
-                <span>ID match âœ“</span> <span>Face match âœ“</span> <span>Plate readable âœ“</span>
-                <span>Liveness âœ“</span>
+                <span>ID match ✓</span> <span>Face match ✓</span> <span>Plate readable ✓</span>
+                <span>Liveness ✓</span>
               </div>
 
               <p class="mt-2 text-[11px] text-muted">
-                Confidence {confidence_label(verification)} Â· compare the photos before approving.
+                Confidence {confidence_label(verification)} · compare the photos before approving.
               </p>
 
               <div class="mt-3 flex flex-wrap gap-2">
@@ -304,7 +304,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
                   type="button"
                   phx-click="approve"
                   phx-value-id={verification.id}
-                  phx-disable-with="Approvingâ€¦"
+                  phx-disable-with="Approving…"
                   class="min-h-9 rounded-full bg-emerald-600 px-4 text-xs font-bold text-white"
                 >
                   Approve driver
@@ -314,7 +314,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
                   type="button"
                   phx-click="reject"
                   phx-value-id={verification.id}
-                  phx-disable-with="Rejectingâ€¦"
+                  phx-disable-with="Rejecting…"
                   class="min-h-9 rounded-full bg-white px-4 text-xs font-bold text-rose-600 ring-1 ring-rose-200"
                 >
                   Reject
@@ -350,7 +350,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
                 type="button"
                 phx-click="delete_docs"
                 phx-value-id={verification.id}
-                phx-disable-with="DeletingÃ¢â‚¬Â¦"
+                phx-disable-with="Deleting…"
                 class="min-h-8 rounded-full bg-rose-600 px-3 text-[11px] font-bold text-white"
               >
                 Confirm delete docs
@@ -389,7 +389,7 @@ defmodule VirtualStageWeb.AdminLive.Verifications do
   defp confidence_label(%{ai_confidence: confidence}) when is_float(confidence),
     do: "#{round(confidence * 100)}%"
 
-  defp confidence_label(_), do: "â€”"
+  defp confidence_label(_), do: "—"
 
   defp reviewer_name(%{reviewer: %{full_name: name}}) when is_binary(name) and name != "",
     do: name

@@ -232,7 +232,7 @@ const FirebaseLogin = {
       return "Firebase could not verify this browser. Try again, or use SMS instead."
     if (code.includes("network"))
       return "Network problem. Check your connection and retry."
-    const detail = [code, error?.message].filter(Boolean).join(" â€” ")
+    const detail = [code, error?.message].filter(Boolean).join(" — ")
     return `Could not complete sign in${detail ? ` (${detail})` : ""}. Try again.`
   },
 

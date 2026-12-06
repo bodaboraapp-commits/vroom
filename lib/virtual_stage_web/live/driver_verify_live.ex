@@ -705,7 +705,7 @@ defmodule VirtualStageWeb.DriverVerifyLive do
         />
         <div class="pointer-events-none flex h-full flex-col justify-between">
           <div class="flex items-center justify-between text-[9px] font-bold tracking-[0.16em] text-brand-cyan-deep/70">
-            <span>VROOM Ãƒâ€šÃ‚Â· KENYA</span> <span>NATIONAL ID</span>
+            <span>VROOM · KENYA</span> <span>NATIONAL ID</span>
           </div>
 
           <div class="text-center">
