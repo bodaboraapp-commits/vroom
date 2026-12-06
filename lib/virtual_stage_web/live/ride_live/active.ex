@@ -1331,7 +1331,7 @@ defmodule VirtualStageWeb.RideLive.Active do
           class="mt-4 rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200"
         >
           <p class="font-display text-base font-bold text-emerald-900">
-            Matching complete Â· ride in progress
+            Matching complete - ride in progress
           </p>
 
           <p class="mt-1 text-sm leading-relaxed text-emerald-800">
