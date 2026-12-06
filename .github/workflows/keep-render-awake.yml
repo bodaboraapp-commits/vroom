@@ -1,0 +1,42 @@
+name: Keep Render awake
+
+# Render's free web service sleeps after ~15 minutes without traffic.
+# This workflow pings the public health endpoint on a schedule so the app stays
+# warm for demos. It is intentionally tiny (HEAD request, no body).
+
+on:
+  schedule:
+    # GitHub Actions cron is UTC and may run a little late; every 10 minutes
+    # keeps the service inside Render's 15 minute idle window.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-render-awake
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Ping production health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Wake Render app
+        env:
+          HEALTH_URL: https://vroom-app-5ozw.onrender.com/health
+        run: |
+          # Retry a few times: a sleeping instance can take up to ~50s to boot.
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 -I "$HEALTH_URL" || true)
+            echo "Attempt $attempt: $code from $HEALTH_URL"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+
+          echo "::warning::Render health ping did not return 200 (last: ${code:-no response})"
