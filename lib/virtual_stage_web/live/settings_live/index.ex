@@ -333,14 +333,28 @@ defmodule VirtualStageWeb.SettingsLive.Index do
           </div>
         </section>
 
-        <section>
-          <h2 class="font-display text-base font-bold text-brand-slate">Profile</h2>
+        <details
+          id="settings-profile-card"
+          open={@role != "driver"}
+          class="group rounded-3xl bg-white p-4 ring-1 ring-slate-100"
+        >
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span class="flex items-center gap-2">
+              <.icon name="hero-user-circle" class="size-4 text-brand-cyan-deep" />
+              <h2 class="font-display text-base font-bold text-brand-slate">Profile</h2>
+            </span>
+
+            <span class="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted">
+              Tap to edit
+              <.icon name="hero-chevron-down" class="size-4 transition group-open:rotate-180" />
+            </span>
+          </summary>
 
           <.form
             for={@profile_form}
             id="settings-profile-form"
             phx-submit="save_profile"
-            class="mt-2 space-y-3"
+            class="mt-3 space-y-3"
           >
             <.input field={@profile_form[:full_name]} label="Full name" />
             <div :if={@role == "driver"}>
@@ -391,22 +405,36 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               Save profile
             </button>
           </.form>
-        </section>
+        </details>
 
-        <section :if={@role == "driver"} class="mt-6">
-          <div class="flex items-center justify-between">
-            <h2 class="font-display text-base font-bold text-brand-slate">Vehicle</h2>
-
-            <span class="rounded-full bg-app-mist px-2.5 py-1 text-xs text-muted">
-              {if @vehicle, do: "Registered", else: "Optional"}
+        <details
+          :if={@role == "driver"}
+          id="settings-vehicle-card"
+          class="group mt-6 rounded-3xl bg-white p-4 ring-1 ring-slate-100"
+        >
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span class="flex items-center gap-2">
+              <.icon name="hero-car" class="size-4 text-brand-cyan-deep" />
+              <h2 class="font-display text-base font-bold text-brand-slate">Vehicle</h2>
             </span>
-          </div>
+
+            <span class="flex shrink-0 items-center gap-2">
+              <span class="rounded-full bg-app-mist px-2.5 py-1 text-xs text-muted">
+                {if @vehicle, do: "Registered", else: "Optional"}
+              </span>
+
+              <.icon
+                name="hero-chevron-down"
+                class="size-4 text-muted transition group-open:rotate-180"
+              />
+            </span>
+          </summary>
 
           <.form
             for={@vehicle_form}
             id="settings-vehicle-form"
             phx-submit="save_vehicle"
-            class="mt-2 space-y-3"
+            class="mt-3 space-y-3"
           >
             <.input field={@vehicle_form[:make_model]} label="Make & model" placeholder="Toyota Axio" />
             <div class="grid grid-cols-2 gap-3">
@@ -451,7 +479,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               Save vehicle
             </button>
           </.form>
-        </section>
+        </details>
 
         <section class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Notifications</h2>

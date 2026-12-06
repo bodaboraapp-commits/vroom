@@ -55,6 +55,27 @@ defmodule VirtualStageWeb.SettingsLiveTest do
     assert has_element?(view, "a[href='/auth/role?role=traveler']")
   end
 
+  test "driver profile and vehicle cards are collapsed by default", %{conn: conn} do
+    %{driver: driver} = Fixtures.driver!()
+
+    {:ok, view, _html} = live(sign_in(conn, driver, "driver"), "/settings")
+
+    refute has_element?(view, "details#settings-profile-card[open]")
+    refute has_element?(view, "details#settings-vehicle-card[open]")
+
+    assert has_element?(view, "details#settings-profile-card summary")
+    assert has_element?(view, "details#settings-vehicle-card summary")
+
+    # Forms remain in the DOM and expand when the summary is activated.
+    assert has_element?(view, "#settings-profile-form")
+    assert has_element?(view, "#settings-vehicle-form")
+
+    # The rider profile stays open.
+    rider = Fixtures.user!(%{full_name: "Rider Settings"})
+    {:ok, rider_view, _html} = live(sign_in(conn, rider, "traveler"), "/settings")
+    assert has_element?(rider_view, "details#settings-profile-card[open]")
+  end
+
   test "a driver can delete their verification data and is sent back to verification", %{
     conn: conn
   } do
