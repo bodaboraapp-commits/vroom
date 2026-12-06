@@ -266,11 +266,11 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                     </p>
 
                     <p class="text-xs text-muted">
-                      {booking.seats_booked} seat(s) Ã‚Â· {Enum.join(booking.selected_seats, ", ")}
+                      {booking.seats_booked} seat(s) - {Enum.join(booking.selected_seats, ", ")}
                     </p>
 
                     <p class="mt-0.5 text-xs text-muted">
-                      {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name}
+                      {booking.trip.origin_name} -> {booking.trip.destination_name}
                     </p>
                   </div>
                 </div>
@@ -285,7 +285,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   type="button"
                   phx-click="accept"
                   phx-value-booking-id={booking.id}
-                  phx-disable-with="AcceptingÃ¢â‚¬Â¦"
+                  phx-disable-with="Accepting..."
                   class="min-h-11 flex-1 rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
                 >
                   Accept request
@@ -326,7 +326,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 </p>
 
                 <p class="text-xs text-muted">
-                  {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name} Ã‚Â· {status_label(
+                  {booking.trip.origin_name} -> {booking.trip.destination_name} - {status_label(
                     booking.status
                   )}
                 </p>
@@ -354,11 +354,11 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
               <div class="flex items-start justify-between">
                 <div>
                   <p class="font-display text-sm font-bold text-brand-slate">
-                    {trip.origin_name} Ã¢â€ â€™ {trip.destination_name}
+                    {trip.origin_name} -> {trip.destination_name}
                   </p>
 
                   <p class="text-xs text-muted">
-                    {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} Ã‚Â· {trip.available_seats}/{trip.total_seats} seats open
+                    {VirtualStageWeb.ViewModels.time_hhmm(trip.departure_time)} - {trip.available_seats}/{trip.total_seats} seats open
                   </p>
                 </div>
 
