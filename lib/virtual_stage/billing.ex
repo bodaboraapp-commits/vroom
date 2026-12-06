@@ -514,8 +514,28 @@ defmodule VirtualStage.Billing do
         request
         |> MpesaCheckoutRequest.changeset(attrs)
         |> Repo.update()
+        |> case do
+          {:ok, failed} = result ->
+            notify_stage_failure(failed)
+            result
+
+          error ->
+            error
+        end
     end
   end
+
+  defp notify_stage_failure(
+         %MpesaCheckoutRequest{purpose: :stage_fee, user_id: user_id} = request
+       ) do
+    Phoenix.PubSub.broadcast(
+      VirtualStage.PubSub,
+      "driver:#{user_id}",
+      {:stage_payment_failed, request}
+    )
+  end
+
+  defp notify_stage_failure(_request), do: :ok
 
   @doc """
   Best-effort audit row for an STK push that Daraja rejected before issuing a

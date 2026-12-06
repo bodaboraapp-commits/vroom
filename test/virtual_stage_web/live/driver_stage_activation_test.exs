@@ -4,7 +4,7 @@ defmodule VirtualStageWeb.DriverStageActivationTest do
   import Ecto.Query
   import Phoenix.LiveViewTest
 
-  alias VirtualStage.{Fixtures, Repo}
+  alias VirtualStage.{Billing, Fixtures, Repo}
 
   defp sign_in_driver(conn, user) do
     Plug.Test.init_test_session(conn, %{"user_id" => user.id, "role" => "driver"})
@@ -56,7 +56,8 @@ defmodule VirtualStageWeb.DriverStageActivationTest do
 
     assert has_element?(view, "#stage-mpesa-phone")
 
-    render_change(view, "stage_phone", %{"phone" => "+254712345678"})
+    render_change(view, "stage_phone", %{"value" => "+254712345678"})
+    assert view |> element("#stage-mpesa-phone") |> render() =~ "+254712345678"
     html = view |> element("#activate-stage-mpesa") |> render_click()
 
     assert html =~ "STK push sent"
@@ -65,5 +66,18 @@ defmodule VirtualStageWeb.DriverStageActivationTest do
     trip = Repo.one!(from(t in VirtualStage.Transit.Trip, where: t.driver_id == ^driver.id))
     assert trip.status == :pending_activation
     assert trip.stage_fee_checkout_id
+
+    checkout =
+      Repo.one!(
+        from(r in VirtualStage.Billing.MpesaCheckoutRequest, where: r.trip_id == ^trip.id)
+      )
+
+    assert {:ok, _} =
+             Billing.fail_checkout(checkout.checkout_request_id, %{
+               "ResultCode" => 1037,
+               "ResultDesc" => "DS timeout user cannot be reached"
+             })
+
+    assert render(view) =~ "M-Pesa could not complete"
   end
 end

@@ -163,6 +163,24 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
   def handle_info(:maybe_advise, socket), do: {:noreply, socket}
 
+  def handle_info({:stage_payment_failed, request}, socket) do
+    trip = socket.assigns.created_trip
+
+    if trip && request.trip_id == trip.id do
+      reason = request.error_message || "The M-Pesa request was not completed."
+
+      {:noreply,
+       socket
+       |> assign(:stage_payment_pending?, false)
+       |> put_flash(
+         :error,
+         "M-Pesa could not complete: #{reason}. Check the number and resend the STK push."
+       )}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_info({:trip_activated, trip}, socket) do
     if socket.assigns.created_trip && socket.assigns.created_trip.id == trip.id do
       {:noreply,
@@ -274,9 +292,15 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     end
   end
 
-  def handle_event("stage_phone", %{"phone" => phone}, socket) do
+  def handle_event("stage_phone", %{"value" => phone}, socket) when is_binary(phone) do
     {:noreply, assign(socket, :stage_phone, phone)}
   end
+
+  def handle_event("stage_phone", %{"phone" => phone}, socket) when is_binary(phone) do
+    {:noreply, assign(socket, :stage_phone, phone)}
+  end
+
+  def handle_event("stage_phone", _params, socket), do: {:noreply, socket}
 
   def handle_event("activate_stage", %{"source" => source}, socket) do
     trip = socket.assigns.created_trip
