@@ -117,7 +117,7 @@ defmodule VirtualStageWeb.Layouts do
 
             <.desktop_nav_link
               href="/driver/requests"
-              icon="hero-bolt"
+              icon="hero-inbox"
               label="Request"
               active={@section == :requests}
             />

@@ -140,7 +140,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
           </div>
 
           <span class="grid size-11 shrink-0 place-items-center rounded-full bg-white/20">
-            <.icon name="hero-bolt" class="size-5" />
+            <.icon name="hero-inbox" class="size-5" />
           </span>
         </div>
 
@@ -174,7 +174,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
             class="mt-4 rounded-3xl bg-app-mist p-7 text-center ring-1 ring-slate-100"
           >
             <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-white text-brand-cyan-deep">
-              <.icon name="hero-bolt" class="size-6" />
+              <.icon name="hero-inbox" class="size-6" />
             </span>
 
             <p class="mt-3 font-display text-sm font-bold text-brand-slate">No Match right now</p>

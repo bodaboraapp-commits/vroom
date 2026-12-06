@@ -1478,7 +1478,7 @@ defmodule VirtualStageWeb.PreviewComponents do
 
         "driver" ->
           [
-            {:requests, "hero-bolt", "Request"},
+            {:requests, "hero-inbox", "Request"},
             {:stage, "hero-calendar-days", "Stage"},
             {:trips, "hero-car", "Trips"},
             {:account, "hero-user-circle", "Account"}
