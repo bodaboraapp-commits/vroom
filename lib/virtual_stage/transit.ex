@@ -551,13 +551,23 @@ defmodule VirtualStage.Transit do
     alerts =
       Repo.all(
         from a in RouteAlert,
+          where: a.status == :active,
           where: a.fulfilled == false,
           where: a.origin_name == ^trip.origin_name,
           where: a.destination_name == ^trip.destination_name
       )
+      |> Enum.filter(fn alert ->
+        case Accounts.get_user(alert.traveler_id) do
+          nil -> false
+          user -> Accounts.notification_enabled?(user, :route_alerts)
+        end
+      end)
 
     for alert <- alerts do
-      Repo.update_all(from(a in RouteAlert, where: a.id == ^alert.id), set: [fulfilled: true])
+      Repo.update_all(
+        from(a in RouteAlert, where: a.id == ^alert.id),
+        set: [fulfilled: true, status: :fulfilled]
+      )
 
       enqueue_push(alert.traveler_id, %{
         title: "A stage just opened on your route",
@@ -794,8 +804,71 @@ defmodule VirtualStage.Transit do
     |> Repo.insert()
   end
 
+  def list_route_alerts_for_traveler(%User{id: traveler_id}) do
+    Repo.all(
+      from a in RouteAlert,
+        where: a.traveler_id == ^traveler_id,
+        order_by: [desc: a.inserted_at],
+        limit: 50
+    )
+  end
+
+  def get_route_alert_for(%User{id: traveler_id}, alert_id) do
+    Repo.one(
+      from a in RouteAlert,
+        where: a.id == ^alert_id and a.traveler_id == ^traveler_id
+    )
+  end
+
+  def update_route_alert(%User{} = traveler, alert_id, attrs) do
+    with %RouteAlert{status: status} = alert when status in [:active, :paused] <-
+           get_route_alert_for(traveler, alert_id) do
+      alert
+      |> RouteAlert.changeset(%{
+        origin_name: attrs[:origin_name],
+        origin_point: attrs[:origin_point],
+        destination_name: attrs[:destination_name],
+        destination_point: attrs[:destination_point],
+        desired_time: attrs[:desired_time]
+      })
+      |> Repo.update()
+    else
+      nil -> {:error, :not_found}
+      %RouteAlert{} -> {:error, :invalid_status}
+    end
+  end
+
+  def set_route_alert_status(%User{} = traveler, alert_id, status)
+      when status in [:active, :paused, :cancelled] do
+    case get_route_alert_for(traveler, alert_id) do
+      nil ->
+        {:error, :not_found}
+
+      %RouteAlert{status: current} when current in [:fulfilled, :cancelled] ->
+        {:error, :invalid_status}
+
+      %RouteAlert{} = alert ->
+        alert
+        |> RouteAlert.changeset(%{
+          status: status,
+          fulfilled: status == :active and alert.fulfilled
+        })
+        |> Repo.update()
+    end
+  end
+
+  def delete_route_alert(%User{} = traveler, alert_id) do
+    case get_route_alert_for(traveler, alert_id) do
+      nil -> {:error, :not_found}
+      %RouteAlert{} = alert -> Repo.delete(alert)
+    end
+  end
+
   def count_open_alerts do
-    Repo.aggregate(from(a in RouteAlert, where: a.fulfilled == false), :count)
+    Repo.aggregate(
+      from(a in RouteAlert, where: a.status == :active and a.fulfilled == false),
+      :count
+    )
   end
 
   ## Booking request + stage fee

@@ -49,6 +49,46 @@ defmodule VirtualStage.Accounts do
 
   def valid_phone?(phone), do: is_binary(phone) and Regex.match?(~r/^\+254\d{9}$/, phone)
 
+  ## Notification preferences
+
+  @default_notification_preferences %{"push" => true, "sms" => true, "route_alerts" => true}
+
+  def default_notification_preferences, do: @default_notification_preferences
+
+  def notification_preferences(%User{} = user) do
+    Map.merge(
+      @default_notification_preferences,
+      normalize_preferences(user.notification_preferences)
+    )
+  end
+
+  def notification_enabled?(%User{} = user, channel) do
+    Map.get(notification_preferences(user), to_string(channel), true)
+  end
+
+  def update_notification_preferences(%User{} = user, attrs) do
+    attrs = Map.new(attrs, fn {key, value} -> {to_string(key), parse_boolean(value)} end)
+    prefs = Map.merge(notification_preferences(user), attrs)
+
+    user
+    |> Ecto.Changeset.change(notification_preferences: prefs)
+    |> Repo.update()
+  end
+
+  defp normalize_preferences(nil), do: %{}
+
+  defp normalize_preferences(prefs) when is_map(prefs) do
+    Map.new(prefs, fn {key, value} -> {to_string(key), parse_boolean(value)} end)
+  end
+
+  defp normalize_preferences(_), do: %{}
+
+  defp parse_boolean(true), do: true
+  defp parse_boolean("true"), do: true
+  defp parse_boolean("on"), do: true
+  defp parse_boolean(1), do: true
+  defp parse_boolean(_), do: false
+
   ## OTP login
 
   @doc """

@@ -20,29 +20,44 @@ defmodule VirtualStage.Workers.PushNotifyWorker do
         :ok
 
       user ->
-        case Push.notify(user, payload) do
-          :ok ->
+        preferences = Accounts.notification_preferences(user)
+
+        cond do
+          preferences["push"] ->
+            case Push.notify(user, payload) do
+              :ok ->
+                :ok
+
+              {:error, :no_subscription} ->
+                sms_fallback(user, payload, preferences)
+
+              {:error, :expired_subscription} ->
+                clear_subscription(user)
+                sms_fallback(user, payload, preferences)
+
+              {:error, reason} ->
+                Logger.warning("[Push] delivery failed for #{user_id}: #{inspect(reason)}")
+                {:error, reason}
+            end
+
+          preferences["sms"] ->
+            sms_fallback(user, payload, preferences)
+
+          true ->
             :ok
-
-          {:error, :no_subscription} ->
-            sms_fallback(user, payload)
-
-          {:error, :expired_subscription} ->
-            clear_subscription(user)
-            sms_fallback(user, payload)
-
-          {:error, reason} ->
-            Logger.warning("[Push] delivery failed for #{user_id}: #{inspect(reason)}")
-            {:error, reason}
         end
     end
   end
 
-  defp sms_fallback(user, payload) do
-    body = payload["body"] || payload[:body] || "You have a new Vroom update."
+  defp sms_fallback(user, payload, preferences) do
+    if preferences["sms"] do
+      body = payload["body"] || payload[:body] || "You have a new Vroom update."
 
-    VirtualStage.Services.Sms.send_sms(user.phone_number, "Vroom: #{body}")
-    :ok
+      VirtualStage.Services.Sms.send_sms(user.phone_number, "Vroom: #{body}")
+      :ok
+    else
+      :ok
+    end
   end
 
   defp clear_subscription(user) do

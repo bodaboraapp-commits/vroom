@@ -19,6 +19,10 @@ defmodule VirtualStage.Transit.RouteAlert do
     field :desired_time, :utc_datetime_usec
     field :fulfilled, :boolean, default: false
 
+    field :status, Ecto.Enum,
+      values: [:active, :paused, :fulfilled, :cancelled],
+      default: :active
+
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
@@ -31,7 +35,8 @@ defmodule VirtualStage.Transit.RouteAlert do
       :destination_name,
       :destination_point,
       :desired_time,
-      :fulfilled
+      :fulfilled,
+      :status
     ])
     |> validate_required([
       :traveler_id,

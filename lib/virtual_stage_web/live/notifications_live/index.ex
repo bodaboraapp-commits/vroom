@@ -3,7 +3,7 @@ defmodule VirtualStageWeb.NotificationsLive.Index do
 
   use VirtualStageWeb, :live_view
 
-  alias VirtualStage.Notifications
+  alias VirtualStage.{Accounts, Notifications}
   alias VirtualStageWeb.PreviewComponents, as: PC
 
   def mount(_params, _session, socket) do
@@ -16,12 +16,32 @@ defmodule VirtualStageWeb.NotificationsLive.Index do
      |> assign(:page_title, "Notifications")
      |> assign(:user, user)
      |> assign(:unread, Notifications.unread_count(user.id))
+     |> assign(:preferences, Accounts.notification_preferences(user))
      |> assign(:notifications, Notifications.list_for_user(user.id))}
   end
 
   def handle_event("mark_read", %{"id" => id}, socket) do
     Notifications.mark_read(socket.assigns.user.id, id)
     {:noreply, reload(socket)}
+  end
+
+  def handle_event("toggle_preference", %{"key" => key}, socket)
+      when key in ["push", "sms", "route_alerts"] do
+    user = socket.assigns.user
+    current = Accounts.notification_preferences(user)
+    value = !Map.get(current, key, true)
+
+    case Accounts.update_notification_preferences(user, %{key => value}) do
+      {:ok, updated} ->
+        {:noreply,
+         socket
+         |> assign(:user, updated)
+         |> assign(:preferences, Accounts.notification_preferences(updated))
+         |> put_flash(:info, "Notification preference saved.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not save that preference.")}
+    end
   end
 
   def handle_event("mark_all_read", _params, socket) do
@@ -37,6 +57,7 @@ defmodule VirtualStageWeb.NotificationsLive.Index do
 
     socket
     |> assign(:unread, Notifications.unread_count(user.id))
+    |> assign(:preferences, Accounts.notification_preferences(user))
     |> assign(:notifications, Notifications.list_for_user(user.id))
   end
 
@@ -66,7 +87,97 @@ defmodule VirtualStageWeb.NotificationsLive.Index do
       </div>
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
-        <div class="flex items-center justify-between gap-3">
+        <section class="rounded-3xl bg-app-mist p-4 ring-1 ring-slate-100">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="font-display text-sm font-bold text-brand-slate">Delivery preferences</h2>
+              <p class="mt-0.5 text-[11px] leading-relaxed text-muted">
+                In-app inbox is always on. Choose how Vroom reaches you outside the app.
+              </p>
+            </div>
+
+            <.link
+              navigate="/alerts"
+              class="min-h-9 shrink-0 rounded-full bg-white px-3 text-[10px] font-bold text-brand-slate ring-1 ring-slate-200"
+            >
+              Route alerts
+            </.link>
+          </div>
+
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="pref-push"
+              phx-click="toggle_preference"
+              phx-value-key="push"
+              aria-pressed={to_string(@preferences["push"])}
+              class={[
+                "flex min-h-11 items-center justify-between rounded-2xl px-3 text-left text-xs font-semibold ring-1 transition",
+                if(@preferences["push"],
+                  do: "bg-white text-brand-slate ring-brand-cyan/30",
+                  else: "bg-white/60 text-muted ring-slate-200"
+                )
+              ]}
+            >
+              <span class="flex items-center gap-2">
+                <.icon name="hero-device-phone-mobile" class="size-4 text-brand-cyan-deep" /> Push
+              </span>
+              <span class={[
+                "size-2.5 rounded-full",
+                if(@preferences["push"], do: "bg-emerald-500", else: "bg-slate-300")
+              ]} />
+            </button>
+
+            <button
+              type="button"
+              id="pref-sms"
+              phx-click="toggle_preference"
+              phx-value-key="sms"
+              aria-pressed={to_string(@preferences["sms"])}
+              class={[
+                "flex min-h-11 items-center justify-between rounded-2xl px-3 text-left text-xs font-semibold ring-1 transition",
+                if(@preferences["sms"],
+                  do: "bg-white text-brand-slate ring-brand-cyan/30",
+                  else: "bg-white/60 text-muted ring-slate-200"
+                )
+              ]}
+            >
+              <span class="flex items-center gap-2">
+                <.icon name="hero-chat-bubble-left-right" class="size-4 text-brand-cyan-deep" /> SMS
+              </span>
+              <span class={[
+                "size-2.5 rounded-full",
+                if(@preferences["sms"], do: "bg-emerald-500", else: "bg-slate-300")
+              ]} />
+            </button>
+
+            <button
+              type="button"
+              id="pref-route-alerts"
+              phx-click="toggle_preference"
+              phx-value-key="route_alerts"
+              aria-pressed={to_string(@preferences["route_alerts"])}
+              class={[
+                "col-span-2 flex min-h-11 items-center justify-between rounded-2xl px-3 text-left text-xs font-semibold ring-1 transition",
+                if(@preferences["route_alerts"],
+                  do: "bg-white text-brand-slate ring-brand-cyan/30",
+                  else: "bg-white/60 text-muted ring-slate-200"
+                )
+              ]}
+            >
+              <span class="flex items-center gap-2">
+                <.icon name="hero-map" class="size-4 text-brand-cyan-deep" />
+                Stage-opened alerts for my routes
+              </span>
+              <span class={[
+                "size-2.5 rounded-full",
+                if(@preferences["route_alerts"], do: "bg-emerald-500", else: "bg-slate-300")
+              ]} />
+            </button>
+          </div>
+        </section>
+
+        <div class="mt-5 flex items-center justify-between gap-3">
           <h2 class="font-display text-base font-bold text-brand-slate">Your inbox</h2>
 
           <button

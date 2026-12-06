@@ -59,6 +59,7 @@ defmodule VirtualStageWeb.Router do
       live "/wallet", WalletLive.Index, :index
       live "/settings", SettingsLive.Index, :index
       live "/notifications", NotificationsLive.Index, :index
+      live "/alerts", TravelerLive.Alerts, :index
 
       # rider modules
       live "/explore", TravelerLive.Explore, :index

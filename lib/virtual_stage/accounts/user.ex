@@ -21,6 +21,7 @@ defmodule VirtualStage.Accounts.User do
     field :phone_number, :string
     field :pochi_phone_number, :string
     field :saved_mpesa_phone, :string
+    field :notification_preferences, :map, default: %{}
     field :role, Ecto.Enum, values: [:user, :admin], default: :user
     field :gender, Ecto.Enum, values: @genders
     field :avatar_url, :string
