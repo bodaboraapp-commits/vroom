@@ -1881,7 +1881,11 @@ defmodule VirtualStageWeb.RideLive.Active do
           </form>
         </div>
       </div>
-      <PC.bottom_nav active={:ride} role={@role} ride_href={"/rides/#{@booking.id}"} />
+      <PC.bottom_nav
+        active={if @role == :driver, do: :trips, else: :ride}
+        role={@role}
+        ride_href={"/rides/#{@booking.id}"}
+      />
     </div>
     """
   end

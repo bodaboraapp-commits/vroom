@@ -59,6 +59,12 @@ defmodule VirtualStageWeb.RideLiveTest do
     refute html =~ driver.pochi_phone_number
     refute html =~ "Call driver"
     refute html =~ driver.phone_number
+
+    # The rider keeps the Ride tab highlighted on the shared ride screen.
+    assert has_element?(
+             view,
+             "nav[data-role='traveler'] a[data-nav-screen='ride'][aria-current='page']"
+           )
   end
 
   test "a pending M-Pesa payment shows the animated STK waiting state", %{conn: conn} do
@@ -146,6 +152,12 @@ defmodule VirtualStageWeb.RideLiveTest do
 
     html = render_click(view, "driver_pin_verify")
     assert html =~ "PIN verified"
+
+    # D10: the shared ride screen highlights Trips in the driver bottom nav.
+    assert has_element?(
+             view,
+             "nav[data-role='driver'] a[data-nav-screen='trips'][aria-current='page']"
+           )
   end
 
   test "after PIN verification the traveler's Pochi card is revealed",
