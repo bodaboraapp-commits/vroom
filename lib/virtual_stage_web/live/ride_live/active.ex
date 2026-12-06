@@ -365,9 +365,9 @@ defmodule VirtualStageWeb.RideLive.Active do
 
   defp status_chip(:pending_payment), do: {"Awaiting payment", :warning}
   defp status_chip(:pending_driver), do: {"Waiting for driver", :cyan}
-  defp status_chip(:accepted), do: {"Meetup pending PIN", :cyan}
-  defp status_chip(:in_transit), do: {"On the road", :success}
-  defp status_chip(:completed), do: {"Completed", :success}
+  defp status_chip(:accepted), do: {"Matching successful", :cyan}
+  defp status_chip(:in_transit), do: {"Matching complete", :success}
+  defp status_chip(:completed), do: {"Ride complete", :success}
   defp status_chip(:declined), do: {"Declined", :warning}
   defp status_chip(_), do: {"Cancelled", :neutral}
 
@@ -641,16 +641,14 @@ defmodule VirtualStageWeb.RideLive.Active do
   end
 
   def handle_event("location", %{"lat" => lat, "lng" => lng}, socket) do
-    case (case :erlang.==(socket.assigns.role, :driver) do
-            false -> false
-            true -> :lists.member(socket.assigns.booking.status, [:accepted, :in_transit])
-          end) do
-      false ->
-        {:noreply, socket}
+    booking = socket.assigns.booking
 
-      true ->
-        VirtualStage.Transit.update_location(socket.assigns.booking.trip, lat, lng)
-        {:noreply, Phoenix.Component.assign(socket, :last_location, {lat, lng})}
+    if booking.status in [:accepted, :in_transit] do
+      # Either participant can satisfy the destination geofence.
+      VirtualStage.Transit.update_location(booking.trip, lat, lng)
+      {:noreply, Phoenix.Component.assign(socket, :last_location, {lat, lng})}
+    else
+      {:noreply, socket}
     end
   end
 
@@ -1209,10 +1207,13 @@ defmodule VirtualStageWeb.RideLive.Active do
           :if={@role == :driver && @booking.status == :in_transit}
           class="mt-4 rounded-3xl bg-emerald-50 p-5 ring-1 ring-emerald-200"
         >
-          <p class="font-display text-base font-bold text-emerald-900">Ride in progress</p>
+          <p class="font-display text-base font-bold text-emerald-900">
+            Matching complete Â· ride in progress
+          </p>
 
           <p class="mt-1 text-sm leading-relaxed text-emerald-800">
-            When you have dropped {@traveler_view.name} at the stage, complete the ride to issue both receipts.
+            The ride completes automatically when GPS reaches the destination stage.
+            Use the button below only as a fallback.
           </p>
 
           <button

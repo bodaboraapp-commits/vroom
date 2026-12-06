@@ -29,6 +29,8 @@ defmodule VirtualStage.Transit do
 
   @booking_expiry_minutes 15
   @pin_max_attempts 5
+  # Arrival radius for automatic destination-geofence ride completion.
+  @destination_geofence_m 200
 
   # Compile-time SQL: pickup must be located before dropoff along the polyline.
   @line_locate_sql "ST_LineLocatePoint(?::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326)) < ST_LineLocatePoint(?::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326))"
@@ -691,7 +693,7 @@ defmodule VirtualStage.Transit do
         broadcast_driver(booking.trip.driver_id, {:booking_accepted, booking})
 
         enqueue_push(booking.traveler_id, %{
-          title: "Match confirmed",
+          title: "Matching successful",
           body:
             "#{driver.full_name} accepted your seat. Show the handshake PIN at #{trip.origin_name}.",
           url: "/rides/#{booking.id}"
@@ -841,7 +843,7 @@ defmodule VirtualStage.Transit do
         broadcast_booking(booking.id, {:pin_verified, booking})
 
         enqueue_push(booking.traveler_id, %{
-          title: "PIN verified",
+          title: "Matching complete",
           body: "Meetup confirmed. Your Lipa na Pochi payment card is now unlocked.",
           url: "/rides/#{booking.id}"
         })
@@ -877,12 +879,40 @@ defmodule VirtualStage.Transit do
     |> case do
       {:ok, trip} ->
         broadcast_track(trip.id, {:location, lat * 1.0, lng * 1.0})
+        # The destination stage is the authoritative ride-completion signal.
+        _ = check_destination_geofence(trip, lat, lng)
         {:ok, trip}
 
       error ->
         error
     end
   end
+
+  @doc """
+  Completes every in-transit booking on the trip once the shared location is
+  inside the destination stage geofence. Returns the completion results.
+  """
+  def check_destination_geofence(
+        %Trip{destination_point: %Geo.Point{coordinates: {dest_lng, dest_lat}}} = trip,
+        lat,
+        lng
+      ) do
+    distance_m = RouteCatalog.haversine({lat * 1.0, lng * 1.0}, {dest_lat, dest_lng})
+
+    if distance_m <= @destination_geofence_m do
+      Repo.all(
+        from b in Booking,
+          where: b.trip_id == ^trip.id and b.status == :in_transit
+      )
+      |> Enum.map(&complete_booking_from_geofence/1)
+    else
+      []
+    end
+  end
+
+  def check_destination_geofence(_trip, _lat, _lng), do: []
+
+  def destination_geofence_m, do: @destination_geofence_m
 
   def get_booking_by_track_token(token) do
     case Ecto.UUID.cast(token) do
@@ -920,38 +950,53 @@ defmodule VirtualStage.Transit do
         {:error, :invalid_status}
 
       true ->
-        settings = Billing.get_settings()
-        distance_km = Impact.segment_distance_km(booking)
+        do_complete_booking(booking)
+    end
+  end
 
-        co2_kg =
-          Impact.co2_saved_kg(distance_km, booking.seats_booked, settings.co2_factor_kg_per_km)
+  @doc """
+  Completes a ride from the destination geofence. Idempotent: only
+  `:in_transit` bookings are eligible.
+  """
+  def complete_booking_from_geofence(%Booking{id: booking_id}) do
+    case Repo.one(from b in Booking, where: b.id == ^booking_id, preload: [:trip]) do
+      %Booking{status: :in_transit} = booking -> do_complete_booking(booking)
+      _ -> {:error, :invalid_status}
+    end
+  end
 
-        Ecto.Multi.new()
-        |> Ecto.Multi.run(:booking, fn repo, _changes ->
-          booking
-          |> Booking.complete_changeset(%{
-            status: :completed,
-            segment_distance_km: distance_km,
-            co2_saved_kg: co2_kg
-          })
-          |> repo.update()
-        end)
-        |> Ecto.Multi.run(:traveler_impact, fn repo, %{booking: completed} ->
-          credit_impact(repo, completed.traveler_id, completed.co2_saved_kg)
-        end)
-        |> Ecto.Multi.run(:driver_impact, fn repo, %{booking: completed} ->
-          credit_impact(repo, booking.trip.driver_id, completed.co2_saved_kg)
-        end)
-        |> Repo.transaction()
-        |> case do
-          {:ok, %{booking: completed}} ->
-            maybe_complete_trip(completed.trip_id)
-            broadcast_booking(completed.id, {:booking_completed, completed})
-            {:ok, completed}
+  defp do_complete_booking(%Booking{} = booking) do
+    settings = Billing.get_settings()
+    distance_km = Impact.segment_distance_km(booking)
 
-          {:error, _step, reason, _changes} ->
-            {:error, reason}
-        end
+    co2_kg =
+      Impact.co2_saved_kg(distance_km, booking.seats_booked, settings.co2_factor_kg_per_km)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.run(:booking, fn repo, _changes ->
+      booking
+      |> Booking.complete_changeset(%{
+        status: :completed,
+        segment_distance_km: distance_km,
+        co2_saved_kg: co2_kg
+      })
+      |> repo.update()
+    end)
+    |> Ecto.Multi.run(:traveler_impact, fn repo, %{booking: completed} ->
+      credit_impact(repo, completed.traveler_id, completed.co2_saved_kg)
+    end)
+    |> Ecto.Multi.run(:driver_impact, fn repo, %{booking: completed} ->
+      credit_impact(repo, booking.trip.driver_id, completed.co2_saved_kg)
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{booking: completed}} ->
+        maybe_complete_trip(completed.trip_id)
+        broadcast_booking(completed.id, {:booking_completed, completed})
+        {:ok, completed}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
     end
   end
 

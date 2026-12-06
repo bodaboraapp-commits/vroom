@@ -413,6 +413,37 @@ defmodule VirtualStage.TransitTest do
       assert %Geo.Point{} = verified.meetup_verified_point
     end
 
+    test "matching succeeds at driver accept and completes at PIN", %{
+      booking: booking,
+      driver: driver
+    } do
+      assert Booking.matching_successful?(booking)
+      refute Booking.matching_complete?(booking)
+
+      assert {:ok, verified} =
+               Transit.verify_meetup_pin(driver, booking.id, booking.meetup_pin)
+
+      assert Booking.matching_complete?(verified)
+    end
+
+    test "destination geofence completes the ride automatically", %{
+      booking: booking,
+      driver: driver
+    } do
+      assert {:ok, _verified} =
+               Transit.verify_meetup_pin(driver, booking.id, booking.meetup_pin)
+
+      trip = Repo.get!(Trip, booking.trip_id)
+      %Geo.Point{coordinates: {lng, lat}} = trip.destination_point
+
+      assert {:ok, %Trip{}} = Transit.update_location(trip, lat, lng)
+
+      completed = Repo.get!(Booking, booking.id)
+      assert completed.status == :completed
+      assert completed.completed_at
+      assert Decimal.compare(completed.co2_saved_kg, Decimal.new("0")) == :gt
+    end
+
     test "wrong PIN is counted and locks after 5 attempts, triggering the AI dossier", %{
       booking: booking,
       driver: driver

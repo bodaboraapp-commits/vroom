@@ -55,6 +55,13 @@ defmodule VirtualStage.Transit.Booking do
 
   def statuses, do: @statuses
 
+  @doc "Matching succeeds when the driver accepts (accepted_at is set)."
+  def matching_successful?(%__MODULE__{accepted_at: accepted_at}), do: not is_nil(accepted_at)
+
+  @doc "Matching is complete only after the handshake PIN is verified."
+  def matching_complete?(%__MODULE__{pin_verified_at: pin_verified_at}),
+    do: not is_nil(pin_verified_at)
+
   @doc "Accept transition: records the match timestamp used by time-to-match KPIs."
   def accept_changeset(booking, attrs) do
     booking
