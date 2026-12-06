@@ -9,6 +9,8 @@
       content={"#{brand.app_name} — find a verified driver on your route, choose your seat, and pay the driver directly. One small booking fee, no fuel money held."}
     /> <meta name="theme-color" content={brand.primary} />
     <meta name="application-name" content={brand.app_name} />
+    <meta name="color-scheme" content="light" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="google-maps-key" content={VirtualStage.Integrations.google_maps_api_key()} />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -32,14 +34,7 @@
       type="font/woff"
       crossorigin
     />
-    <link rel="preload" href={~p"/fonts/lufga-bold.woff"} as="font" type="font/woff" crossorigin />
-    <link
-      rel="preload"
-      href={~p"/fonts/lufga-extrabold.woff"}
-      as="font"
-      type="font/woff"
-      crossorigin
-    /> <.live_title default={brand.app_name} suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
+    <.live_title default={brand.app_name} suffix=" · carpool Kenya" phx-no-format>{assigns[:page_title]}</.live_title>
     <link phx-track-static rel="stylesheet" href="/assets/css/app.css?vsn=20261205-5" />
     <link rel="modulepreload" href="/assets/js/app.js?vsn=20261205-5" />
     <script defer phx-track-static type="module" src="/assets/js/app.js?vsn=20261205-5">

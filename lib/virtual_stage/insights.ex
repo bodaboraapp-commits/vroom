@@ -76,7 +76,7 @@ defmodule VirtualStage.Insights do
       supply_count = Map.get(supply, {origin, destination}, 0)
 
       %{
-        name: "#{origin} → #{destination}",
+        name: "#{origin} â†’ #{destination}",
         origin: origin,
         destination: destination,
         demand: demand_count,
@@ -178,7 +178,7 @@ defmodule VirtualStage.Insights do
           ),
           kpi_metric(
             :match_completion_rate,
-            "Match → completion",
+            "Match â†’ completion",
             current.match_completion_rate,
             prev(previous, :match_completion_rate),
             :percent
@@ -199,7 +199,7 @@ defmodule VirtualStage.Insights do
           ),
           kpi_metric(
             :co2_saved_kg,
-            "CO₂ avoided",
+            "COâ‚‚ avoided",
             current.co2_saved_kg,
             prev(previous, :co2_saved_kg),
             :kg
@@ -340,7 +340,8 @@ defmodule VirtualStage.Insights do
       sum_kes(
         from b in Booking,
           where: b.completed_at >= ^window_start and b.completed_at < ^window_end,
-          select: coalesce(sum(b.traveler_fee_paid_kes + b.driver_fee_paid_kes), 0)
+          join: t in assoc(b, :trip),
+          select: coalesce(sum(b.traveler_fee_paid_kes + t.stage_fee_paid_kes), 0)
       )
 
     co2_kg =
@@ -548,11 +549,11 @@ defmodule VirtualStage.Insights do
           select: coalesce(sum(b.traveler_fee_paid_kes), 0)
       )
 
-    driver_fees =
+    stage_fees =
       sum_kes(
-        from b in Booking,
-          where: b.status in [:accepted, :in_transit, :completed],
-          select: coalesce(sum(b.driver_fee_paid_kes), 0)
+        from t in Trip,
+          where: t.status in [:open, :full, :in_progress, :completed],
+          select: coalesce(sum(t.stage_fee_paid_kes), 0)
       )
 
     %{
@@ -599,8 +600,8 @@ defmodule VirtualStage.Insights do
       },
       money: %{
         traveler_fees: traveler_fees,
-        driver_fees: driver_fees,
-        total_fees: Decimal.add(traveler_fees, driver_fees),
+        driver_fees: stage_fees,
+        total_fees: Decimal.add(traveler_fees, stage_fees),
         refunds:
           sum_kes(
             from w in WalletTransaction,
@@ -637,11 +638,21 @@ defmodule VirtualStage.Insights do
   end
 
   def revenue_kes do
-    Repo.one(
-      from b in Booking,
-        where: b.status in [:accepted, :in_transit, :completed],
-        select: coalesce(sum(b.traveler_fee_paid_kes + b.driver_fee_paid_kes), 0)
-    )
+    traveler_fees =
+      sum_kes(
+        from b in Booking,
+          where: b.status in [:accepted, :in_transit, :completed],
+          select: coalesce(sum(b.traveler_fee_paid_kes), 0)
+      )
+
+    stage_fees =
+      sum_kes(
+        from t in Trip,
+          where: t.status in [:open, :full, :in_progress, :completed],
+          select: coalesce(sum(t.stage_fee_paid_kes), 0)
+      )
+
+    Decimal.add(traveler_fees, stage_fees)
   end
 
   defp trip_status_counts do
@@ -827,7 +838,12 @@ defmodule VirtualStage.Insights do
           at: b.completed_at,
           seats: b.seats_booked,
           co2: b.co2_saved_kg,
-          fee: b.traveler_fee_paid_kes + b.driver_fee_paid_kes
+          fee:
+            b.traveler_fee_paid_kes +
+              fragment(
+                "COALESCE((SELECT stage_fee_paid_kes FROM trips WHERE id = ?), 0)",
+                b.trip_id
+              )
         }
     )
   end

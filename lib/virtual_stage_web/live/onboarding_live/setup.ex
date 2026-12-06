@@ -382,8 +382,8 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
             </p>
 
             <p class="mt-1 text-xs leading-relaxed text-brand-slate/80">
-              Listing a trip is free. You only pay the driver stage fee when you
-              accept a match. Fuel money is paid to you directly at the stage.
+              Publish your stage, then pay the non-refundable virtual-stage fee to activate it.
+              Accepting matches is free; fuel money is paid to you directly at the stage.
             </p>
           </div>
 
@@ -424,6 +424,17 @@ defmodule VirtualStageWeb.OnboardingLive.Setup do
               min="1"
               max="4"
             />
+            <.input
+              field={@vehicle_form[:default_fuel_share_kes]}
+              label="Fuel share per seat (KES)"
+              type="number"
+              min="0"
+              step="10"
+            />
+            <p class="text-[11px] leading-relaxed text-muted">
+              Travelers pay this directly to your Pochi at the stage. You can adjust it on each published stage.
+            </p>
+
             <button
               type="submit"
               phx-disable-with="Saving..."

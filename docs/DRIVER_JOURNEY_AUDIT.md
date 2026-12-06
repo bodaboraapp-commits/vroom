@@ -1,6 +1,6 @@
-# Vroom â€” Driver Journey, End to End
+# Vroom ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Driver Journey, End to End
 
-**Consolidated backlog:** [GAPS_AND_PENDING.md](GAPS_AND_PENDING.md) â€” gaps and pending driver/rider items.
+**Consolidated backlog:** [GAPS_AND_PENDING.md](GAPS_AND_PENDING.md) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â gaps and pending driver/rider items.
 
 **Audit scope:** the driver path as implemented in the current workspace, checked against
 [PROJECT_SPEC-v2.md](../PROJECT_SPEC-v2.md), [docs/TESTER_GUIDE.md](TESTER_GUIDE.md) and
@@ -22,17 +22,17 @@ Login -> Profile -> Rider/Driver view -> Driver setup
 
 **Matching lifecycle:** matching is successful/ends when the **driver accepts** after the
 rider has paid the matchmaking fee. The handshake PIN makes matching **complete**. The ride is
-**complete** when the riderâ€™s geolocation reaches the destination stage.
+**complete** when the riderÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s geolocation reaches the destination stage.
 
 **Business model:** Vroom is a **matchmaking platform**. The rider pays the **matchmaking
-fee**; the driver pays a **non-refundable virtual-stage fee per trip**. The driverâ€™s per-seat
+fee**; the driver pays a **non-refundable virtual-stage fee per trip**. The driverÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s per-seat
 fuel share and Lipa na Pochi number are shown to the traveller; the fuel share is paid
 directly and is never processed, collected, held or reconciled by Vroom. There is **no
 driver acceptance fee** in the target model.
 
-**Verdict:** the driver happy path is partly wired. Accept â†’ handshake PIN now matches the
-current code. The remaining structural gaps are the missing virtual-stage fee/activation and
-the fact that production is still on demo/sandbox providers with simulated verification.
+**Verdict:** the driver happy path is wired to the aligned model. A stage is published as
+`pending_activation`, activated by a non-refundable virtual-stage fee, then matched;
+driver acceptance is free. Production providers remain a separate P0.
 
 ---
 
@@ -56,56 +56,49 @@ the fact that production is still on demo/sandbox providers with simulated verif
 | 13 | Handshake PIN | `/rides/:id` | Driver meets the traveller and enters the 4-digit PIN; success moves the booking to `in_transit` | **Closed** |
 | 13b | Post-accept safety | `/rides/:id` | Driver can cancel an accepted match, mark the traveller no-show, or let the 20-minute PIN window expire. All paths refund the traveller and reopen the seats. | **Closed** |
 | 14 | Starts the ride | `/rides/:id` | Ride is now `in_transit`; Pochi reveal and chat are active | **Closed** |
-| 15 | Runs the ride | `/rides/:id` | Guarded chat, driver location updates, active-ride state | **Partial â€” live tracking link not surfaced** |
-| 16 | Ride completes | `/rides/:id` | Destination geofence auto-completes the ride once the shared GPS is within 200 m of the destination stage; receipt, COâ‚‚ impact and two-sided rating follow. Manual **Complete ride** is a fallback. | **Closed** |
+| 15 | Runs the ride | `/rides/:id` | Guarded chat, driver location updates, active-ride state | **Partial ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â live tracking link not surfaced** |
+| 16 | Ride completes | `/rides/:id` | Destination geofence auto-completes the ride once the shared GPS is within 200 m of the destination stage; receipt, COÃƒÂ¢Ã¢â‚¬Å¡Ã¢â‚¬Å¡ impact and two-sided rating follow. Manual **Complete ride** is a fallback. | **Closed** |
 | 17 | Checks wallet | `/wallet` | Virtual-stage-fee debit, credits, refunds (stage fee is non-refundable), top-ups | **Closed** |
-| 18 | Reviews past rides/earnings | â€” | Only a completed-ride count exists; no list or earnings history | **Not closed** |
+| 18 | Reviews past rides/earnings | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Only a completed-ride count exists; no list or earnings history | **Not closed** |
 
 ---
 
 ## 2. What is genuinely closed
 
-- Phone session â†’ rider/driver view selection.
+- Phone session ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ rider/driver view selection.
 - Driver onboarding: profile, vehicle, Pochi number, readiness gate.
 - Driver verification submission + admin approval/rejection + reset.
-- â€œComplete setupâ€ gate: no verified KYC, vehicle and Pochi means no listing or accepting.
+- ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œComplete setupÃƒÂ¢Ã¢â€šÂ¬Ã‚Â gate: no verified KYC, vehicle and Pochi means no listing or accepting.
 - Stage publishing with route, seats, departure, per-seat fuel share (display only), AI advice and WhatsApp copy.
 - Route-alert fulfilment when a matching stage is published.
 - Match request inbox with accept/decline; push/SMS notification.
 - Driver acceptance is free; the only driver-side fee is the non-refundable virtual-stage fee paid before activation.
 - Seat removal, PIN generation and acceptance broadcast.
-- Accept â†’ handshake PIN order matches the current implementation.
-- PIN verification â†’ `in_transit`; wrong-PIN limit.
-- Completion by the driverâ€™s **Complete ride** button, impact calculation, receipt, wallet
+- Accept ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ handshake PIN order matches the current implementation.
+- PIN verification ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ `in_transit`; wrong-PIN limit.
+- Completion by the driverÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s **Complete ride** button, impact calculation, receipt, wallet
   ledger and two-sided rating/review summary. Target trigger is destination-stage geofence;
   the manual button is the current fallback and is tracked as a gap.
-- Admin â€œdelete driver documentsâ€ resets the driver and forces re-verification.
+- Admin ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œdelete driver documentsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â resets the driver and forces re-verification.
 
 ---
 
 ## 3. Gaps and where the loop breaks
 
-### P0 â€” The target flow has no virtual-stage fee or activation
+### P0 - Virtual-stage fee and activation (Closed)
 
-**Where:** `VirtualStage.Transit.create_trip/2` and `DriverLive.CreateTrip`.
+**Where:** `VirtualStage.Transit.create_trip/2`, `Transit.activate_trip/4` and
+`DriverLive.CreateTrip`.
 
-The target flow says the driver publishes a stage, pays a **non-refundable virtual-stage
-fee**, and is then **accepted into the virtual stage**. The current code inserts the trip
-directly as `open`: there is no stage fee, no activation payment, no â€œpending stage approvalâ€
-state and no wallet/M-Pesa charge for the stage itself.
-
-The only driver-side fee today is `Billing.charge_driver/3`, charged when the driver accepts a
-match. That fee is **removed in the target model**; the driver pays the stage fee instead.
-
-**Close it:** add a driver matchmaking/stage-fee price to `PlatformSettings`, a stage activation state (for
-example `pending_payment â†’ active`), a stage-fee funding path, and only list the stage for
-matching after activation is paid.
+Stages are created as `pending_activation`; the driver pays the non-refundable virtual-stage
+fee from driver credits, wallet or M-Pesa; only then does the stage become `open` and
+matchable. The driver acceptance fee and its top-up sheet have been removed.
 
 ---
 
-### P1 â€” Ride completion still uses a manual button, not destination geofence
+### P1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Ride completion still uses a manual button, not destination geofence
 
-The target trigger is the riderâ€™s geolocation matching the destination stage. The current UI
+The target trigger is the riderÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s geolocation matching the destination stage. The current UI
 only exposes a driver **Complete ride** button after `in_transit`; there is no geofence
 completion, and a ride can stay `in_transit` indefinitely.
 
@@ -114,7 +107,7 @@ with a manual fallback for denied GPS/dead zones and a stale-ride timeout.
 
 ---
 
-### P0 â€” Production is still demo/sandbox
+### P0 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Production is still demo/sandbox
 
 The running service has `VROOM_DEMO_MODE=1` and Daraja sandbox credentials. Driver verification
 therefore uses **demo photos and simulated AI review**, and the M-Pesa driver-fee top-up is a
@@ -125,14 +118,14 @@ production process), SMS/Firebase OTP, and removal of demo mode from the product
 
 ---
 
-### P0 â€” Driver verification is simulated, not a real trust gate
+### P0 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Driver verification is simulated, not a real trust gate
 
 `/driver/verify` collects ID front/rear, selfie, car/plate and liveness into
 `driver_verifications`, but approval is an admin action over **simulated AI findings**. There
 is no real Smile ID/National ID match in the current path. The driver can be marked verified
 without an external identity check.
 
-**Effect:** the â€œverified driverâ€ badge is not a production-grade trust signal.
+**Effect:** the ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œverified driverÃƒÂ¢Ã¢â€šÂ¬Ã‚Â badge is not a production-grade trust signal.
 
 **Close it:** wire the real Smile ID (or equivalent) client and webhook to
 `Verifications.approve/reject`, keep admin review as an override, and record the provider
@@ -140,7 +133,7 @@ reference.
 
 ---
 
-### P1 â€” Vehicle onboarding still uses a URL, not a photo upload
+### P1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Vehicle onboarding still uses a URL, not a photo upload
 
 The spec requires a driver vehicle photo upload with client-side compression and Vision AI
 auto-fill (make/model/colour/plate). The current onboarding vehicle form still exposes
@@ -155,7 +148,7 @@ copy the approved car photo onto the vehicle automatically.
 
 ---
 
-### P1 â€” No stage lifecycle: edit, close, cancel or expire
+### P1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â No stage lifecycle: edit, close, cancel or expire
 
 Published trips are listed on the dashboard with only a share link. There is no:
 
@@ -167,54 +160,50 @@ Published trips are listed on the dashboard with only a share link. There is no:
 **Effect:** stale stages can remain open and receive requests after the intended departure;
 a driver cannot stop a listing without database/admin intervention.
 
-**Close it:** add trip status transitions (`open â†’ closed/cancelled/completed`), an
+**Close it:** add trip status transitions (`open ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ closed/cancelled/completed`), an
 auto-expire worker, and edit/cancel controls on the dashboard.
 
 ---
 
-### P1 â€” No driver cancellation or no-show resolution after acceptance
+### P1 - Driver cancellation, no-show and accepted timeout (Closed)
 
 Once a booking is `accepted`, the driver has no cancel action and the system has no timeout
-for a ride that never starts. If the driver cannot make it, the travellerâ€™s fee remains held;
-if the traveller does not show, the driver has no â€œtraveller no-showâ€ action.
+for a ride that never starts. If the driver cannot make it, the travellerÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s fee remains held;
+if the traveller does not show, the driver has no ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œtraveller no-showÃƒÂ¢Ã¢â€šÂ¬Ã‚Â action.
 
 **Close it:** add driver cancel (with reason and traveller refund), traveller no-show, and a
 stale-accepted timeout/refund path.
 
 ---
 
-### P1 â€” Stage-fee activation/payment UI is missing
+### P1 - Stage-fee activation/payment UI (Closed)
 
-The target model charges the driver a non-refundable virtual-stage fee at publish/activation.
-No stage-fee payment/activation UI exists yet. The current driver-fee top-up sheet is attached
-to match acceptance and must move to the stage activation flow.
-
-**Close it:** build stage-fee payment and activation, make the top-up sheet reactive to
-`wallet_updated`, and remove the acceptance-fee top-up.
+`/driver/create` and `/driver/trips/:id/activate` show the activation amount and credit,
+wallet and M-Pesa funding options. `/driver` links pending stages to activation.
 
 ---
 
-### P1 â€” PIN lock and no-show have no resolution path
+### P1 - PIN lock resolution and no-show (Closed)
 
 After five wrong PINs, the driver is locked out and an AI dispute dossier is queued, but the
 booking remains `accepted`. There is no admin resolution action, refund, cancellation or
-â€œre-verify PINâ€ flow.
+ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œre-verify PINÃƒÂ¢Ã¢â€šÂ¬Ã‚Â flow.
 
 **Close it:** add an admin resolution state and a traveller/driver safety escalation route.
 
 ---
 
-### P1 â€” Live tracking is generated but never shown to the driver
+### P1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Live tracking is generated but never shown to the driver
 
 `live_share_token` is created for the booking and `/track/:token` exists, but no driver screen
 links to it. The spec expects the live tracking URL to be active after PIN verification.
 
-**Close it:** expose a â€œShare live trackingâ€ action on the in-transit driver screen, gated on
+**Close it:** expose a ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œShare live trackingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â action on the in-transit driver screen, gated on
 PIN verification, with expiry/revoke.
 
 ---
 
-### P2 â€” No driver ride/earnings history
+### P2 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â No driver ride/earnings history
 
 The dashboard shows a completed-ride count and wallet ledger, but no list of past rides,
 stage-fee history, cancellation/refund history or completed-ride receipts. This makes
@@ -258,24 +247,24 @@ Publish stage (+ fuel share) -> Pay non-refundable virtual-stage fee -> Accepted
 
 ## 5. Recommended closure order
 
-1. Make the driversâ€™ production trust loop real: live KYC provider, real OTP, live Daraja.
+1. Make the driversÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ production trust loop real: live KYC provider, real OTP, live Daraja.
 2. ~~Add the **non-refundable virtual-stage fee + activation** state before the stage is matchable.~~ Closed.
 3. ~~Remove the driver acceptance fee and its top-up flow from `accept_booking/2`.~~ Closed.
 4. Add vehicle photo upload + AI extraction in onboarding.
 5. Add stage edit/close/cancel and departure expiry.
-6. Add driver cancellation, traveller no-show and accepted-booking timeout/refund.
+6. ~~Add driver cancellation, traveller no-show and accepted-booking timeout/refund.~~ Closed.
 7. Add **destination-stage geofence completion** with a manual fallback.
 8. Expose live tracking after PIN.
 9. Add driver ride/earnings history.
-10. Add a resolution path for PIN-locked/no-show bookings.
+10. ~~Add a resolution path for PIN-locked/no-show bookings.~~ Closed.
 
 ---
 
 ## 6. Source references
 
-- [PROJECT_SPEC-v2.md â€” driver flow, acceptance and meetup](../PROJECT_SPEC-v2.md)
-- [docs/TESTER_GUIDE.md â€” traveller and driver demo script](TESTER_GUIDE.md)
-- [docs/ROADMAP.md â€” booking state machine, acceptance and refunds](ROADMAP.md)
+- [PROJECT_SPEC-v2.md ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â driver flow, acceptance and meetup](../PROJECT_SPEC-v2.md)
+- [docs/TESTER_GUIDE.md ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â traveller and driver demo script](TESTER_GUIDE.md)
+- [docs/ROADMAP.md ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â booking state machine, acceptance and refunds](ROADMAP.md)
 - [lib/virtual_stage_web/live/driver_live/dashboard.ex](../lib/virtual_stage_web/live/driver_live/dashboard.ex)
 - [lib/virtual_stage_web/live/driver_live/create_trip.ex](../lib/virtual_stage_web/live/driver_live/create_trip.ex)
 - [lib/virtual_stage_web/live/onboarding_live/setup.ex](../lib/virtual_stage_web/live/onboarding_live/setup.ex)

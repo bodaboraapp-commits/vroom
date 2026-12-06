@@ -11,14 +11,14 @@ defmodule VirtualStage.BillingTest do
   end
 
   describe "fees" do
-    test "traveler fee scales with seat count and driver fee is per match" do
+    test "traveler fee scales with seats and the virtual-stage fee is per stage" do
       assert Decimal.equal?(Billing.traveler_fee(1), Decimal.new("30.00"))
       assert Decimal.equal?(Billing.traveler_fee(3), Decimal.new("90.00"))
-      assert Decimal.equal?(Billing.driver_fee(), Decimal.new("50.00"))
+      assert Decimal.equal?(Billing.stage_fee(), Decimal.new("50.00"))
 
       Fixtures.settings!(%{traveler_stage_fee_kes: "45.50", driver_stage_fee_kes: "80.00"})
       assert Decimal.equal?(Billing.traveler_fee(2), Decimal.new("91.00"))
-      assert Decimal.equal?(Billing.driver_fee(), Decimal.new("80.00"))
+      assert Decimal.equal?(Billing.stage_fee(), Decimal.new("80.00"))
     end
   end
 
@@ -79,6 +79,41 @@ defmodule VirtualStage.BillingTest do
       assert Decimal.equal?(
                Billing.wallet_summary(Repo.get!(User, user.id)).balance,
                Decimal.new("0.00")
+             )
+    end
+
+    test "a late success callback after expiry is reconciled as a wallet refund (R5)" do
+      user = Fixtures.user!(%{wallet_balance_kes: Decimal.new("0.00")})
+      {:ok, request} = Billing.create_topup(user, Decimal.new("100.00"))
+
+      # The payment window expires: the checkout is failed before Daraja replies.
+      assert {:ok, %MpesaCheckoutRequest{status: :failed}} =
+               Billing.fail_checkout(request.checkout_request_id, %{
+                 "errorCode" => "EXPIRED",
+                 "errorDesc" => "window expired"
+               })
+
+      # The money nevertheless reached the account; the late callback must not
+      # be dropped - it credits the wallet instead of charging a cancelled booking.
+      assert {:ok, %{reconciled: true}} =
+               Billing.confirm_checkout(request.checkout_request_id, "RCPT-LATE")
+
+      reconciled = Repo.get!(MpesaCheckoutRequest, request.id)
+      assert reconciled.status == :success
+      assert reconciled.receipt == "RCPT-LATE"
+
+      assert Decimal.equal?(
+               Billing.wallet_summary(Repo.get!(User, user.id)).balance,
+               Decimal.new("100.00")
+             )
+
+      # Idempotent on webhook retry: no second credit.
+      assert {:ok, %{already_processed: true}} =
+               Billing.confirm_checkout(request.checkout_request_id, "RCPT-LATE")
+
+      assert Decimal.equal?(
+               Billing.wallet_summary(Repo.get!(User, user.id)).balance,
+               Decimal.new("100.00")
              )
     end
 

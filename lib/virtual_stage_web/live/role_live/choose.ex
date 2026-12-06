@@ -121,7 +121,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
           >
             <div class="flex items-start justify-between gap-3">
               <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-cyan-soft text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-                <.icon name="hero-walking" class="size-6" />
+                <.icon name="hero-briefcase" class="size-6" />
               </span>
 
               <span class="inline-flex items-center gap-1 rounded-full bg-brand-cyan-soft px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep">
@@ -153,7 +153,7 @@ defmodule VirtualStageWeb.RoleLive.Choose do
               </span>
             </div>
 
-            <span class="mt-auto flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-cyan font-display text-sm font-bold text-brand-slate">
+            <span class="mt-auto flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-cyan font-display text-sm font-bold text-white">
               {if @active_ride, do: "Resume my ride", else: "Continue as rider"}
               <.icon name="hero-arrow-right" class="size-4" />
             </span>
@@ -208,9 +208,11 @@ defmodule VirtualStageWeb.RoleLive.Choose do
               </li>
             </ul>
 
-            <span class="mt-auto flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-slate font-display text-sm font-bold text-white">
-              {@driver_label} <.icon name="hero-arrow-right" class="size-4" />
-            </span>
+            <div class="mt-auto pt-5">
+              <span class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-slate font-display text-sm font-bold text-white">
+                {@driver_label} <.icon name="hero-arrow-right" class="size-4" />
+              </span>
+            </div>
           </button>
         </div>
 

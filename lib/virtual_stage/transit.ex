@@ -1034,28 +1034,148 @@ defmodule VirtualStage.Transit do
 
   @pending_payment_expiry_minutes 10
 
-  @doc "Cancels a booking that never received M-Pesa confirmation."
+  @doc """
+  Cancels a booking that never received M-Pesa confirmation and *fails its
+  checkout* so a late Daraja success callback is reconciled as a wallet refund
+  instead of charging a cancelled booking (R5).
+  """
   def cancel_unpaid_booking(booking_id) do
-    case Repo.get(Booking, booking_id) do
-      %Booking{status: :pending_payment} = booking ->
-        booking
-        |> Booking.changeset(%{status: :cancelled, expiry_job_id: nil})
-        |> Repo.update()
-        |> case do
-          {:ok, cancelled} ->
-            broadcast_booking(cancelled.id, {:booking_cancelled, cancelled})
-            {:ok, cancelled}
+    result =
+      Repo.transaction(fn ->
+        case Repo.one(from b in Booking, where: b.id == ^booking_id, lock: "FOR UPDATE") do
+          %Booking{status: :pending_payment} = booking ->
+            {:ok, cancelled} =
+              booking
+              |> Booking.changeset(%{
+                status: :cancelled,
+                expiry_job_id: nil,
+                cancelled_by: "expiry",
+                cancelled_at: DateTime.utc_now()
+              })
+              |> Repo.update()
 
-          {:error, changeset} ->
-            {:error, changeset}
+            fail_checkout_for_booking(
+              cancelled,
+              "EXPIRED",
+              "The payment window expired before the M-Pesa callback arrived"
+            )
+
+            cancelled
+
+          %Booking{} ->
+            Repo.rollback(:invalid_status)
+
+          nil ->
+            Repo.rollback(:not_found)
+        end
+      end)
+
+    case result do
+      {:ok, cancelled} ->
+        broadcast_booking(cancelled.id, {:booking_cancelled, cancelled})
+        {:ok, cancelled}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  R3: the rider cancels their own booking before the ride starts.
+
+  Allowed in `pending_payment`, `pending_driver` and `accepted`. The paid
+  stage fee is refunded, pending M-Pesa checkouts are failed (late success is
+  reconciled - R5), and a seat released from a matched booking is reopened on
+  the stage. `in_transit` rides cannot be cancelled by the rider.
+  """
+  def cancel_booking(%User{id: traveler_id}, booking_id) do
+    result =
+      Repo.transaction(fn ->
+        booking =
+          Repo.one!(from b in Booking, where: b.id == ^booking_id, lock: "FOR UPDATE")
+
+        trip = Repo.one!(from t in Trip, where: t.id == ^booking.trip_id, lock: "FOR UPDATE")
+        expiry_job_id = booking.expiry_job_id
+
+        cond do
+          booking.traveler_id != traveler_id ->
+            Repo.rollback(:not_authorized)
+
+          booking.status == :in_transit ->
+            Repo.rollback(:ride_started)
+
+          booking.status not in [:pending_payment, :pending_driver, :accepted] ->
+            Repo.rollback(:invalid_status)
+
+          true ->
+            :ok
         end
 
-      %Booking{} ->
-        {:error, :invalid_status}
+        if booking.traveler_fee_paid_kes not in [nil, Decimal.new("0.00")] do
+          {:ok, _refund} = Billing.refund_traveler(Repo, booking)
+        end
 
-      nil ->
-        {:error, :not_found}
+        fail_checkout_for_booking(
+          booking,
+          "RIDER_CANCELLED",
+          "The rider cancelled before payment confirmation"
+        )
+
+        if booking.status == :accepted do
+          reopened = Enum.uniq(trip.open_seat_positions ++ booking.selected_seats)
+
+          Repo.update!(
+            Ecto.Changeset.change(trip,
+              open_seat_positions: reopened,
+              available_seats: length(reopened),
+              status: :open
+            )
+          )
+        end
+
+        {:ok, cancelled} =
+          booking
+          |> Booking.changeset(%{
+            status: :cancelled,
+            expiry_job_id: nil,
+            cancelled_by: "traveler",
+            cancelled_at: DateTime.utc_now()
+          })
+          |> Repo.update()
+
+        {cancelled, expiry_job_id}
+      end)
+
+    case result do
+      {:ok, {cancelled, expiry_job_id}} ->
+        if expiry_job_id, do: Oban.cancel_job(expiry_job_id)
+        cancelled = Repo.preload(cancelled, [:trip, :traveler], force: true)
+        broadcast_booking(cancelled.id, {:booking_cancelled, cancelled})
+        broadcast_driver(cancelled.trip.driver_id, {:booking_cancelled, cancelled})
+
+        enqueue_push(cancelled.trip.driver_id, %{
+          title: "Seat released",
+          body: "#{cancelled.traveler.full_name} cancelled their booking.",
+          url: "/driver"
+        })
+
+        {:ok, cancelled}
+
+      {:error, reason} ->
+        {:error, reason}
     end
+  end
+
+  defp fail_checkout_for_booking(%Booking{mpesa_checkout_request_id: nil}, _code, _message),
+    do: :ok
+
+  defp fail_checkout_for_booking(%Booking{mpesa_checkout_request_id: checkout_id}, code, message) do
+    Repo.update_all(
+      from(r in MpesaCheckoutRequest,
+        where: r.checkout_request_id == ^checkout_id and r.status == :pending
+      ),
+      set: [status: :failed, error_code: code, error_message: message]
+    )
   end
 
   defp schedule_pending_payment_expiry(booking) do
@@ -1853,6 +1973,27 @@ defmodule VirtualStage.Transit do
   end
 
   def total_bookings, do: Repo.aggregate(Booking, :count)
+
+  @doc "Stores a driver-uploaded vehicle photo and points `car_photo_url` at its public route."
+  def update_vehicle_photo(%Vehicle{} = vehicle, data, content_type)
+      when is_binary(data) and is_binary(content_type) do
+    version = System.unique_integer([:positive])
+
+    vehicle
+    |> Ecto.Changeset.change(
+      car_photo_data: data,
+      car_photo_content_type: content_type,
+      car_photo_url: "/vehicle-photo/#{vehicle.id}?v=#{version}"
+    )
+    |> Repo.update()
+  end
+
+  @doc "Returns the stored vehicle photo bytes for the public photo endpoint."
+  def vehicle_photo(%Vehicle{car_photo_data: data, car_photo_content_type: type})
+      when is_binary(data) and is_binary(type),
+      do: {:ok, data, type}
+
+  def vehicle_photo(_vehicle), do: {:error, :not_found}
 
   ## Vehicles
 

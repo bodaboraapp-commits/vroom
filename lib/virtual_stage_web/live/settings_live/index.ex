@@ -235,6 +235,13 @@ defmodule VirtualStageWeb.SettingsLive.Index do
                 else: "Unverified"}
             </p>
 
+            <a
+              href="/notifications"
+              class="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-[11px] font-semibold text-white ring-1 ring-white/25"
+            >
+              <.icon name="hero-bell" class="size-3.5" /> Alerts
+            </a>
+
             <VirtualStageWeb.UiComponents.eco_badge
               user={@user}
               class="mt-2 bg-white/20 text-white ring-white/30"
@@ -471,6 +478,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               >
                 Cancel
               </button>
+
               <button
                 id="confirm-delete-verification-data"
                 type="button"

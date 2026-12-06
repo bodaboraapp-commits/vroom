@@ -838,7 +838,7 @@ defmodule VirtualStageWeb.PageController do
       %{
         q: "What does it cost?",
         a:
-          "You pay one small, flat booking fee per seat. The driver pays a small fee only when they accept a match. The fuel share is agreed per seat before you book, and new accounts get free launch credits."
+          "You pay one small, flat booking fee per seat. Drivers pay a non-refundable virtual-stage fee to activate a stage; accepting a match is free. The fuel share is agreed per seat before you book, and new accounts get free launch credits."
       }
     ]
   end

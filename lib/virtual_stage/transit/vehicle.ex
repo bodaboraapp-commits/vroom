@@ -16,6 +16,8 @@ defmodule VirtualStage.Transit.Vehicle do
     field :color, :string
     field :license_plate, :string
     field :car_photo_url, :string
+    field :car_photo_data, :binary
+    field :car_photo_content_type, :string
     field :ai_verified_plate, :boolean, default: false
     field :max_seats, :integer, default: 4
     field :default_fuel_share_kes, :decimal, default: Decimal.new("150.00")

@@ -1,20 +1,40 @@
-/* Virtual Stage service worker.
+/* Vroom PWA service worker.
  *
- * Strategy (safe for both development and production):
- *  - App shell / navigation requests: network first, cached copy or the branded
- *    offline page as fallback.
- *  - Static assets & fonts: network first with a runtime cache fallback, so a
- *    rebuilt CSS/JS bundle is never stale while offline support still works.
- *  - LiveView socket/poll traffic and non-GET requests are never intercepted.
+ * The installed PWA is the same full-feature web app: every route, LiveView,
+ * payment, KYC and permission flow is reachable online. The worker only makes
+ * the shell resilient on low-bandwidth / intermittent connections.
+ *
+ * Strategy:
+ *  - Public app shell: small precache (offline page, manifest, icons).
+ *  - Navigation: network first. Public pages may be cached; authenticated
+ *    pages are never written to CacheStorage because they can contain PII.
+ *  - Digested static assets: cache-first (immutable).
+ *  - Fonts/images: cache-first with a background refresh and a size cap.
+ *  - LiveView transports and all non-GET requests are never intercepted.
  */
-const CACHE_VERSION = "virtual-stage-v7"
+
+const CACHE_VERSION = "virtual-stage-v8"
+const MAX_STATIC_BYTES = 1_200_000
+const PUBLIC_NAV_PREFIXES = ["/login", "/terms", "/privacy", "/preview"]
+
 const APP_SHELL = [
-  "/login",
   "/offline.html",
   "/manifest.json",
   "/images/pwa-192.png",
   "/images/pwa-512.png",
+  "/images/pwa-maskable-512.png",
   "/images/apple-touch-icon.png",
+  "/images/favicon-64.png",
+]
+
+const NEVER_CACHE_PREFIXES = [
+  "/live",
+  "/phoenix",
+  "/auth",
+  "/admin",
+  "/verifications",
+  "/driver-photo",
+  "/api",
 ]
 
 self.addEventListener("install", (event) => {
@@ -42,64 +62,117 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting()
+  if (event.data === "CLEAR_CACHES") {
+    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))))
+  }
 })
 
+function isNeverCacheable(url) {
+  return NEVER_CACHE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+}
+
+function isPublicNavigation(url) {
+  return PUBLIC_NAV_PREFIXES.some(
+    (prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`),
+  )
+}
+
+function cacheableResponse(response) {
+  if (!response || !response.ok) return false
+  if (response.type === "opaque" || response.type === "opaqueredirect") return false
+  if (response.headers.get("set-cookie")) return false
+  if ((response.headers.get("cache-control") || "").includes("no-store")) return false
+
+  const length = Number(response.headers.get("content-length") || 0)
+  if (Number.isFinite(length) && length > MAX_STATIC_BYTES) return false
+
+  return true
+}
+
 function cachePut(request, response) {
-  if (!response || !response.ok) return response
+  if (!cacheableResponse(response)) return response
+
   const copy = response.clone()
-  caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy))
+  caches
+    .open(CACHE_VERSION)
+    .then((cache) => cache.put(request, copy))
+    .catch(() => {})
+
   return response
+}
+
+async function cachedOrOffline(request) {
+  const cached = await caches.match(request)
+  return cached || (await caches.match("/offline.html"))
 }
 
 self.addEventListener("fetch", (event) => {
   const request = event.request
   if (request.method !== "GET") return
+  if (request.headers.get("range")) return
 
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  if (url.pathname.startsWith("/live") || url.pathname.startsWith("/phoenix")) return
+  if (isNeverCacheable(url)) return
 
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
-        .then((response) => cachePut(request, response))
-        .catch(() =>
-          caches
-            .match(request)
-            .then((cached) => cached || caches.match("/login") || caches.match("/offline.html")),
-        ),
+        .then((response) => {
+          if (response.ok && isPublicNavigation(url)) cachePut(request, response)
+          return response
+        })
+        .catch(() => cachedOrOffline(request)),
     )
     return
   }
 
-  if (
-    url.pathname.startsWith("/assets/") ||
-    url.pathname.startsWith("/fonts/") ||
-    url.pathname.startsWith("/images/")
-  ) {
-    // Digested assets are immutable and can be cache-first. The app.js and
-    // app.css entrypoints are unversioned, so always prefer the network to
-    // avoid pinning an old bundle after a deploy.
+  if (url.pathname.startsWith("/assets/")) {
     const immutable = /[-.][0-9a-f]{8,}\.(js|css)$/.test(url.pathname)
 
     if (immutable) {
-      const network = fetch(request)
-        .then((response) => cachePut(request, response))
-        .catch(() => null)
-
-      event.respondWith(caches.match(request).then((cached) => cached || network))
-      event.waitUntil(network)
-    } else {
       event.respondWith(
-        fetch(request)
-          .then((response) => cachePut(request, response))
-          .catch(() => caches.match(request)),
+        caches.match(request).then((cached) => {
+          if (cached) return cached
+          return fetch(request).then((response) => cachePut(request, response))
+        }),
       )
+      return
     }
+
+    // Unversioned entrypoints (app.js / app.css): prefer the network so a
+    // deploy is picked up promptly, but keep the last copy for offline use.
+    event.respondWith(
+      fetch(request)
+        .then((response) => cachePut(request, response))
+        .catch(() => caches.match(request)),
+    )
     return
   }
 
-  event.respondWith(caches.match(request).then((cached) => cached || fetch(request)))
+  if (url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/images/")) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const network = fetch(request)
+          .then((response) => cachePut(request, response))
+          .catch(() => null)
+
+        if (cached) {
+          event.waitUntil(network)
+          return cached
+        }
+
+        return network.then((response) => response || caches.match(request))
+      }),
+    )
+    return
+  }
+
+  event.respondWith(
+    fetch(request)
+      .then((response) => cachePut(request, response))
+      .catch(() => caches.match(request)),
+  )
 })
 
 self.addEventListener("push", (event) => {
@@ -109,18 +182,18 @@ self.addEventListener("push", (event) => {
     payload = event.data ? event.data.json() : {}
   } catch (_error) {
     payload = {
-      title: "Virtual Stage",
+      title: "Vroom",
       body: event.data ? event.data.text() : "New match update",
     }
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title || "Virtual Stage", {
+    self.registration.showNotification(payload.title || "Vroom", {
       body: payload.body || "You have a new match update",
       icon: "/images/pwa-192.png",
       badge: "/images/pwa-192.png",
       data: {url: payload.url || "/explore"},
-      tag: payload.tag || "virtual-stage",
+      tag: payload.tag || "vroom",
       renotify: true,
     }),
   )

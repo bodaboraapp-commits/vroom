@@ -49,6 +49,8 @@ defmodule VirtualStage.Transit.Booking do
     field :co2_saved_kg, :decimal, default: Decimal.new("0.00")
     field :accepted_at, :utc_datetime_usec
     field :completed_at, :utc_datetime_usec
+    field :cancelled_by, :string
+    field :cancelled_at, :utc_datetime_usec
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -99,7 +101,9 @@ defmodule VirtualStage.Transit.Booking do
       :live_share_token,
       :ai_dispute_dossier,
       :segment_distance_km,
-      :co2_saved_kg
+      :co2_saved_kg,
+      :cancelled_by,
+      :cancelled_at
     ])
     |> validate_required([:trip_id, :traveler_id, :seats_booked, :pickup_point, :dropoff_point])
     |> validate_number(:seats_booked, greater_than: 0, less_than_or_equal_to: 4)

@@ -596,6 +596,30 @@ defmodule VirtualStageWeb.RideLive.Active do
     end
   end
 
+  def handle_event("cancel_ride", _params, socket) do
+    case VirtualStage.Transit.cancel_booking(socket.assigns.user, socket.assigns.booking.id) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> Phoenix.LiveView.put_flash(
+           :info,
+           "Booking cancelled. Your stage fee was refunded and the seat was released."
+         )
+         |> Phoenix.LiveView.push_navigate(to: "/explore")}
+
+      {:error, :ride_started} ->
+        {:noreply,
+         Phoenix.LiveView.put_flash(
+           socket,
+           :error,
+           "The ride has already started. Use support if you need help."
+         )}
+
+      {:error, _} ->
+        {:noreply, Phoenix.LiveView.put_flash(socket, :error, "Could not cancel this booking.")}
+    end
+  end
+
   def handle_event("cancel_accepted", _params, socket) do
     case VirtualStage.Transit.cancel_accepted_booking(
            socket.assigns.user,
@@ -1030,6 +1054,10 @@ defmodule VirtualStageWeb.RideLive.Active do
                 M-Pesa number for this STK push
               </label>
 
+              <p class="text-[10px] text-muted">
+                Defaults to the traveler's number - edit it if someone else is paying.
+              </p>
+
               <input
                 id="stk-phone"
                 type="tel"
@@ -1041,24 +1069,12 @@ defmodule VirtualStageWeb.RideLive.Active do
               />
               <button
                 type="submit"
-                phx-disable-with="Sending STKÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦"
+                phx-disable-with="Sending STK…"
                 class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
               >
                 Resend STK to this number
               </button>
             </form>
-
-            <p class="mt-1.5 text-center text-[10px] text-muted">
-              Defaults to the traveler's number - edit it if someone else is paying.
-            </p>
-
-            <button
-              type="button"
-              phx-click="check_mpesa"
-              class="mt-2 min-h-10 w-full text-[11px] font-semibold text-brand-cyan-deep underline underline-offset-4"
-            >
-              I have paid - check status
-            </button>
 
             <p class="mt-1.5 text-center text-[10px] text-muted">
               This page updates when Safaricom confirms the STK push.
@@ -1083,6 +1099,27 @@ defmodule VirtualStageWeb.RideLive.Active do
           >
             Find another stage
           </.link>
+        </div>
+
+        <div
+          :if={
+            @role == :traveler and @booking.status in [:pending_payment, :pending_driver, :accepted]
+          }
+          class="mt-4 rounded-3xl bg-white p-4 ring-1 ring-slate-200"
+        >
+          <button
+            type="button"
+            id="cancel-ride"
+            phx-click="cancel_ride"
+            data-confirm="Cancel this booking? Your stage fee will be refunded to your wallet."
+            class="min-h-11 w-full rounded-full bg-white py-2.5 text-sm font-semibold text-rose-600 ring-1 ring-rose-200"
+          >
+            Cancel booking
+          </button>
+
+          <p class="mt-2 text-center text-[10px] text-muted">
+            Free cancellation before the handshake PIN. Your stage fee is refunded to your wallet.
+          </p>
         </div>
 
         <div

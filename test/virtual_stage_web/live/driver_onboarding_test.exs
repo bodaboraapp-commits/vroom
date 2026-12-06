@@ -104,4 +104,34 @@ defmodule VirtualStageWeb.DriverOnboardingTest do
 
     assert has_element?(view, "#vehicle-form")
   end
+
+  test "driver setup saves the default fuel share per seat with the vehicle", %{conn: conn} do
+    driver =
+      Fixtures.user!(%{
+        full_name: "Fuel Driver",
+        vibe_tags: ["Chatty"],
+        kyc_status: :verified,
+        pochi_phone_number: "+254712999444"
+      })
+
+    {:ok, view, _html} = live(sign_in_driver(conn, driver), "/onboarding?role=driver")
+
+    view
+    |> form("#vehicle-form", %{
+      vehicle: %{
+        make_model: "Toyota Axio",
+        color: "Silver",
+        license_plate: "KDB 456Y",
+        car_photo_url: "/images/logo.svg",
+        max_seats: "3",
+        default_fuel_share_kes: "180"
+      }
+    })
+    |> render_submit()
+
+    vehicle = VirtualStage.Transit.get_vehicle_for(driver)
+    assert vehicle
+    assert Decimal.equal?(vehicle.default_fuel_share_kes, Decimal.new("180.00"))
+    assert vehicle.max_seats == 3
+  end
 end

@@ -6,8 +6,13 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "handle_links": "preferred",
   "prefer_related_applications": false,
+  "dir": "ltr",
   "orientation": "portrait",
   "background_color": "#F8FAFC",
   "theme_color": "#0284C7",

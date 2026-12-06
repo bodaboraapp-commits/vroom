@@ -1331,6 +1331,7 @@ defmodule VirtualStageWeb.PreviewComponents do
   defp nav_href(:create, _), do: "/driver/create"
   defp nav_href(:wallet, _), do: "/wallet"
   defp nav_href(:history, _), do: "/rides"
+  defp nav_href(:notifications, _), do: "/notifications"
   defp nav_href(:driver_history, _), do: "/driver/history"
   defp nav_href(_, _), do: "/explore"
   @doc "Numeric keypad for the driver PIN handshake."

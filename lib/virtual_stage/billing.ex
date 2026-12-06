@@ -89,27 +89,6 @@ defmodule VirtualStage.Billing do
   end
 
   @doc """
-  Charges the driver match fee. The driver pays only when accepting a match.
-  """
-  def charge_driver(repo, %User{id: user_id}, %VirtualStage.Transit.Booking{} = booking) do
-    user = lock_user(repo, user_id)
-    fee = driver_fee()
-
-    cond do
-      user.free_driver_credits > 0 ->
-        repo.update_all(from(u in User, where: u.id == ^user_id), inc: [free_driver_credits: -1])
-        {:ok, %{source: :free_credit, paid: Decimal.new("0.00")}}
-
-      Decimal.compare(user.wallet_balance_kes, fee) != :lt ->
-        debit_wallet!(repo, user, fee, booking.id, "Driver match fee")
-        {:ok, %{source: :wallet, paid: fee}}
-
-      true ->
-        {:error, {:insufficient_funds, fee, user.wallet_balance_kes, :driver}}
-    end
-  end
-
-  @doc """
   Refunds a declined or expired booking. Free promo swipes are restored as
   credits; real money returns to the wallet with a ledger row.
   """
@@ -412,7 +391,16 @@ defmodule VirtualStage.Billing do
             {:already_processed, request}
 
           :failed ->
-            {:failed, request}
+            # R5: a success callback that arrives after the payment window
+            # expired (booking cancelled + checkout failed) must not silently
+            # charge a cancelled booking. Credit the received amount back to the
+            # wallet and record the reconciliation on the checkout.
+            if receipt in [nil, ""] do
+              {:failed, request}
+            else
+              reconciled = reconcile_late_success(request, receipt)
+              {:reconciled, reconciled}
+            end
 
           :pending ->
             request = mark_checkout_success(request, receipt)
@@ -454,6 +442,17 @@ defmodule VirtualStage.Billing do
 
       {:ok, {:failed, request}} ->
         {:error, {:checkout_failed, request}}
+
+      {:ok, {:reconciled, request}} ->
+        broadcast_wallet(request.user_id)
+
+        {:ok,
+         %{
+           request: request,
+           purpose: request.purpose,
+           reconciled: true,
+           already_processed: false
+         }}
 
       {:ok, {:trip_stage_fee, request}} ->
         case VirtualStage.Transit.activate_stk_trip(request.trip_id, request.amount_kes) do
@@ -600,6 +599,44 @@ defmodule VirtualStage.Billing do
     request
     |> Ecto.Changeset.change(status: :success, receipt: receipt)
     |> Repo.update!()
+  end
+
+  @doc false
+  def reconcile_late_success(%MpesaCheckoutRequest{} = request, receipt) do
+    user = lock_user(Repo, request.user_id)
+    now = DateTime.utc_now()
+
+    payload =
+      Map.merge(request.response_payload || %{}, %{
+        "reconciled" => true,
+        "reconciled_at" => DateTime.to_iso8601(now)
+      })
+
+    reconciled =
+      request
+      |> Ecto.Changeset.change(%{
+        status: :success,
+        receipt: receipt,
+        error_code: nil,
+        error_message: nil,
+        response_payload: payload
+      })
+      |> Repo.update!()
+
+    Repo.update_all(from(u in User, where: u.id == ^user.id),
+      inc: [wallet_balance_kes: reconciled.amount_kes]
+    )
+
+    Repo.insert!(
+      WalletTransaction.changeset(%WalletTransaction{}, %{
+        user_id: user.id,
+        amount_kes: reconciled.amount_kes,
+        type: :decline_refund_credit,
+        description: "Late M-Pesa payment reconciled after expiry"
+      })
+    )
+
+    reconciled
   end
 
   def get_checkout_request(checkout_request_id) do

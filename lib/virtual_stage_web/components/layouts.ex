@@ -95,6 +95,7 @@ defmodule VirtualStageWeb.Layouts do
             <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
               Travel
             </p>
+
             <.desktop_nav_link
               href="/explore"
               icon="hero-map"
@@ -113,6 +114,7 @@ defmodule VirtualStageWeb.Layouts do
             <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
               Drive
             </p>
+
             <.desktop_nav_link
               href="/driver"
               icon="hero-steering-wheel"
@@ -137,6 +139,13 @@ defmodule VirtualStageWeb.Layouts do
             <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
               Account
             </p>
+
+            <.desktop_nav_link
+              href="/notifications"
+              icon="hero-bell"
+              label="Notifications"
+              active={@section == :notifications}
+            />
             <.desktop_nav_link
               href="/wallet"
               icon="hero-wallet"
@@ -161,6 +170,7 @@ defmodule VirtualStageWeb.Layouts do
             <p class="px-3 pb-1.5 text-xs font-semibold tracking-[0.18em] text-white/30 uppercase">
               Admin
             </p>
+
             <.desktop_nav_link
               href="/admin"
               icon="hero-home"
@@ -176,7 +186,7 @@ defmodule VirtualStageWeb.Layouts do
             <.desktop_nav_link
               href="/admin/co2-reduction"
               icon="hero-leaf"
-              label="CO₂ Reduction"
+              label="COâ‚‚ Reduction"
               active={@section == :reduction}
             />
             <.desktop_nav_link
@@ -253,15 +263,18 @@ defmodule VirtualStageWeb.Layouts do
             <span class="grid size-9 place-items-center rounded-full bg-brand-cyan font-display text-xs font-bold text-callout-navy">
               {@initials}
             </span>
+
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-semibold text-white">
                 {(@current_user && @current_user.full_name) || "Commuter"}
               </p>
+
               <p class="truncate text-xs text-white/45">
                 {@role_label}
               </p>
             </div>
           </div>
+
           <a
             :if={@show_switch?}
             href={@switch_href}
@@ -283,9 +296,10 @@ defmodule VirtualStageWeb.Layouts do
         <header class="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-8 backdrop-blur lg:flex">
           <div class="min-w-0">
             <p class="text-xs font-medium tracking-wide text-muted">
-              Vroom{(@current_user && @current_user.role == :admin && " · Admin") ||
-                " · Commuter app"}
+              Vroom{(@current_user && @current_user.role == :admin && " Â· Admin") ||
+                " Â· Commuter app"}
             </p>
+
             <h1 class="truncate font-display text-lg font-bold text-brand-slate">
               {@page_title || "Vroom"}
             </h1>
@@ -299,6 +313,7 @@ defmodule VirtualStageWeb.Layouts do
             >
               <.icon name="hero-map" class="size-4" /> Find a stage
             </.link>
+
             <.link
               :if={@driver_view?}
               navigate="/driver/create"
@@ -347,8 +362,7 @@ defmodule VirtualStageWeb.Layouts do
         !@active && "text-white/65 hover:bg-white/5 hover:text-white"
       ]}
     >
-      <.icon name={@icon} class="size-4 shrink-0" />
-      <span class="truncate">{@label}</span>
+      <.icon name={@icon} class="size-4 shrink-0" /> <span class="truncate">{@label}</span>
     </.link>
     """
   end
@@ -369,7 +383,7 @@ defmodule VirtualStageWeb.Layouts do
       is_nil(title) -> :explore
       String.contains?(title, "Admin dashboard") -> :dashboard
       String.contains?(title, "Platform analytics") -> :analytics
-      String.contains?(title, "CO₂ Reduction") -> :reduction
+      String.contains?(title, "COâ‚‚ Reduction") -> :reduction
       String.contains?(title, "Routes") -> :routes
       String.contains?(title, "Stages") -> :stages
       String.contains?(title, "Website") -> :settings
@@ -391,6 +405,7 @@ defmodule VirtualStageWeb.Layouts do
       String.contains?(title, "Driver history") -> :driver_history
       String.contains?(title, "Driver dashboard") -> :drive
       String.contains?(title, "Offer a stage") -> :create
+      String.contains?(title, "Notifications") -> :notifications
       String.contains?(title, "Wallet") -> :wallet
       String.contains?(title, "Settings") -> :settings
       String.contains?(title, "Verify") -> :verify
@@ -431,7 +446,6 @@ defmodule VirtualStageWeb.Layouts do
     <div class={["app-backdrop relative min-h-[100dvh] w-full overflow-x-clip", @class]}>
       <div class="relative z-10 min-h-[100dvh]">{render_slot(@inner_block)}</div>
       <.flash_group flash={@flash} />
-
       <div
         id="vs-pwa-install"
         phx-hook="PwaInstall"
@@ -464,6 +478,7 @@ defmodule VirtualStageWeb.Layouts do
       >
         <.icon name="hero-sun" class="size-4" />
       </button>
+
       <button
         type="button"
         class="grid size-8 place-items-center rounded-full text-brand-slate hover:bg-white"
@@ -508,6 +523,7 @@ defmodule VirtualStageWeb.Layouts do
             ]}
           />
           <p class="flex-1 leading-snug font-medium">{message}</p>
+
           <button
             type="button"
             aria-label="Dismiss"

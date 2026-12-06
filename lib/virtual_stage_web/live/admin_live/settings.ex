@@ -56,7 +56,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
     <AdminComponents.shell
       flash={@flash}
       active={:settings}
-      kicker="Admin · Setting"
+      kicker="Admin ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Setting"
       title="Setting"
       subtitle="Platform-wide switches, access and the operator environment."
     >
@@ -64,14 +64,19 @@ defmodule VirtualStageWeb.AdminLive.Settings do
         <div class="grid grid-cols-3 gap-2">
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Admins</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@analytics.users.admins}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Users</p>
+
             <p class="font-display text-lg font-bold tabular-nums">{@analytics.users.total}</p>
           </div>
+
           <div class="rounded-2xl bg-white/10 px-3 py-2.5">
             <p class="text-xs text-white/60">Fees</p>
+
             <p class="font-display text-sm font-bold tabular-nums">
               {AdminComponents.money(@analytics.money.total_fees)}
             </p>
@@ -82,6 +87,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
       <section>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-display text-base font-bold text-brand-slate">Website &amp; branding</h2>
+
           <span class="rounded-full bg-app-mist px-2.5 py-1 text-[10px] font-semibold text-muted ring-1 ring-slate-200">
             {@brand.colour_scheme_label}
           </span>
@@ -99,8 +105,10 @@ defmodule VirtualStageWeb.AdminLive.Settings do
               <span class="block truncate text-[11px] font-normal text-muted">{@brand.tagline}</span>
             </span>
           </span>
+
           <span class="flex items-center gap-1 text-[11px] text-muted">
-            App name · tagline · colour <.icon name="hero-chevron-right" class="size-4" />
+            App name ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· tagline ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· colour
+            <.icon name="hero-chevron-right" class="size-4" />
           </span>
         </a>
       </section>
@@ -118,11 +126,13 @@ defmodule VirtualStageWeb.AdminLive.Settings do
           <div class="flex items-center justify-between rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <div>
               <p class="text-sm font-semibold text-brand-slate">AI features enabled</p>
+
               <p class="text-xs text-muted">
                 Fuel advisor, NL search, chat guard, digests and dispute dossiers.
                 Local heuristics stay available if a provider is down.
               </p>
             </div>
+
             <label class="relative inline-flex cursor-pointer items-center">
               <input
                 type="checkbox"
@@ -138,25 +148,29 @@ defmodule VirtualStageWeb.AdminLive.Settings do
 
           <div class="rounded-2xl bg-brand-cyan-soft/60 p-4 ring-1 ring-brand-cyan/25">
             <p class="text-sm font-semibold text-brand-slate">Carbon baseline</p>
+
             <p class="mb-3 text-xs text-muted">
               Used for every Green Receipt and platform climate counter. Default
-              is <span class="font-semibold text-brand-slate">0.1800 kg CO₂/km</span>.
+              is <span class="font-semibold text-brand-slate">0.1800 kg CO\u2082/km</span>.
             </p>
+
             <.input
               field={@form[:co2_factor_kg_per_km]}
               type="number"
               step="0.0001"
               min="0.0001"
               max="1"
-              label="CO₂ factor (kg per km)"
+              label={"CO" <> <<0xE2, 0x82, 0x82>> <> " factor (kg per km)"}
             />
           </div>
 
           <div class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
             <p class="text-sm font-semibold text-brand-slate">Stage fees &amp; launch offer</p>
+
             <p class="mb-3 text-xs text-muted">
-              Flat Vroom fees per match. Fuel share is paid directly to the driver.
+              Rider matchmaking fee and driver virtual-stage fee. Accepting a match is free; fuel share goes directly to the driver.
             </p>
+
             <div class="grid gap-3 sm:grid-cols-2">
               <.input
                 field={@form[:traveler_stage_fee_kes]}
@@ -170,7 +184,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
                 type="number"
                 step="1"
                 min="0"
-                label="Driver fee (KES)"
+                label="Virtual-stage fee (KES)"
               />
               <.input
                 field={@form[:launch_free_traveler_swipes]}
@@ -185,6 +199,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
                 label="Free driver matches"
               />
             </div>
+
             <label class="mt-3 flex items-center justify-between gap-3">
               <span class="text-sm text-brand-slate">Launch offer active</span>
               <input
@@ -196,9 +211,10 @@ defmodule VirtualStageWeb.AdminLive.Settings do
               />
             </label>
           </div>
+
           <button
             type="submit"
-            phx-disable-with="Saving…"
+            phx-disable-with="SavingÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦"
             class="min-h-14 w-full rounded-full bg-brand-slate py-4 font-semibold text-white shadow-md"
           >
             Save settings
@@ -212,6 +228,7 @@ defmodule VirtualStageWeb.AdminLive.Settings do
 
       <section>
         <h2 class="font-display text-base font-bold text-brand-slate">Access &amp; environment</h2>
+
         <div class="mt-3 space-y-2">
           <a
             href="/admin/integrations"
@@ -220,10 +237,13 @@ defmodule VirtualStageWeb.AdminLive.Settings do
             <span class="flex items-center gap-2">
               <.icon name="hero-link" class="size-4 text-brand-cyan-deep" /> Integration status
             </span>
+
             <span class="flex items-center gap-1 text-[11px] text-muted">
-              SMS · M-Pesa · KYC · Push · AI <.icon name="hero-chevron-right" class="size-4" />
+              SMS ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· M-Pesa ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· KYC ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Push ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· AI
+              <.icon name="hero-chevron-right" class="size-4" />
             </span>
           </a>
+
           <a
             href="/admin/payments"
             class="flex min-h-12 items-center justify-between rounded-2xl bg-app-mist px-4 text-sm font-semibold text-brand-slate ring-1 ring-slate-100"
@@ -231,15 +251,18 @@ defmodule VirtualStageWeb.AdminLive.Settings do
             <span class="flex items-center gap-2">
               <.icon name="hero-banknotes" class="size-4 text-brand-cyan-deep" /> Payment ledger
             </span>
+
             <span class="flex items-center gap-1 text-[11px] text-muted">
-              KES {@settings.traveler_stage_fee_kes} / {@settings.driver_stage_fee_kes}
+              KES {@settings.traveler_stage_fee_kes} rider / {@settings.driver_stage_fee_kes} stage
               <.icon name="hero-chevron-right" class="size-4" />
             </span>
           </a>
+
           <div class="rounded-2xl bg-app-mist px-4 py-3 text-sm ring-1 ring-slate-100">
             <p class="flex items-center gap-2 font-semibold text-brand-slate">
               <.icon name="hero-shield-check" class="size-4 text-brand-cyan-deep" /> Admin access
             </p>
+
             <p class="mt-1 text-[11px] leading-relaxed text-muted">
               Admins sign in through <span class="font-semibold text-brand-slate">/admin/login</span>.
               Roles are checked server-side on every admin route; non-admins are

@@ -58,6 +58,7 @@ defmodule VirtualStageWeb.Router do
       live "/onboarding", OnboardingLive.Setup, :index
       live "/wallet", WalletLive.Index, :index
       live "/settings", SettingsLive.Index, :index
+      live "/notifications", NotificationsLive.Index, :index
 
       # rider modules
       live "/explore", TravelerLive.Explore, :index
@@ -96,6 +97,7 @@ defmodule VirtualStageWeb.Router do
     get "/avatars/:id", AvatarController, :show
     get "/verifications/:id/:kind", VerificationController, :show
     get "/driver-photo/:user_id", VerificationController, :vehicle_photo
+    get "/vehicle-photo/:id", VehicleController, :show
     get "/ride", SessionController, :ride
     get "/auth/confirm", SessionController, :confirm
     get "/admin/esg_report.csv", AdminReportController, :export_esg

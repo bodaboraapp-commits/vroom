@@ -30,6 +30,35 @@ defmodule VirtualStageWeb.AdminLive.Insights do
     {:noreply, assign(socket, :generating, true)}
   end
 
+  def handle_event("reissue_pin", %{"id" => id}, socket) do
+    case VirtualStage.Transit.reissue_handshake_pin(id) do
+      {:ok, _booking} ->
+        {:noreply,
+         socket
+         |> assign(:flagged, Insights.flagged_bookings())
+         |> put_flash(:info, "A new handshake PIN was issued to the traveller.")}
+
+      {:error, reason} ->
+        {:noreply, put_flash(socket, :error, "Could not reissue the PIN: #{inspect(reason)}")}
+    end
+  end
+
+  def handle_event("resolve_pin_lock", %{"id" => id}, socket) do
+    case VirtualStage.Transit.cancel_active_booking(:admin, id) do
+      {:ok, _booking} ->
+        {:noreply,
+         socket
+         |> assign(:flagged, Insights.flagged_bookings())
+         |> put_flash(
+           :info,
+           "Match cancelled. The traveller was refunded and the seats reopened."
+         )}
+
+      {:error, reason} ->
+        {:noreply, put_flash(socket, :error, "Could not resolve the match: #{inspect(reason)}")}
+    end
+  end
+
   def handle_info(:generate_digest, socket) do
     case Insights.generate_daily_digest(Date.utc_today()) do
       {:ok, _insight} ->
@@ -59,18 +88,17 @@ defmodule VirtualStageWeb.AdminLive.Insights do
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
-              Admin · AI ops
+              Admin Ã‚Â· AI ops
             </p>
+
             <h1 class="mt-1 font-display text-2xl font-extrabold">Demand intelligence</h1>
           </div>
+
           <span class="rounded-full bg-brand-cyan/15 px-3 py-2 text-[11px] font-semibold text-brand-cyan ring-1 ring-brand-cyan/25">
             AI ops
           </span>
         </div>
-
-        <AdminComponents.admin_links active={:analytics} />
-        <AdminComponents.switch_view />
-
+        <AdminComponents.admin_links active={:analytics} /> <AdminComponents.switch_view />
         <div class="mt-3 flex items-center justify-between text-[10px] text-white/35">
           <span>Admin console</span>
           <a href="/logout" class="font-semibold text-rose-300">Sign out</a>
@@ -85,12 +113,13 @@ defmodule VirtualStageWeb.AdminLive.Insights do
         <section>
           <div class="flex items-center justify-between">
             <h2 class="font-display text-base font-bold text-brand-slate">Daily digest</h2>
+
             <button
               type="button"
               phx-click={if @generating, do: nil, else: "generate"}
               class="rounded-full bg-app-mist px-3 py-1.5 text-xs font-semibold text-brand-slate ring-1 ring-slate-200"
             >
-              {if @generating, do: "Generating…", else: "Refresh"}
+              {if @generating, do: "GeneratingÃ¢â‚¬Â¦", else: "Refresh"}
             </button>
           </div>
 
@@ -99,13 +128,15 @@ defmodule VirtualStageWeb.AdminLive.Insights do
               No digest yet. The Oban cron worker runs daily at 05:00 EAT; tap
               refresh to synthesize one now.
             </p>
+
             <div
               :if={@digest}
               class="prose prose-sm max-w-none text-sm leading-relaxed text-brand-slate"
             >
               <p class="text-xs font-semibold text-muted">
-                {Date.to_iso8601(@digest.insight_date)} · AI generated
+                {Date.to_iso8601(@digest.insight_date)} Ã‚Â· AI generated
               </p>
+
               <p class="mt-1 whitespace-pre-line">{@digest.summary_markdown}</p>
             </div>
           </div>
@@ -128,10 +159,12 @@ defmodule VirtualStageWeb.AdminLive.Insights do
             >
               <div>
                 <p class="text-sm font-semibold text-brand-slate">{corridor.name}</p>
+
                 <p class="text-xs text-muted">
-                  {corridor.demand} searches · {corridor.supply} open stages
+                  {corridor.demand} searches Ã‚Â· {corridor.supply} open stages
                 </p>
               </div>
+
               <PC.status_pill
                 label={"gap #{corridor.gap}"}
                 tone={if(corridor.gap >= 3, do: :warning, else: :neutral)}
@@ -142,8 +175,9 @@ defmodule VirtualStageWeb.AdminLive.Insights do
 
         <section class="mt-5">
           <h2 class="font-display text-base font-bold text-brand-slate">Flagged bookings</h2>
+
           <p class="text-xs text-muted">
-            PIN lock or GPS anomaly — AI dispute dossier compiled for review.
+            PIN lock or GPS anomaly Ã¢â‚¬â€ AI dispute dossier compiled for review.
           </p>
 
           <div
@@ -161,13 +195,15 @@ defmodule VirtualStageWeb.AdminLive.Insights do
               <div class="flex items-start justify-between">
                 <div>
                   <p class="text-sm font-semibold text-brand-slate">
-                    {booking.traveler.full_name} · {booking.trip.driver.full_name}
+                    {booking.traveler.full_name} Ã‚Â· {booking.trip.driver.full_name}
                   </p>
+
                   <p class="text-xs text-muted">
-                    {booking.trip.origin_name} → {booking.trip.destination_name} ·
+                    {booking.trip.origin_name} Ã¢â€ â€™ {booking.trip.destination_name} Ã‚Â·
                     PIN attempts {booking.pin_attempts}
                   </p>
                 </div>
+
                 <PC.status_pill
                   label={dossier_risk(booking.ai_dispute_dossier)}
                   tone={
@@ -183,10 +219,33 @@ defmodule VirtualStageWeb.AdminLive.Insights do
                 class="mt-2 rounded-xl bg-white p-3 text-xs leading-relaxed text-brand-slate ring-1 ring-slate-100"
               >
                 <p>{booking.ai_dispute_dossier["timeline_summary"]}</p>
+
                 <p class="mt-1 font-semibold text-brand-slate">
                   Action: {booking.ai_dispute_dossier["recommended_action"]}
                 </p>
               </div>
+
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  phx-click="reissue_pin"
+                  phx-value-id={booking.id}
+                  class="min-h-9 rounded-full bg-brand-slate px-3 text-[11px] font-bold text-white"
+                >
+                  Reissue PIN
+                </button>
+
+                <button
+                  type="button"
+                  phx-click="resolve_pin_lock"
+                  phx-value-id={booking.id}
+                  data-confirm="Cancel this match, refund the traveller and reopen the seats?"
+                  class="min-h-9 rounded-full bg-rose-600 px-3 text-[11px] font-bold text-white"
+                >
+                  Cancel & refund
+                </button>
+              </div>
+
               <p :if={!booking.ai_dispute_dossier} class="mt-2 text-xs text-muted">
                 Dossier generation queued.
               </p>

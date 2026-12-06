@@ -1,0 +1,40 @@
+defmodule VirtualStageWeb.DriverStageActivationTest do
+  use VirtualStageWeb.ConnCase, async: false
+
+  import Ecto.Query
+  import Phoenix.LiveViewTest
+
+  alias VirtualStage.{Fixtures, Repo}
+
+  defp sign_in_driver(conn, user) do
+    Plug.Test.init_test_session(conn, %{"user_id" => user.id, "role" => "driver"})
+  end
+
+  test "a published stage stays pending until its fee is activated", %{conn: conn} do
+    driver =
+      Fixtures.user!(%{
+        full_name: "Stage Driver",
+        kyc_status: :verified,
+        pochi_phone_number: "+254712345000"
+      })
+
+    _vehicle = Fixtures.vehicle!(driver)
+    Fixtures.settings!()
+
+    {:ok, view, _html} = live(sign_in_driver(conn, driver), "/driver/create")
+
+    render_click(view, "toggle_women_only")
+    html = render_submit(view, "create_trip", %{"fuel_share" => "150"})
+
+    assert html =~ "Stage saved - activate to go live"
+    assert has_element?(view, "#activate-stage-wallet")
+
+    trip = Repo.one!(from(t in VirtualStage.Transit.Trip, where: t.driver_id == ^driver.id))
+    assert trip.status == :pending_activation
+
+    html = view |> element("#activate-stage-wallet") |> render_click()
+
+    assert html =~ "Stage is live"
+    assert Repo.get!(VirtualStage.Transit.Trip, trip.id).status == :open
+  end
+end

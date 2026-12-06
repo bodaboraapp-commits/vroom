@@ -20,6 +20,7 @@ defmodule VirtualStage.Accounts.User do
     field :full_name, :string
     field :phone_number, :string
     field :pochi_phone_number, :string
+    field :saved_mpesa_phone, :string
     field :role, Ecto.Enum, values: [:user, :admin], default: :user
     field :gender, Ecto.Enum, values: @genders
     field :avatar_url, :string
