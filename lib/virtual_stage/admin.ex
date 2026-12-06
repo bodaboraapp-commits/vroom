@@ -147,7 +147,7 @@ defmodule VirtualStage.Admin do
   end
 
   @doc """
-  Platform-wide climate impact: COâ‚‚ avoided, solo cars removed, litres of fuel
+  Platform-wide climate impact: CO₂ avoided, solo cars removed, litres of fuel
   saved and the top five greenest completed corridors.
   """
   def climate_stats do

@@ -199,7 +199,7 @@ defmodule VirtualStage.Insights do
           ),
           kpi_metric(
             :co2_saved_kg,
-            "COâ‚‚ avoided",
+            "CO₂ avoided",
             current.co2_saved_kg,
             prev(previous, :co2_saved_kg),
             :kg

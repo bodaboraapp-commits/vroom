@@ -397,7 +397,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
             </div>
 
             <p class="mt-1 text-[10px] text-muted">
-              {@impact.cars_off_road} solo car(s) removed - 20 kg COâ‚‚ saved = 1 Karura tree equivalent
+              {@impact.cars_off_road} solo car(s) removed - 20 kg CO₂ saved = 1 Karura tree equivalent
             </p>
           </div>
         </section>

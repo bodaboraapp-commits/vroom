@@ -90,7 +90,7 @@ defmodule VirtualStage.Impact do
   end
 
   @doc """
-  Fractional Karura-tree equivalent (20 kg COâ‚‚ per mature tree), rounded to
+  Fractional Karura-tree equivalent (20 kg CO₂ per mature tree), rounded to
   four decimal places.
   """
   def trees_equivalent(kg, decimals \\ 4) do
@@ -108,7 +108,7 @@ defmodule VirtualStage.Impact do
     |> :erlang.float_to_binary(decimals: 4)
   end
 
-  @doc "Human COâ‚‚ label, e.g. `2.7 kg`."
+  @doc "Human CO₂ label, e.g. `2.7 kg`."
   def co2_label(%Decimal{} = kg), do: "#{Decimal.round(kg, 2)} kg"
   def co2_label(kg) when is_number(kg), do: "#{Float.round(kg / 1, 2)} kg"
   def co2_label(_), do: "0 kg"
@@ -127,7 +127,7 @@ defmodule VirtualStage.Impact do
     |> String.trim()
   end
 
-  # Three decimals: an early platform at a few kg of COâ‚‚ would otherwise round
+  # Three decimals: an early platform at a few kg of CO₂ would otherwise round
   # to 0.00 metric tons even though rides have happened.
   def total_tonnes(%Decimal{} = kg), do: kg |> Decimal.div(Decimal.new(1000)) |> Decimal.round(3)
   def total_tonnes(kg) when is_number(kg), do: Float.round(kg / 1000, 3)

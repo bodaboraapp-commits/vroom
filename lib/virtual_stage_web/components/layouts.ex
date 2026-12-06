@@ -186,7 +186,7 @@ defmodule VirtualStageWeb.Layouts do
             <.desktop_nav_link
               href="/admin/co2-reduction"
               icon="hero-leaf"
-              label="COâ‚‚ Reduction"
+              label="CO₂ Reduction"
               active={@section == :reduction}
             />
             <.desktop_nav_link
@@ -209,7 +209,7 @@ defmodule VirtualStageWeb.Layouts do
             />
             <.desktop_nav_link
               href="/admin/vehicles"
-              icon="hero-steering-wheel"
+              icon="hero-car"
               label="Vehicles"
               active={@section == :vehicles}
             />
@@ -383,7 +383,7 @@ defmodule VirtualStageWeb.Layouts do
       is_nil(title) -> :explore
       String.contains?(title, "Admin dashboard") -> :dashboard
       String.contains?(title, "Platform analytics") -> :analytics
-      String.contains?(title, "COâ‚‚ Reduction") -> :reduction
+      String.contains?(title, "CO₂ Reduction") -> :reduction
       String.contains?(title, "Routes") -> :routes
       String.contains?(title, "Stages") -> :stages
       String.contains?(title, "Website") -> :settings
