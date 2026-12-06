@@ -45,6 +45,9 @@ defmodule VirtualStageWeb.TravelerLive.SeatSelectorComponent do
                   do: "#{@seats_count} seat(s) selected",
                   else: "Where do you sit?"}
               </h2>
+              <p class="mt-1 text-xs leading-relaxed text-muted">
+                Tap a + spot to pick exactly where you sit.
+              </p>
             </div>
             <button
               type="button"
@@ -72,15 +75,6 @@ defmodule VirtualStageWeb.TravelerLive.SeatSelectorComponent do
             </div>
 
             <div class="flex min-w-0 flex-col gap-4">
-              <div class="rounded-2xl bg-callout-navy px-4 py-3.5 text-white">
-                <p class="flex items-center gap-1.5 text-xs font-semibold text-brand-cyan">
-                  <.icon name="hero-sparkles" class="size-3.5" /> Choosey?
-                </p>
-                <p class="mt-1.5 text-xs leading-relaxed text-white/75">
-                  Tap a + spot to pick exactly where you sit.
-                </p>
-              </div>
-
               <div class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
                 <div class="flex items-center justify-between gap-3 text-sm text-muted">
                   <span>Booking fee × {@seats_count || 1}</span>

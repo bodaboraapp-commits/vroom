@@ -46,7 +46,7 @@ defmodule VirtualStageWeb.RideLiveTest do
         Map.put(Fixtures.booking_params(), :payment, :auto)
       )
 
-    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+    {:ok, view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Waiting for the driver to accept"
     assert html =~ "Your driver &amp; car"
@@ -54,6 +54,9 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ vehicle.make_model
     assert html =~ vehicle.license_plate
     assert html =~ "Booking fee received"
+    assert has_element?(view, "#privacy-lock")
+    refute html =~ "Ride chat"
+    refute html =~ driver.pochi_phone_number
     refute html =~ "Call driver"
     refute html =~ driver.phone_number
   end
@@ -81,7 +84,7 @@ defmodule VirtualStageWeb.RideLiveTest do
     # The payer number is editable; this one is different from the traveler's.
     assert booking.payment_phone == "+254711000999"
 
-    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+    {:ok, view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Complete your M-Pesa payment"
     assert html =~ "Processing"
@@ -119,7 +122,7 @@ defmodule VirtualStageWeb.RideLiveTest do
 
   test "the traveler sees the driver but contact stays locked until the PIN",
        %{conn: conn, traveler: traveler, booking: booking, driver: driver} do
-    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+    {:ok, view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Handshake PIN"
     assert html =~ driver.full_name

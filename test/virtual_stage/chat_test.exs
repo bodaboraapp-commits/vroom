@@ -81,6 +81,16 @@ defmodule VirtualStage.ChatTest do
     refute visible.was_redacted_by_ai
   end
 
+  test "chat is blocked until the booking is paid and matched", context do
+    trip = Fixtures.trip!(context.driver, context.vehicle)
+
+    {:ok, {:pending_driver, booking}} =
+      Transit.request_booking(context.traveler, trip.id, Fixtures.booking_params())
+
+    assert {:error, :not_matched} =
+             Chat.send_message(booking, context.traveler, "hello before match")
+  end
+
   test "non participants cannot send messages", context do
     booking = accepted_not_verified_booking(context)
     stranger = Fixtures.user!()

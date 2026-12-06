@@ -28,34 +28,39 @@ defmodule VirtualStage.Chat do
   while the booking is accepted but not yet PIN verified.
   """
   def send_message(%VirtualStage.Transit.Booking{} = booking, %User{} = sender, content) do
-    if Transit.participant?(booking, sender) do
-      {content, redacted?} = guard(booking, content)
+    cond do
+      not Transit.participant?(booking, sender) ->
+        {:error, :not_authorized}
 
-      %Message{}
-      |> Message.changeset(%{
-        booking_id: booking.id,
-        sender_id: sender.id,
-        content: content,
-        was_redacted_by_ai: redacted?
-      })
-      |> Repo.insert()
-      |> case do
-        {:ok, message} ->
-          message = Repo.preload(message, [:sender])
+      booking.status not in [:accepted, :in_transit, :completed] ->
+        {:error, :not_matched}
 
-          Phoenix.PubSub.broadcast(
-            VirtualStage.PubSub,
-            "booking:#{booking.id}",
-            {:new_message, message}
-          )
+      true ->
+        {content, redacted?} = guard(booking, content)
 
-          {:ok, message}
+        %Message{}
+        |> Message.changeset(%{
+          booking_id: booking.id,
+          sender_id: sender.id,
+          content: content,
+          was_redacted_by_ai: redacted?
+        })
+        |> Repo.insert()
+        |> case do
+          {:ok, message} ->
+            message = Repo.preload(message, [:sender])
 
-        error ->
-          error
-      end
-    else
-      {:error, :not_authorized}
+            Phoenix.PubSub.broadcast(
+              VirtualStage.PubSub,
+              "booking:#{booking.id}",
+              {:new_message, message}
+            )
+
+            {:ok, message}
+
+          error ->
+            error
+        end
     end
   end
 

@@ -647,8 +647,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200"
           title="CO₂ saved by this car on completed Vroom rides"
         >
-          <span aria-hidden="true">🌱</span>
-          <span>{Decimal.round(@co2_saved_kg, 1)} kg CO₂</span>
+          <span aria-hidden="true">🌱</span> <span>{Decimal.round(@co2_saved_kg, 1)} kg CO₂</span>
         </div>
 
         <span class="text-[10px] text-muted">

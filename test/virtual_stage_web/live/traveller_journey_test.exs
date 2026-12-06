@@ -107,7 +107,10 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     assert render(view) =~ "Swipe left to pass"
 
     # 4. Open the seat map, confirm a seat and pay the stage fee from the wallet.
-    assert render_click(view, "match") =~ "Pick your seat"
+    seat_html = render_click(view, "match")
+    assert seat_html =~ "Pick your seat"
+    assert seat_html =~ "Tap a + spot to pick exactly where you sit."
+    refute seat_html =~ "Choosey?"
     render_click(view, "select_seat", %{"seat" => "front_left"})
     assert render(view) =~ "1 seat(s) selected"
 
@@ -224,7 +227,10 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
 
     {:ok, view, _html} = live(conn, "/explore")
 
-    assert render_click(view, "match") =~ "Pick your seat"
+    seat_html = render_click(view, "match")
+    assert seat_html =~ "Pick your seat"
+    assert seat_html =~ "Tap a + spot to pick exactly where you sit."
+    refute seat_html =~ "Choosey?"
     render_click(view, "select_seat", %{"seat" => "front_left"})
 
     html = render_click(view, "confirm_seats")

@@ -131,7 +131,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
          |> assign(:created_trip, nil)
          |> assign(:share_copy, nil)
          |> assign(:stage_fee, Billing.stage_fee())
-      |> assign(:stage_phone, user.phone_number)
+         |> assign(:stage_phone, user.phone_number)
          |> assign(:wallet_balance, user.wallet_balance_kes)
          |> assign(:driver_credits, user.free_driver_credits)
          |> assign(:payments_available?, true)
@@ -336,6 +336,10 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     end
   end
 
+  def handle_event("goto", %{"screen" => screen}, socket) do
+    {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
+  end
+
   defp payment_error_message({:stk_rejected, %{error_message: message}}),
     do: "M-Pesa rejected the request: #{message}"
 
@@ -346,10 +350,6 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
 
   defp payment_error_message(reason),
     do: "Could not activate the stage: #{inspect(reason)}"
-
-  def handle_event("goto", %{"screen" => screen}, socket) do
-    {:noreply, push_navigate(socket, to: nav_path(screen, socket.assigns.user))}
-  end
 
   defp stage_attrs(socket, params) do
     %{
@@ -534,7 +534,6 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                     placeholder="+254 7XX XXX XXX"
                     class="mt-1 min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-brand-slate focus:border-brand-cyan focus:ring-0"
                   />
-
                   <p class="mt-1 text-[11px] text-muted">
                     Use the number that can receive the Safaricom prompt. You can edit it and resend if the first push does not arrive.
                   </p>
