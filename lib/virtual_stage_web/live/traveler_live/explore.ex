@@ -375,6 +375,14 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                |> assign(:selected_trip, reload_selected_trip(socket, payment.trip_id))
                |> assign(:selected_seats, [])}
 
+            {:error, :own_trip} ->
+              {:noreply,
+               assign(socket, :payment, %{
+                 socket.assigns.payment
+                 | error:
+                     "You cannot book your own stage. Switch to the driver view, or sign in as a rider to book another driver."
+               })}
+
             {:error, :already_booked} ->
               {:noreply,
                put_flash(socket, :error, "You already have an active booking on this stage.")}

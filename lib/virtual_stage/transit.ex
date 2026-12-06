@@ -994,6 +994,9 @@ defmodule VirtualStage.Transit do
     capacity_left = MapSet.size(MapSet.difference(open, taken))
 
     cond do
+      trip.driver_id == traveler.id ->
+        {:error, :own_trip}
+
       trip.status != :open ->
         {:error, :trip_closed}
 

@@ -378,6 +378,13 @@ defmodule VirtualStage.TransitTest do
       assert booking.expiry_job_id
     end
 
+    test "rejects booking your own stage with a clear reason", context do
+      trip = Fixtures.trip!(context.driver, context.vehicle)
+
+      assert {:error, :own_trip} =
+               Transit.request_booking(context.driver, trip.id, Fixtures.booking_params())
+    end
+
     test "writes in-app notifications for match request and acceptance", context do
       trip = Fixtures.trip!(context.driver, context.vehicle)
 
