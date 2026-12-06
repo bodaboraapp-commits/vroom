@@ -340,8 +340,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         <div class="border-t border-slate-100 px-4 pb-4 pt-3">
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <a href={"/trip/#{@trip.id}"} class="font-semibold text-brand-cyan-deep">Share preview</a>
-            <span class="text-muted">{@trip.fuel_share_price_kes} KES / seat</span>
-            <span class="text-muted">{@trip.available_seats}/{@trip.total_seats} seats open</span>
           </div>
 
           <div
