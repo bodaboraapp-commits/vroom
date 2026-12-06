@@ -27,7 +27,7 @@ built/finished · `Pending rider` = rider-side item not built/finished · `Share
 | D1 | Pending driver | Driver verification | Real KYC/AI review | Verification docs are collected, but approval uses simulated AI findings | **P0** | Wire Smile ID/real identity provider and webhook |
 | D2 | Pending driver | Vehicle setup | Vehicle photo upload + AI extraction | Vehicle form still uses **Car photo URL**; AI extraction endpoint not wired to onboarding | **P1** | Upload/compress photo and auto-fill make/model/colour/plate |
 | D4 | Pending driver | Stage lifecycle | Edit/close/cancel/expire a stage | Dashboard only lists stages; no lifecycle controls | **P1** | Add trip status transitions, expiry worker and edit/cancel UI |
-| D5 | Pending driver | Post-accept safety | Driver cancel, traveller no-show, accepted timeout | No exit after `accepted`; traveller fee can stay held | **P1** | Add cancel/no-show actions and timeout/refund path |
+| D5 | Pending driver | Post-accept safety | Driver cancel, traveller no-show, accepted timeout | Closed: driver can cancel an accepted match, mark a traveller no-show, or let the 20-minute PIN timeout release it; the traveller is refunded and seats reopen | Closed | — |
 | D6 | Pending driver | Fee model | Current driver acceptance fee conflicts with target model | `Billing.charge_driver/3` charges on accept; target says driver pays non-refundable virtual-stage fee instead | **P0** | Remove acceptance fee and its top-up sheet; collect stage fee at publish/activation |
 | D7 | Pending driver | PIN safety | PIN-lock/no-show resolution | 5 failed PINs queue a dossier but booking stays `accepted` | **P1** | Admin resolution/refund/re-PIN path |
 | D8 | Pending driver | History | Ride/earnings history | Only a completed-ride count; no past rides, fee history or receipts | **P2** | Add driver history backed by completed rides and wallet ledger |
@@ -45,10 +45,10 @@ built/finished · `Pending rider` = rider-side item not built/finished · `Share
 
 | Type | P0 | P1 | P2 | Closed/decision |
 | :--- | ---: | ---: | ---: | ---: |
-| Shared | 2 | 2 | 1 | 1 |
-| Pending driver | 2 | 4 | 1 | — |
+| Shared | 2 | 1 | 1 | 2 |
+| Pending driver | 2 | 3 | 1 | 1 |
 | Pending rider | 2 | 3 | 2 | — |
-| **Total** | **6** | **9** | **4** | **1** |
+| **Total** | **6** | **7** | **4** | **3** |
 
 ---
 
@@ -59,7 +59,7 @@ User-selected roadmap order: **1 → 3 → 2**.
 1. **Production providers:** S1/D1 — live Daraja, real OTP and real KYC.
 2. **Driver stage-fee activation:** S2/D6 — non-refundable virtual-stage fee, activation gate,
    remove the driver acceptance fee.
-3. **Trust/safety/recovery:** R1/R2/D2/D4/D5/D7/R3/R4/R5 — Pochi gate, pending requests,
+3. **Trust/safety/recovery:** R1/R2/D2/D4/D7/R3/R4/R5 — Pochi gate, pending requests,
    vehicle upload, stage lifecycle, cancellation/refunds, seat holds and payment reconciliation.
 4. **Completion/tracking/history:** S3/S6/S4/D8/R7 — geofence completion, tracking link,
    history and receipts.

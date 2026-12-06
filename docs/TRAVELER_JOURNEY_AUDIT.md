@@ -116,6 +116,7 @@ Pochi unlock → completion → rating → wallet, plus the empty-wallet M-Pesa 
 | 8 | Waits for the driver | `/rides/:id` | Pending-payment STK waiting state, resend number, check status; then pending-driver countdown | **Partial — page is reachable by URL, but not surfaced in nav after leaving** |
 | 9 | Driver accepts | driver dashboard | Seats removed, PIN generated, traveller pushed to ride. **Matching is successful/ends here. No driver acceptance fee in the target model**; current code still charges one. | **Partial — fee model mismatch** |
 | 10 | Meets driver and reads PIN | `/rides/:id` | Traveller sees PIN and car/plate; driver enters PIN | **Closed, with a Pochi privacy leak before PIN** |
+| 10b | Post-accept safety | `/rides/:id` | If the driver cancels, marks a no-show, or the PIN window expires, the match is released, the matchmaking fee is refunded and the seats reopen. | **Closed** |
 | 11 | Pays fuel share directly | Pochi card | Number unlocked after PIN, amount shown, dial/copy action. **Fuel share is display-only and settled off-platform by design.** | **Closed — no platform settlement expected** |
 | 12 | Rides / chats | `/rides/:id` | Chat guard masks phone/Pochi numbers until PIN; live GPS token exists | **Partial — tracking link is not exposed** |
 | 13 | Ride completes | `/rides/:id` | Rider/driver geolocation reaches the destination stage; the app auto-completes idempotently at the 200 m destination geofence, with manual **Complete ride** as fallback. Receipt/impact generated. | **Closed** |

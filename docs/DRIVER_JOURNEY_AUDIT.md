@@ -54,6 +54,7 @@ the fact that production is still on demo/sandbox providers with simulated verif
 | 11 | Receives a match request | `/driver` | Pending request list plus push/SMS notification | **Closed** |
 | 12 | Accepts the request (free) | `/driver` | Target: no driver acceptance fee; seats removed, PIN generated, booking moves to `accepted`, traveller notified. **Matching is successful/ends here.** Current code still charges a driver fee. | **Partial — remove accept fee** |
 | 13 | Handshake PIN | `/rides/:id` | Driver meets the traveller and enters the 4-digit PIN; success moves the booking to `in_transit` | **Closed** |
+| 13b | Post-accept safety | `/rides/:id` | Driver can cancel an accepted match, mark the traveller no-show, or let the 20-minute PIN window expire. All paths refund the traveller and reopen the seats. | **Closed** |
 | 14 | Starts the ride | `/rides/:id` | Ride is now `in_transit`; Pochi reveal and chat are active | **Closed** |
 | 15 | Runs the ride | `/rides/:id` | Guarded chat, driver location updates, active-ride state | **Partial — live tracking link not surfaced** |
 | 16 | Ride completes | `/rides/:id` | Destination geofence auto-completes the ride once the shared GPS is within 200 m of the destination stage; receipt, CO₂ impact and two-sided rating follow. Manual **Complete ride** is a fallback. | **Closed** |
