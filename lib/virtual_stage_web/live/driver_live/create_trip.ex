@@ -245,10 +245,6 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
     assign(socket, :payment_step_timers, [])
   end
 
-  defp step_state(step, current) when current > step, do: :done
-  defp step_state(step, current) when current == step, do: :active
-  defp step_state(_step, _current), do: :pending
-
   def handle_event("update_route", params, socket) do
     origin = Map.get(params, "origin", socket.assigns.origin)
     destination = Map.get(params, "destination", socket.assigns.destination)
@@ -694,169 +690,20 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
                   </p>
                 </div>
 
-                <div
+                <PC.mpesa_progress
                   :if={@stage_payment_pending?}
-                  class="mt-4 overflow-hidden rounded-3xl bg-brand-cyan-soft ring-1 ring-brand-cyan/30"
-                  role="status"
-                  aria-live="polite"
-                >
-                  <div class="p-4">
-                    <div class="relative mx-auto grid size-20 place-items-center">
-                      <span class="absolute size-20 animate-ping rounded-full bg-brand-cyan/25"></span>
-                      <span class="relative grid size-14 place-items-center rounded-full bg-brand-cyan text-white">
-                        <.icon name="hero-device-phone-mobile" class="size-6" />
-                      </span>
-                    </div>
-
-                    <p class="mt-3 text-center font-display text-lg font-extrabold text-slate-900">
-                      Complete your M-Pesa payment
-                    </p>
-
-                    <p class="mt-1 text-center text-xs leading-relaxed text-brand-slate">
-                      Safaricom sent an STK push to <span class="font-bold text-slate-900">{@stage_phone}</span>.
-                      Enter your M-Pesa PIN to confirm the
-                      <span class="font-bold text-slate-900">KES {VirtualStageWeb.ViewModels.money(
-                        @stage_fee
-                      )}</span>
-                      stage activation fee.
-                    </p>
-
-                    <ol id="mpesa-progress" class="mt-4 space-y-2 text-left" aria-live="polite">
-                      <%= for {step, title, hint} <- [
-                        {1, "Processing", "Checkout created"},
-                        {2, "STK Push Sent To Your Phone", @stage_phone},
-                        {3, "Enter Your MPESA PIN", "Check your phone now"},
-                        {4, "Waiting Payment Confirmation", "Safaricom is confirming your payment"}
-                      ] do %>
-                        <% state = step_state(step, @payment_step) %>
-                        <li class={[
-                          "flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1 transition-all duration-500",
-                          state == :done && "bg-white/70 ring-brand-cyan/20",
-                          state == :active && "bg-white ring-brand-cyan/40",
-                          state == :pending && "bg-white/50 ring-slate-200"
-                        ]}>
-                          <span class={[
-                            "grid size-6 shrink-0 place-items-center rounded-full transition-colors duration-500",
-                            state in [:done, :active] && "bg-brand-cyan text-white",
-                            state == :pending && "bg-slate-200 text-slate-500"
-                          ]}>
-                            <%= case state do %>
-                              <% :done -> %>
-                                <.icon name="hero-check" class="size-3.5" />
-                              <% :active -> %>
-                                <span class="size-2.5 animate-pulse rounded-full bg-white"></span>
-                              <% :pending -> %>
-                                <span class="size-2 rounded-full bg-slate-300"></span>
-                            <% end %>
-                          </span>
-
-                          <span class="min-w-0">
-                            <span class={[
-                              "block text-xs font-bold transition-colors duration-500",
-                              state == :pending && "text-slate-500",
-                              state != :pending && "text-slate-900"
-                            ]}>
-                              {title}
-                            </span>
-                            <span class="block truncate text-[10px] text-slate-500">{hint}</span>
-                          </span>
-                        </li>
-                      <% end %>
-
-                      <li class={[
-                        "flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1",
-                        @payment_check_message && "bg-rose-50 ring-rose-200",
-                        !@payment_check_message && "bg-white/50 ring-slate-200"
-                      ]}>
-                        <span class={[
-                          "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full",
-                          @payment_check_message && "bg-rose-600 text-white",
-                          !@payment_check_message && "bg-slate-300 text-white"
-                        ]}>
-                          <.icon
-                            name={if @payment_check_message, do: "hero-x-mark", else: "hero-clock"}
-                            class="size-3.5"
-                          />
-                        </span>
-
-                        <span class="min-w-0">
-                          <span class={[
-                            "block text-xs font-bold",
-                            @payment_check_message && "text-rose-700",
-                            !@payment_check_message && "text-slate-500"
-                          ]}>
-                            {if @payment_check_message,
-                              do: "Payment not completed",
-                              else: "Payment Completed"}
-                          </span>
-
-                          <span
-                            :if={@payment_check_message}
-                            class="mt-0.5 block text-[10px] text-rose-600"
-                          >
-                            {@payment_check_message}
-                          </span>
-
-                          <span
-                            :if={!@payment_check_message}
-                            class="mt-0.5 block text-[10px] text-slate-500"
-                          >
-                            We'll update this page automatically
-                          </span>
-
-                          <button
-                            :if={@payment_check_message}
-                            type="button"
-                            phx-click="check_stage_payment"
-                            class="mt-1.5 rounded-full bg-rose-600 px-3 py-1 text-[10px] font-bold text-white"
-                          >
-                            Try again
-                          </button>
-                        </span>
-                      </li>
-                    </ol>
-
-                    <form
-                      id="stage-stk-resend-form"
-                      phx-submit="stage_resend_stk"
-                      phx-change="stage_phone"
-                      class="mt-3 space-y-2"
-                    >
-                      <label
-                        for="stage-stk-phone"
-                        class="block text-[11px] font-semibold text-brand-slate"
-                      >
-                        M-Pesa number for this STK push
-                      </label>
-
-                      <p class="text-[10px] text-muted">
-                        Defaults to your number - edit it if someone else is paying.
-                      </p>
-
-                      <input
-                        id="stage-stk-phone"
-                        type="tel"
-                        name="phone"
-                        value={@stage_phone}
-                        autocomplete="tel"
-                        inputmode="tel"
-                        class="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-slate focus:border-brand-cyan focus:ring-0"
-                      />
-                      <button
-                        type="submit"
-                        phx-disable-with="Sending STK..."
-                        class="min-h-11 w-full rounded-full bg-brand-cyan py-2.5 text-xs font-bold text-white"
-                      >
-                        Resend STK to this number
-                      </button>
-                    </form>
-
-                    <p class="mt-1.5 text-center text-[10px] text-muted">
-                      This page updates when Safaricom confirms the STK push.
-                    </p>
-                  </div>
-                </div>
-
+                  step={@payment_step}
+                  phone={@stage_phone}
+                  amount={@stage_fee}
+                  fee_label="stage activation fee"
+                  check_message={@payment_check_message}
+                  check_event="check_stage_payment"
+                  resend_event="stage_resend_stk"
+                  phone_change_event="stage_phone"
+                  form_id="stage-stk-resend-form"
+                  input_id="stage-stk-phone"
+                  phone_help="Defaults to your number - edit it if someone else is paying."
+                />
                 <div :if={!@stage_payment_pending?} class="mt-4 space-y-2">
                   <button
                     :if={@driver_credits > 0}
