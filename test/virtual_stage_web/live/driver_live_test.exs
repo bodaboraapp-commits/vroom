@@ -87,6 +87,7 @@ defmodule VirtualStageWeb.DriverLiveTest do
     booking: booking
   } do
     {:ok, view, _html} = live(sign_in(conn, driver), "/driver")
+    assert length(String.split(render(view), "seats open")) - 1 == 1
 
     assert has_element?(view, "a[href='/driver/trips/#{trip.id}/edit']")
     assert has_element?(view, "button", "Close stage")

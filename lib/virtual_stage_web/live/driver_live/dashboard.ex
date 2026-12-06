@@ -317,10 +317,6 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 @trip.departure_time
               )}
             </p>
-
-            <p class="mt-0.5 text-[11px] text-muted">
-              {@trip.available_seats}/{@trip.total_seats} seats open · {@trip.fuel_share_price_kes} KES/seat
-            </p>
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
@@ -339,6 +335,9 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
 
         <div class="border-t border-slate-100 px-4 pb-4 pt-3">
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span class="text-muted">
+              {@trip.available_seats}/{@trip.total_seats} seats open · {@trip.fuel_share_price_kes} KES/seat
+            </span>
             <a href={"/trip/#{@trip.id}"} class="font-semibold text-brand-cyan-deep">Share preview</a>
           </div>
 
