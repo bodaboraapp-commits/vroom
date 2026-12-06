@@ -5,12 +5,12 @@ defmodule VirtualStage.Impact do
   Turns a completed shared ride into an immutable per-booking impact receipt and
   lifetime counters on the traveler and driver:
 
-    * `segment_distance_km` â€” PostGIS `ST_Distance(pickup, dropoff)` on the
+    * `segment_distance_km` — PostGIS `ST_Distance(pickup, dropoff)` on the
       geography columns (`/1000` for km), with a Haversine fallback and a 1 km
       floor.
-    * `co2_saved_kg` â€” `distance Ã— seats_booked Ã— co2_factor_kg_per_km`, using
+    * `co2_saved_kg` — `distance × seats_booked × co2_factor_kg_per_km`, using
       `Decimal` for the database write.
-    * `humanize_impact/1` â€” cumulative kg into Kenyan-friendly metaphors
+    * `humanize_impact/1` — cumulative kg into Kenyan-friendly metaphors
       (Karura trees, litres of petrol, solo cars off the road).
 
   Nothing here mutates booking status; the atomic credit lives inside
@@ -46,7 +46,7 @@ defmodule VirtualStage.Impact do
   end
 
   @doc """
-  COâ‚‚ avoided in kg for a segment: distance Ã— seats Ã— platform factor.
+  CO₂ avoided in kg for a segment: distance × seats × platform factor.
   """
   def co2_saved_kg(distance_km, seats_booked, %Decimal{} = factor) do
     distance_km
@@ -115,11 +115,11 @@ defmodule VirtualStage.Impact do
 
   @doc """
   Pre-formatted WhatsApp Status / social share text for a completed ride.
-  Contains no PII â€” only the route, COâ‚‚, tree equivalent and app link.
+  Contains no PII — only the route, CO₂, tree equivalent and app link.
   """
   def share_text(origin, destination, co2_kg) do
     """
-    ðŸŒ± I shared a ride from #{origin} to #{destination} on Vroom and saved #{co2_label(co2_kg)} of COâ‚‚ today â€” about #{trees_label(co2_kg)} Karura tree(s) worth of clean air. ðŸš—âž¡ï¸ðŸ¤
+    🌱 I shared a ride from #{origin} to #{destination} on Vroom and saved #{co2_label(co2_kg)} of CO₂ today — about #{trees_label(co2_kg)} Karura tree(s) worth of clean air. 🚗➡️🤝
 
     Commute together. Split the fare. Help Nairobi breathe.
     https://virtualstage.co.ke

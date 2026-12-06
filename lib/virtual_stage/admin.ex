@@ -3,7 +3,7 @@ defmodule VirtualStage.Admin do
   Read-only operator queries for the admin console: dashboard activity, the
   driving/riding sides of the marketplace and third-party integration status.
 
-  Nothing here mutates data â€” pricing and settings live in `VirtualStage.Billing`.
+  Nothing here mutates data — pricing and settings live in `VirtualStage.Billing`.
   """
 
   import Ecto.Query, warn: false
@@ -199,7 +199,7 @@ defmodule VirtualStage.Admin do
       metric_tons: VirtualStage.Impact.total_tonnes(co2_kg),
       solo_cars_removed: solo_cars,
       litres_saved: VirtualStage.Impact.litres_saved(co2_kg),
-      # Fractional Karura tree equivalents (20 kg COâ‚‚ per tree) â€” keep three
+      # Fractional Karura tree equivalents (20 kg CO₂ per tree) — keep three
       # decimals so a platform starting out shows e.g. 0.196 instead of 0.
       trees_equivalent: trees,
       trees_equivalent_label: :erlang.float_to_binary(Decimal.to_float(trees), decimals: 4),
@@ -209,7 +209,7 @@ defmodule VirtualStage.Admin do
 
   @doc """
   ESG rows grouped by the verified corporate/university domain. Only aggregate
-  counters leave the platform â€” never names, phones or GPS.
+  counters leave the platform — never names, phones or GPS.
   """
   def esg_rows do
     Repo.all(
@@ -278,7 +278,7 @@ defmodule VirtualStage.Admin do
 
   @doc """
   Status of every external provider the platform talks to. Secrets are never
-  returned â€” only the provider module, its mode (live/sandbox/missing) and the
+  returned — only the provider module, its mode (live/sandbox/missing) and the
   required environment variable names.
   """
   def integration_status do

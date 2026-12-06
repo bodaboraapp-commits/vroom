@@ -1241,15 +1241,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
           </button>
 
           <p
-            :if={@payment.method == :mpesa and @payments_live?}
-            class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
-          >
-            An M-Pesa STK push will be sent to <span class="font-semibold">{@payment.phone}</span>.
-            Enter your PIN on your phone. You only pay Vroom's booking fee here -
-            the driver's fuel share is paid directly at the stage.
-          </p>
-
-          <p
             :if={@payment.method == :wallet}
             class="mt-3 text-center text-[11px] leading-relaxed text-slate-500"
           >

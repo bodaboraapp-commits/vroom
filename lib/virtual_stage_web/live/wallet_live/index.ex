@@ -344,14 +344,14 @@ defmodule VirtualStageWeb.WalletLive.Index do
             <h2 class="font-display text-base font-bold text-brand-slate">Eco-impact</h2>
 
             <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-              Ã°Å¸Å’Â± {Decimal.round(@impact.co2_saved_kg, 1)} kg COÃ¢â€šâ€š
+              🌱 {Decimal.round(@impact.co2_saved_kg, 1)} kg CO₂
             </span>
           </div>
 
           <div class="mt-3 grid grid-cols-3 gap-2">
             <div class="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-brand-cyan/15">
               <p class="text-[10px] font-semibold text-muted">
-                COÃ¢â€šâ€š saved
+                CO₂ saved
               </p>
 
               <p class="font-display text-lg font-bold tabular-nums text-brand-slate">
