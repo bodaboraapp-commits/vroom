@@ -17,7 +17,14 @@ defmodule VirtualStage.Transit do
   alias VirtualStage.{Accounts, Billing, Impact, Repo, RouteCatalog}
   alias VirtualStage.Accounts.User
   alias VirtualStage.Transit.{Booking, Review, RouteAlert, Trip, Vehicle}
-  alias VirtualStage.Workers.{ExpireBookingWorker, GenerateDisputeDossierWorker, PushNotifyWorker}
+
+  alias VirtualStage.Workers.{
+    ExpireBookingWorker,
+    GenerateDisputeDossierWorker,
+    PendingPaymentExpiryWorker,
+    PushNotifyWorker
+  }
+
   alias VirtualStage.Chat
 
   @booking_expiry_minutes 15
@@ -220,6 +227,35 @@ defmodule VirtualStage.Transit do
     Repo.all(query)
   end
 
+  @doc """
+  Lifetime carbon impact per vehicle from completed rides on the platform.
+
+  Returns a map keyed by vehicle id with `%{co2_kg: Decimal, rides: integer}`.
+  """
+  def vehicle_impact_stats(vehicle_ids) when is_list(vehicle_ids) do
+    ids = vehicle_ids |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+    if ids == [] do
+      %{}
+    else
+      Repo.all(
+        from b in Booking,
+          join: t in assoc(b, :trip),
+          where: t.vehicle_id in ^ids and b.status == :completed,
+          group_by: t.vehicle_id,
+          select: {t.vehicle_id, coalesce(sum(b.co2_saved_kg), 0), count(b.id)}
+      )
+      |> Map.new(fn {vehicle_id, co2, rides} ->
+        {vehicle_id, %{co2_kg: to_co2_decimal(co2), rides: rides}}
+      end)
+    end
+  end
+
+  defp to_co2_decimal(%Decimal{} = value), do: Decimal.round(value, 2)
+  defp to_co2_decimal(value) when is_integer(value), do: Decimal.new(value)
+  defp to_co2_decimal(value) when is_float(value), do: Decimal.from_float(value)
+  defp to_co2_decimal(_), do: Decimal.new("0.00")
+
   defp day_window(%Date{} = date) do
     start_dt = DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
     end_dt = DateTime.add(start_dt, 1, :day)
@@ -378,10 +414,15 @@ defmodule VirtualStage.Transit do
               })
               |> Repo.update!()
 
+            schedule_pending_payment_expiry(booking)
             broadcast_booking(booking.id, {:booking_payment_pending, booking})
             {:ok, {:awaiting_payment, booking, checkout}}
 
           {:error, reason} ->
+            # The seat reservation is committed before the STK call. If the
+            # checkout cannot start, release it immediately instead of leaving
+            # a ghost pending-payment booking that never reaches the driver.
+            _ = cancel_unpaid_booking(booking.id)
             {:error, {:payment_start_failed, reason}}
         end
 
@@ -511,6 +552,41 @@ defmodule VirtualStage.Transit do
       {:error, _step, reason, _changes} ->
         {:error, reason}
     end
+  end
+
+  @pending_payment_expiry_minutes 10
+
+  @doc "Cancels a booking that never received M-Pesa confirmation."
+  def cancel_unpaid_booking(booking_id) do
+    case Repo.get(Booking, booking_id) do
+      %Booking{status: :pending_payment} = booking ->
+        booking
+        |> Booking.changeset(%{status: :cancelled, expiry_job_id: nil})
+        |> Repo.update()
+        |> case do
+          {:ok, cancelled} ->
+            broadcast_booking(cancelled.id, {:booking_cancelled, cancelled})
+            {:ok, cancelled}
+
+          {:error, changeset} ->
+            {:error, changeset}
+        end
+
+      %Booking{} ->
+        {:error, :invalid_status}
+
+      nil ->
+        {:error, :not_found}
+    end
+  end
+
+  defp schedule_pending_payment_expiry(booking) do
+    scheduled_at =
+      DateTime.add(DateTime.utc_now(), @pending_payment_expiry_minutes * 60, :second)
+
+    %{"booking_id" => booking.id}
+    |> PendingPaymentExpiryWorker.new(scheduled_at: scheduled_at)
+    |> Oban.insert()
   end
 
   defp schedule_expiry(booking) do

@@ -160,15 +160,15 @@ defmodule VirtualStageWeb.PreviewComponents do
       >
         <.icon name="hero-arrow-left" class="size-5" />
       </button>
-      
+
       <div class={["min-w-0", @back && "text-center", !@back && "flex-1"]}>
         <p :if={@eyebrow} class="text-xs font-semibold tracking-[0.22em] text-white/70 uppercase">
           {@eyebrow}
         </p>
-        
+
         <h1 :if={@title} class="truncate font-display text-xl font-bold text-white">{@title}</h1>
       </div>
-      
+
       <div class={["flex shrink-0 items-center gap-2", !@back && "ml-auto"]}>
         {render_slot(@actions)}
       </div>
@@ -201,21 +201,21 @@ defmodule VirtualStageWeb.PreviewComponents do
           <span class="my-1 w-0 flex-1 border-l-2 border-dashed border-current opacity-35"></span>
           <span class="size-3.5 rounded-full bg-current"></span>
         </div>
-        
+
         <div class="min-w-0 flex-1 space-y-3">
           <div>
             <p class="text-xs font-medium tracking-wide uppercase opacity-60">Pick up</p>
-            
+
             <p class="truncate font-display text-lg font-semibold leading-tight">{@origin}</p>
           </div>
-          
+
           <div>
             <p class="text-xs font-medium tracking-wide uppercase opacity-60">Drop off</p>
-            
+
             <p class="truncate font-display text-lg font-semibold leading-tight">{@destination}</p>
           </div>
         </div>
-        
+
         <button
           :if={@swap}
           type="button"
@@ -226,7 +226,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           <.icon name="hero-arrow-path" class="size-5" />
         </button>
       </div>
-      
+
       <div
         :if={@meta}
         class={[
@@ -263,13 +263,13 @@ defmodule VirtualStageWeb.PreviewComponents do
           <span class="my-1 w-0 flex-1 border-l-2 border-dashed border-current opacity-35"></span>
           <span class="size-3.5 rounded-full bg-current"></span>
         </div>
-        
+
         <div class="min-w-0 flex-1 space-y-2.5">
           <label class="block min-w-0 cursor-pointer">
             <span class="text-[10px] font-semibold tracking-[0.16em] text-white/60 uppercase">
               Pick up
             </span>
-            
+
             <span class="relative mt-0.5 block min-w-0">
               <select
                 name="origin"
@@ -280,19 +280,19 @@ defmodule VirtualStageWeb.PreviewComponents do
                   {stage.name}
                 </option>
               </select>
-              
+
               <.icon
                 name="hero-chevron-down"
                 class="pointer-events-none absolute top-1/2 right-0 size-4 -translate-y-1/2 text-white/70"
               />
             </span>
           </label>
-          
+
           <label class="block min-w-0 cursor-pointer">
             <span class="text-[10px] font-semibold tracking-[0.16em] text-white/60 uppercase">
               Drop off
             </span>
-            
+
             <span class="relative mt-0.5 block min-w-0">
               <select
                 name="destination"
@@ -307,7 +307,7 @@ defmodule VirtualStageWeb.PreviewComponents do
                   {stage.name}
                 </option>
               </select>
-              
+
               <.icon
                 name="hero-chevron-down"
                 class="pointer-events-none absolute top-1/2 right-0 size-4 -translate-y-1/2 text-white/70"
@@ -315,7 +315,7 @@ defmodule VirtualStageWeb.PreviewComponents do
             </span>
           </label>
         </div>
-        
+
         <button
           :if={@swap}
           type="button"
@@ -326,7 +326,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           <.icon name="hero-arrow-path" class="size-5" />
         </button>
       </div>
-      
+
       <div
         :if={@meta}
         class="mt-3 flex items-center gap-2 border-t border-white/15 pt-2.5 text-xs text-white/75"
@@ -370,10 +370,10 @@ defmodule VirtualStageWeb.PreviewComponents do
     <div class={["flex items-center justify-between gap-3", @class]}>
       <div>
         <p class="text-sm font-semibold text-white">Seats</p>
-        
+
         <p class="text-xs text-white/65">How many travelling?</p>
       </div>
-      
+
       <div class="flex items-center gap-2">
         <button
           :for={n <- 1..4}
@@ -480,7 +480,12 @@ defmodule VirtualStageWeb.PreviewComponents do
     # Preview passes position: :next without depth, so normalise it to the first
     # page underneath the active card.
     depth = if assigns.depth == 0 and assigns.position == :next, do: 1, else: assigns.depth
-    assigns = assign(assigns, :depth, depth)
+
+    assigns =
+      assigns
+      |> assign(:depth, depth)
+      |> assign(:co2_saved_kg, Map.get(assigns.trip, :co2_saved_kg) || Decimal.new("0.00"))
+      |> assign(:shared_rides, Map.get(assigns.trip, :shared_rides, 0))
 
     ~H"""
     <article
@@ -508,7 +513,7 @@ defmodule VirtualStageWeb.PreviewComponents do
       >
         Match
       </div>
-      
+
       <div
         :if={@depth == 0}
         data-swipe-badge="left"
@@ -516,7 +521,7 @@ defmodule VirtualStageWeb.PreviewComponents do
       >
         Pass
       </div>
-      
+
       <header class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
           <.avatar initials={@trip.driver.initials} tone={@trip.driver.tone} size="lg" />
@@ -525,43 +530,43 @@ defmodule VirtualStageWeb.PreviewComponents do
               <h3 class="truncate font-display text-base font-bold text-brand-slate">
                 {@trip.driver.name}
               </h3>
-              
+
               <span :if={@trip.driver.verified} class="text-brand-cyan-deep" title="Verified driver">
                 <.icon name="hero-check-badge" class="size-4" />
               </span>
             </div>
-             <.rating rating={@trip.driver.rating} rides={@trip.driver.rides} />
+            <.rating rating={@trip.driver.rating} rides={@trip.driver.rides} />
           </div>
         </div>
-        
+
         <div class="flex flex-col items-end gap-1.5">
           <.match_ring percent={@trip.match} size="size-12" />
         </div>
       </header>
-       <.ai_pill text={@trip.ai_summary} class="mt-4" />
+      <.ai_pill text={@trip.ai_summary} class="mt-4" />
       <div class="mt-4 rounded-2xl bg-mist/70 px-4 py-3 ring-1 ring-slate-100">
         <div class="flex min-w-0 items-center gap-1.5">
           <p class="shrink-0 font-display text-sm font-bold text-brand-slate">
             {short_stage(@trip.origin)}
           </p>
-           <span class="text-muted">·</span>
+          <span class="text-muted">·</span>
           <p class="min-w-0 truncate font-display text-sm font-bold text-brand-slate">
             {short_stage(@trip.destination)}
           </p>
-          
+
           <span class="shrink-0 rounded-full bg-brand-cyan-soft px-2 py-0.5 text-[10px] font-bold text-brand-cyan-deep">
             {@trip.seats_left} seat{if @trip.seats_left == 1, do: "", else: "s"} open
           </span>
-          
+
           <div class="ml-auto shrink-0 text-right leading-tight">
             <p class="font-display text-sm font-bold tabular-nums text-brand-slate">
               KES {@trip.price}
             </p>
-            
+
             <p class="text-[10px] text-muted">per seat</p>
           </div>
         </div>
-        
+
         <div class="mt-2 flex items-center gap-1.5 border-t border-slate-200/70 pt-2 text-xs text-muted">
           <.icon name="hero-clock" class="size-3.5 shrink-0" />
           <span class="truncate">
@@ -569,48 +574,56 @@ defmodule VirtualStageWeb.PreviewComponents do
           </span>
         </div>
       </div>
-      
+
       <div class="mt-4 grid grid-cols-2 gap-3">
         <div class="rounded-2xl bg-mist/70 px-3 py-2.5 ring-1 ring-slate-100">
           <p class="flex items-center gap-1 text-xs font-medium text-muted">
             <.icon name="hero-car" class="size-3.5" /> Vehicle
           </p>
-          
+
           <p class="mt-0.5 truncate text-sm font-semibold text-brand-slate">
             {@trip.vehicle.make_model}
           </p>
-          
+
           <p class="truncate text-xs text-muted">{@trip.vehicle.color} · {@trip.vehicle.plate}</p>
         </div>
-        
+
         <div class="rounded-2xl bg-mist/70 px-3 py-2.5 ring-1 ring-slate-100">
           <p class="flex items-center gap-1 text-xs font-medium text-muted">
             <.icon name="hero-map-pin" class="size-3.5" /> Pickup
           </p>
-          
+
           <p class="mt-0.5 truncate text-sm font-semibold text-brand-slate">{@trip.pickup}</p>
-          
+
           <p class="truncate text-xs text-muted">{@trip.seats_left} seats left</p>
         </div>
       </div>
-      
+
       <footer class="mt-4 flex flex-wrap items-center gap-1.5">
-        <VirtualStageWeb.UiComponents.eco_pill
-          :if={Map.get(@trip.driver, :eco?, false)}
-          kg={Map.get(@trip.driver, :co2_saved_kg)}
-        />
+        <div
+          class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200"
+          title="CO₂ saved by this car on completed Vroom rides"
+        >
+          <span aria-hidden="true">🌱</span>
+          <span>{Decimal.round(@co2_saved_kg, 1)} kg CO₂</span>
+        </div>
+
+        <span class="text-[10px] text-muted">
+          from {@shared_rides} shared ride{if @shared_rides == 1, do: "", else: "s"}
+        </span>
+
         <.vibe_chip
           :if={@trip.women_only}
           label="Women only"
           class="bg-violet-50 text-violet-700 ring-violet-200"
         /> <.vibe_chip :for={vibe <- @trip.vibes} label={vibe} />
       </footer>
-      
+
       <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
         <span class="flex items-center gap-1.5 text-xs text-muted">
           <.icon name="hero-user-group" class="size-3.5" /> {@trip.seats_left} seats open
         </span>
-        
+
         <span class="text-xs font-semibold text-brand-slate">
           {@index + 1} of {@total}
         </span>
@@ -639,13 +652,13 @@ defmodule VirtualStageWeb.PreviewComponents do
       >
         <.icon name="hero-x-mark" class="size-6" />
       </button>
-      
+
       <div class="text-center">
         <p class="text-xs font-semibold text-brand-slate/70 tabular-nums">{@index + 1} / {@total}</p>
-        
+
         <p class="text-xs text-muted">Swipe or tap</p>
       </div>
-      
+
       <button
         type="button"
         phx-click={
@@ -693,7 +706,7 @@ defmodule VirtualStageWeb.PreviewComponents do
       <p class="mb-1 text-center text-xs font-semibold tracking-[0.2em] text-muted uppercase">
         Front
       </p>
-      
+
       <div class="relative">
         <svg
           viewBox="0 0 220 330"
@@ -712,7 +725,7 @@ defmodule VirtualStageWeb.PreviewComponents do
               <stop stop-color="#FFFFFF" /> <stop offset="0.55" stop-color="#F8FAFC" />
               <stop offset="1" stop-color="#EEF2F7" />
             </linearGradient>
-            
+
             <linearGradient
               id="vs-car-glass"
               x1="60"
@@ -723,7 +736,7 @@ defmodule VirtualStageWeb.PreviewComponents do
             >
               <stop stop-color="#DDF3FA" /> <stop offset="1" stop-color="#F0F9FC" />
             </linearGradient>
-            
+
             <linearGradient
               id="vs-car-seat"
               x1="40"
@@ -734,7 +747,7 @@ defmodule VirtualStageWeb.PreviewComponents do
             >
               <stop stop-color="#F1F5F9" /> <stop offset="1" stop-color="#E2E8F0" />
             </linearGradient>
-            
+
             <linearGradient
               id="vs-car-headrest"
               x1="40"
@@ -746,7 +759,7 @@ defmodule VirtualStageWeb.PreviewComponents do
               <stop stop-color="#E2E8F0" /> <stop offset="1" stop-color="#CBD5E1" />
             </linearGradient>
           </defs>
-           <ellipse cx="110" cy="320" rx="86" ry="9" fill="#0F172A" opacity="0.1" /> <%!-- wheels --%>
+          <ellipse cx="110" cy="320" rx="86" ry="9" fill="#0F172A" opacity="0.1" /> <%!-- wheels --%>
           <rect x="5" y="102" width="11" height="38" rx="5.5" fill="#1E293B" />
           <rect x="204" y="102" width="11" height="38" rx="5.5" fill="#1E293B" />
           <rect x="5" y="226" width="11" height="38" rx="5.5" fill="#1E293B" />
@@ -803,7 +816,7 @@ defmodule VirtualStageWeb.PreviewComponents do
             <line x1="14" y1="0" x2="5" y2="0" stroke="#94A3B8" stroke-width="3.2" />
             <line x1="0" y1="14" x2="0" y2="5" stroke="#94A3B8" stroke-width="3.2" />
           </g>
-           <%!-- front bucket seats --%>
+          <%!-- front bucket seats --%>
           <g>
             <rect x="45" y="86" width="30" height="15" rx="7" fill="url(#vs-car-headrest)" />
             <rect
@@ -832,7 +845,7 @@ defmodule VirtualStageWeb.PreviewComponents do
               opacity="0.35"
             />
           </g>
-          
+
           <g>
             <rect x="145" y="86" width="30" height="15" rx="7" fill="url(#vs-car-headrest)" />
             <rect
@@ -861,7 +874,7 @@ defmodule VirtualStageWeb.PreviewComponents do
               opacity="0.35"
             />
           </g>
-           <%!-- centre console --%>
+          <%!-- centre console --%>
           <rect
             x="99"
             y="100"
@@ -978,7 +991,7 @@ defmodule VirtualStageWeb.PreviewComponents do
               <circle cx="110" cy="236" r="4" fill="#FFFFFF" stroke="#CBD5E1" />
             </g>
           <% end %>
-           <%!-- door panels + rear trunk mat --%>
+          <%!-- door panels + rear trunk mat --%>
           <path
             d="M22 130C20 170 20 230 22 262"
             stroke="#E9EFF5"
@@ -992,14 +1005,14 @@ defmodule VirtualStageWeb.PreviewComponents do
             stroke-linecap="round"
           /> <rect x="52" y="294" width="116" height="14" rx="7" fill="#F1F5F9" stroke="#E2E8F0" />
         </svg>
-         <%!-- Driver sits front-right in a right-hand-drive car --%>
+        <%!-- Driver sits front-right in a right-hand-drive car --%>
         <div class="absolute z-10 flex w-12 flex-col items-center" style="left: 124px; top: 92px;">
           <span class="mb-1 rounded-full bg-callout-navy px-1.5 py-0.5 text-xs font-semibold leading-none text-white shadow-sm">
             Driver
           </span>
-           <.avatar initials={@driver.initials} tone={@driver.tone} size="md" ring />
+          <.avatar initials={@driver.initials} tone={@driver.tone} size="md" ring />
         </div>
-        
+
         <button
           :for={seat <- @seats}
           type="button"
@@ -1016,21 +1029,21 @@ defmodule VirtualStageWeb.PreviewComponents do
           >
             <.icon name="hero-plus" class="size-5" />
           </span>
-          
+
           <span
             :if={seat_state(seat, @selected, @booked, @open) == :selected}
             class="grid size-12 place-items-center rounded-full bg-brand-slate text-white ring-4 ring-brand-cyan"
           >
             <span class="font-display text-xs font-bold">{@traveler.initials}</span>
           </span>
-          
+
           <span
             :if={seat_state(seat, @selected, @booked, @open) == :booked}
             class="grid size-12 place-items-center rounded-full bg-violet-400 text-white ring-2 ring-white"
           >
             <span class="font-display text-xs font-bold">{passenger_initials(seat, @booked)}</span>
           </span>
-          
+
           <span
             :if={seat_state(seat, @selected, @booked, @open) == :closed}
             class="grid size-12 place-items-center rounded-full border-2 border-dashed border-slate-300 bg-white/80 text-slate-300"
@@ -1039,7 +1052,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           </span>
         </button>
       </div>
-      
+
       <p class="mt-1 text-center text-xs font-medium text-muted/90">
         {seat_layout_label(@layout)}
       </p>
@@ -1131,36 +1144,36 @@ defmodule VirtualStageWeb.PreviewComponents do
     ]}>
       <div class="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full bg-brand-cyan/25 blur-2xl">
       </div>
-      
+
       <div class="pointer-events-none absolute -bottom-20 -left-10 size-44 rounded-full bg-brand-cyan/10 blur-2xl">
       </div>
-      
+
       <div class="relative flex items-start justify-between">
         <div>
           <p class="flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-brand-cyan uppercase">
             <.icon name="hero-banknotes" class="size-4" /> Lipa na Pochi
           </p>
-          
+
           <p class="mt-1 text-xs text-white/60">Fuel share · paid directly to {@driver_name}</p>
         </div>
-        
+
         <span class="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-brand-cyan ring-1 ring-white/15">
           Unlocked
         </span>
       </div>
-      
+
       <div class="relative mt-4">
         <p class="text-xs text-white/60">Total fuel share</p>
-        
+
         <p class="font-display text-4xl font-bold tracking-tight tabular-nums">
           KES {format_money(@amount)}
         </p>
       </div>
-      
+
       <div class="relative mt-4 flex items-center justify-between gap-2 rounded-2xl bg-white/8 p-2 pl-3.5 ring-1 ring-white/10">
         <div class="min-w-0">
           <p class="text-xs text-white/55">Pochi number</p>
-          
+
           <p
             id={"#{@id}-value"}
             class="truncate font-display text-base font-semibold tracking-wide tabular-nums"
@@ -1168,7 +1181,7 @@ defmodule VirtualStageWeb.PreviewComponents do
             {@phone}
           </p>
         </div>
-        
+
         <button
           id={"#{@id}-copy"}
           type="button"
@@ -1179,7 +1192,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           <.icon name="hero-copy" class="size-4" /> Copy
         </button>
       </div>
-      
+
       <div class="relative mt-4 flex flex-wrap items-center gap-2">
         <a
           href="tel:*334%23"
@@ -1187,7 +1200,7 @@ defmodule VirtualStageWeb.PreviewComponents do
         >
           <.icon name="hero-phone" class="size-3.5" /> Dial *334#
         </a>
-        
+
         <span
           :if={@tracking}
           class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white ring-1 ring-white/15"
@@ -1195,7 +1208,7 @@ defmodule VirtualStageWeb.PreviewComponents do
           <.icon name="hero-map-pin" class="size-3.5" /> Live track on
         </span>
       </div>
-      
+
       <p class="relative mt-3 text-xs leading-snug text-white/50">
         Vroom never holds fuel money — this goes straight to the driver.
       </p>
@@ -1295,7 +1308,7 @@ defmodule VirtualStageWeb.PreviewComponents do
               class={if @active == screen, do: "size-5", else: "size-[18px]"}
             />
           </span>
-          
+
           <span class={[
             "pb-0.5 text-[10px] leading-none font-semibold transition-colors duration-150",
             @active == screen && "text-brand-cyan-deep",
@@ -1336,9 +1349,9 @@ defmodule VirtualStageWeb.PreviewComponents do
           {String.at(@pin, i) || "•"}
         </div>
       </div>
-      
+
       <p :if={@error} class="mb-2 text-center text-xs font-semibold text-rose-500">{@error}</p>
-      
+
       <div class="grid grid-cols-3 gap-2">
         <button
           :for={digit <- ~w(1 2 3 4 5 6 7 8 9)}
@@ -1349,7 +1362,7 @@ defmodule VirtualStageWeb.PreviewComponents do
         >
           {digit}
         </button>
-        
+
         <button
           type="button"
           phx-click="driver_pin_clear"
@@ -1357,7 +1370,7 @@ defmodule VirtualStageWeb.PreviewComponents do
         >
           Clear
         </button>
-        
+
         <button
           type="button"
           phx-click="driver_pin_digit"
@@ -1366,7 +1379,7 @@ defmodule VirtualStageWeb.PreviewComponents do
         >
           0
         </button>
-        
+
         <button
           type="button"
           phx-click="driver_pin_verify"
@@ -1400,9 +1413,9 @@ defmodule VirtualStageWeb.PreviewComponents do
         >
           <.icon name="hero-sparkles" class="size-3.5" /> AI meetup tip
         </p>
-        
+
         <p>{@text}</p>
-        
+
         <p
           :if={@at}
           class={[
@@ -1430,11 +1443,11 @@ defmodule VirtualStageWeb.PreviewComponents do
       <div class="mx-auto grid size-14 place-items-center rounded-full bg-brand-cyan-soft text-brand-cyan-deep">
         <.icon name="hero-car" class="size-7" />
       </div>
-      
+
       <h3 class="mt-4 font-display text-lg font-bold text-brand-slate">{@title}</h3>
-      
+
       <p class="mt-1 text-sm leading-snug text-muted">{@copy}</p>
-      
+
       <div class="mt-4">{render_slot(@actions)}</div>
     </div>
     """

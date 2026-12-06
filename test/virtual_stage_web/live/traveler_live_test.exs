@@ -36,10 +36,29 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert html =~ "Where are we going today"
     assert has_element?(view, "#trip-card-#{trip.id}")
     assert html =~ "Ruiru Stage"
+    # Every marketplace car card carries its real, DB-backed CO₂ footprint.
+    assert html =~ "🌱"
+    assert html =~ "0.0 kg CO₂"
 
     assert has_element?(view, "nav[data-role='traveler']")
     assert has_element?(view, "nav[data-role='traveler'] a[data-nav-screen='explore']")
     refute has_element?(view, "nav[data-role='driver']")
+  end
+
+  test "marketplace cards show real carbon saved by the car",
+       %{conn: conn, traveler: traveler, trip: trip} do
+    {:ok, {:pending_driver, booking}} =
+      VirtualStage.Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
+
+    Repo.update_all(
+      from(b in VirtualStage.Transit.Booking, where: b.id == ^booking.id),
+      set: [status: :completed, co2_saved_kg: Decimal.new("4.20")]
+    )
+
+    {:ok, _view, html} = live(sign_in(conn, traveler), "/explore")
+
+    assert html =~ "4.2 kg CO₂"
+    assert html =~ "from 1 shared ride"
   end
 
   test "matching opens the seat map and booking creates a pending driver booking",
@@ -208,24 +227,16 @@ defmodule VirtualStageWeb.TravelerLiveTest do
     assert html =~ "AI understood"
   end
 
-  test "swipe cards show the driver's eco badge once they have saved CO2", %{
+  test "swipe cards show the car's CO₂ footprint", %{
     conn: conn,
-    driver: driver,
     traveler: traveler,
     trip: trip
   } do
-    driver
-    |> Ecto.Changeset.change(%{
-      total_co2_saved_kg: Decimal.new("12.50"),
-      total_shared_rides: 4
-    })
-    |> Repo.update!()
-
     {:ok, view, html} = live(sign_in(conn, traveler), "/explore")
 
     assert has_element?(view, "#trip-card-#{trip.id}")
-    assert html =~ "kg CO₂ saved"
-    assert html =~ "12.5"
+    assert html =~ "🌱"
+    assert html =~ "0.0 kg CO₂"
   end
 
   test "the help button opens and closes the matching explainer", %{

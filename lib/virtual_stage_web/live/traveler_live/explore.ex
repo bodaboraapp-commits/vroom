@@ -41,6 +41,11 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
      |> assign(:payment, nil)
      |> assign(:topup, nil)
      |> assign(:payments_live?, Integrations.payment_configured?())
+     |> assign(
+       :payments_available?,
+       Integrations.payment_configured?() or
+         Application.get_env(:virtual_stage, :environment) == :test
+     )
      |> assign(:show_help, false)
      |> assign(:search_options_open, false)
      |> assign(:custom_seats_open, false)
@@ -208,9 +213,14 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
       {:noreply, assign(socket, :seat_error, "Pick at least one seat.")}
     else
       fee = Billing.traveler_fee(length(seats))
-
-      # M-Pesa is the default; coins and wallet remain one tap away.
-      method = :mpesa
+      # M-Pesa is the preferred rail when this deployment can complete it;
+      # otherwise fall back to a method that actually works now.
+      method =
+        cond do
+          socket.assigns.payments_available? -> :mpesa
+          user.free_traveler_credits > 0 -> :free_credit
+          true -> :wallet
+        end
 
       {:noreply,
        assign(socket, :payment, %{
@@ -297,6 +307,15 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
       }
 
       cond do
+        source == :mpesa and not socket.assigns.payments_available? ->
+          {:noreply,
+           assign(socket, :payment, %{
+             payment
+             | method: :wallet,
+               error:
+                 "M-Pesa is not configured on this deployment. Choose wallet or a Vroom coin."
+           })}
+
         source == :free_credit and socket.assigns.user.free_traveler_credits <= 0 ->
           {:noreply,
            assign(socket, :payment, %{
@@ -540,6 +559,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
       })
 
     seat_states = Transit.seats_state_for(matches)
+    vehicle_impact = Transit.vehicle_impact_stats(Enum.map(matches, & &1.vehicle_id))
 
     cards =
       Enum.map(matches, fn trip ->
@@ -548,7 +568,8 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
             pickup_name: socket.assigns.origin,
             dropoff_name: socket.assigns.destination,
             seats_needed: socket.assigns.passengers,
-            women_only: socket.assigns.women_only
+            women_only: socket.assigns.women_only,
+            impact: Map.get(vehicle_impact, trip.vehicle_id)
           })
 
         Map.merge(view, %{
@@ -1079,7 +1100,6 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                   <.icon name="hero-sparkles" class="size-5 shrink-0 text-emerald-600" />
                   <span>
                     <span class="block text-sm font-bold text-brand-slate">Vroom coins</span>
-
                     <span class="block text-[11px] text-muted">
                       {@payment.credits} coins available - no cash needed
                     </span>
@@ -1137,8 +1157,9 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                 id="payment-method-mpesa"
                 phx-click="select_payment_method"
                 phx-value-method="mpesa"
+                disabled={!@payments_available?}
                 class={[
-                  "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition",
+                  "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50",
                   @payment.method == :mpesa && "bg-brand-cyan-soft ring-brand-cyan/40",
                   @payment.method != :mpesa && "bg-white ring-slate-200 hover:bg-app-mist"
                 ]}
@@ -1150,7 +1171,7 @@ defmodule VirtualStageWeb.TravelerLive.Explore do
                     <span class="block text-[11px] text-muted">
                       {if @payments_live?,
                         do: "STK push to your phone - secure Lipa na M-Pesa",
-                        else: "M-Pesa is not configured on this demo"}
+                        else: "Not configured - use wallet or a Vroom coin"}
                     </span>
                   </span>
                 </span>

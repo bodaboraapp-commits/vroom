@@ -95,10 +95,14 @@ defmodule VirtualStageWeb.ViewModels do
     via = corridor_label(trip.origin_name, trip.destination_name)
     distance = RouteCatalog.distance_km(trip.origin_point, trip.destination_point)
 
+    impact = Map.get(opts, :impact) || %{co2_kg: Decimal.new("0.00"), rides: 0}
+
     %{
       id: trip.id,
       driver: driver,
       vehicle: vehicle,
+      co2_saved_kg: impact.co2_kg,
+      shared_rides: impact.rides,
       layout: if(length(trip.open_seat_positions) <= 3, do: :hatch, else: :sedan),
       total_seats: trip.total_seats,
       seat_note: seat_note(trip),
