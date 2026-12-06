@@ -10,13 +10,13 @@ defmodule VirtualStageWeb.AdminComponents do
   @sections [
     {:dashboard, "/admin", "hero-home", "Dashboard"},
     {:analytics, "/admin/analytics", "hero-chart-bar", "Analytics"},
-    {:reduction, "/admin/co2-reduction", "hero-leaf", "CO₂ Reduction"},
+    {:reduction, "/admin/co2-reduction", "hero-leaf", "COâ‚‚ Reduction"},
     {:routes, "/admin/routes", "hero-map", "Routes"},
     {:stages, "/admin/stages", "hero-calendar-days", "Stages"},
     {:driving, "/admin/driving", "hero-steering-wheel", "Driving"},
-    {:vehicles, "/admin/vehicles", "hero-steering-wheel", "Vehicles"},
+    {:vehicles, "/admin/vehicles", "hero-briefcase", "Vehicles"},
     {:verifications, "/admin/verifications", "hero-shield-check", "Verification"},
-    {:riding, "/admin/riding", "hero-walking", "Riding"},
+    {:riding, "/admin/riding", "hero-user-group", "Riding"},
     {:bookings, "/admin/bookings", "hero-clipboard-document-check", "Booking"},
     {:pricing, "/admin/pricing", "hero-banknotes", "Pricing"},
     {:settings, "/admin/settings", "hero-cog-6-tooth", "Setting"},
@@ -42,8 +42,7 @@ defmodule VirtualStageWeb.AdminComponents do
             "bg-white/5 text-white/60 ring-1 ring-white/10 hover:bg-white/10 hover:text-white"
         ]}
       >
-        <.icon name={icon} class="size-3.5 shrink-0" />
-        <span class="truncate">{label}</span>
+        <.icon name={icon} class="size-3.5 shrink-0" /> <span class="truncate">{label}</span>
       </a>
     </nav>
     """
@@ -65,10 +64,12 @@ defmodule VirtualStageWeb.AdminComponents do
         </span>
         Switch view
       </span>
+
       <span class="flex items-center gap-1 text-[10px] text-white/40">
         Rider / Driver <.icon name="hero-chevron-right" class="size-3" />
       </span>
     </a>
+
     <p class="mt-1.5 text-center text-[10px] text-white/35">
       Pick rider or driver on the role screen · the admin section stays available
     </p>
@@ -91,15 +92,16 @@ defmodule VirtualStageWeb.AdminComponents do
     ~H"""
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:mx-0 lg:min-h-[calc(100dvh-4rem)] lg:max-w-none lg:flex-1 lg:bg-transparent lg:p-4 xl:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
-
       <div class="rounded-b-[32px] bg-brand-slate px-6 pt-6 pb-8 text-white shadow-sm lg:hidden">
         <div class="mt-4 flex items-start justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
               {@kicker}
             </p>
+
             <h1 class="mt-1 font-display text-2xl font-extrabold">{@title}</h1>
           </div>
+
           <span class="rounded-full bg-brand-cyan/15 px-3 py-2 text-[11px] font-semibold text-brand-cyan ring-1 ring-brand-cyan/25">
             Admin
           </span>
@@ -108,10 +110,7 @@ defmodule VirtualStageWeb.AdminComponents do
         <p :if={@subtitle} class="mt-2 text-sm leading-snug text-white/70">{@subtitle}</p>
 
         <div :if={@aside != []} class="mt-4">{render_slot(@aside)}</div>
-
-        <.admin_links active={@active} />
-        <.switch_view />
-
+        <.admin_links active={@active} /> <.switch_view />
         <div class="mt-3 flex items-center justify-between text-[10px] text-white/35">
           <span>Admin console</span>
           <a href="/logout" class="font-semibold text-rose-300">Sign out</a>
@@ -138,7 +137,7 @@ defmodule VirtualStageWeb.AdminComponents do
     |> then(&Regex.replace(~r/(\d)(?=(\d{3})+(?!\d))/, &1, "\\1,"))
   end
 
-  @doc "Compact CO₂ label for admin tables (e.g. `2.7 kg`)."
+  @doc "Compact COâ‚‚ label for admin tables (e.g. `2.7 kg`)."
   def co2_label(%Decimal{} = kg), do: "#{Decimal.round(kg, 2)} kg"
   def co2_label(kg) when is_number(kg), do: "#{Float.round(kg / 1, 2)} kg"
   def co2_label(_), do: "0 kg"
@@ -195,6 +194,7 @@ defmodule VirtualStageWeb.AdminComponents do
       <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
         <.icon name="hero-magnifying-glass" class="size-4" />
       </span>
+
       <input
         type="search"
         name="query"
@@ -303,8 +303,10 @@ defmodule VirtualStageWeb.AdminComponents do
         <div class="flex items-start justify-between gap-3">
           <div>
             <h2 class="font-display text-lg font-bold text-brand-slate">{@title}</h2>
+
             <p :if={@subtitle} class="mt-0.5 text-[11px] text-muted">{@subtitle}</p>
           </div>
+
           <button
             type="button"
             phx-click="close_form"
@@ -329,6 +331,7 @@ defmodule VirtualStageWeb.AdminComponents do
   def stage_form_fields(assigns) do
     ~H"""
     <p class="text-[10px] font-bold tracking-[0.14em] text-muted uppercase">Route and driver</p>
+
     <div class="mt-2 grid gap-3 sm:grid-cols-2">
       <.input
         field={@form[:driver_id]}
@@ -359,6 +362,7 @@ defmodule VirtualStageWeb.AdminComponents do
     <p class="mt-4 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
       Schedule and seats
     </p>
+
     <div class="mt-2 grid gap-3 sm:grid-cols-2">
       <.input
         field={@form[:departure_time]}

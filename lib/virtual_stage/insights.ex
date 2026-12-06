@@ -76,7 +76,7 @@ defmodule VirtualStage.Insights do
       supply_count = Map.get(supply, {origin, destination}, 0)
 
       %{
-        name: "#{origin} â†’ #{destination}",
+        name: "#{origin} → #{destination}",
         origin: origin,
         destination: destination,
         demand: demand_count,
@@ -178,7 +178,7 @@ defmodule VirtualStage.Insights do
           ),
           kpi_metric(
             :match_completion_rate,
-            "Match â†’ completion",
+            "Match → completion",
             current.match_completion_rate,
             prev(previous, :match_completion_rate),
             :percent

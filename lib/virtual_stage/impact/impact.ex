@@ -28,7 +28,7 @@ defmodule VirtualStage.Impact do
   @petrol_kg_per_litre 2.31
 
   @doc """
-  Distance of the booked pickup â†’ dropoff segment in kilometres.
+  Distance of the booked pickup → dropoff segment in kilometres.
 
   Primary source is PostGIS on the `GEOGRAPHY` columns (metres / 1000). If the
   points are identical (distance 0) it falls back to a straight-line Haversine

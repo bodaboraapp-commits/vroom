@@ -184,7 +184,7 @@ defmodule VirtualStage.Admin do
       )
       |> Enum.map(fn row ->
         %{
-          name: "#{row.origin} â†’ #{row.destination}",
+          name: "#{row.origin} → #{row.destination}",
           origin: row.origin,
           destination: row.destination,
           co2_kg: decimal(row.co2_kg),
