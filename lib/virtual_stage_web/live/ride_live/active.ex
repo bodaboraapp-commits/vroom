@@ -820,6 +820,15 @@ defmodule VirtualStageWeb.RideLive.Active do
     ~H"""
     <div class="app-mobile-frame mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-app-mist shadow-2xl lg:grid lg:min-h-[calc(100dvh-4rem)] lg:max-w-[1440px] lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:bg-transparent lg:p-6">
       <VirtualStageWeb.UiFlash.flash_toasts flash={@flash} />
+
+      <div
+        :if={@booking.status in [:accepted, :in_transit]}
+        id="geo-share"
+        phx-hook="GeoShare"
+        data-interval-ms="10000"
+        class="hidden"
+        aria-hidden="true"
+      />
       <div class="rounded-b-[32px] bg-brand-cyan px-6 pt-6 pb-8 text-white shadow-sm lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-[28px] lg:shadow-lg">
         <div class="mt-3 flex items-start justify-between">
           <.link
