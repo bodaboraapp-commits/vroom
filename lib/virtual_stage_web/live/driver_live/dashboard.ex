@@ -242,6 +242,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         <section class="mt-6">
           <div class="flex items-center justify-between gap-3">
             <h2 class="font-display text-base font-bold text-brand-slate">Published stages</h2>
+
             <span class="rounded-full bg-app-mist px-2.5 py-1 text-[10px] font-semibold text-muted">
               {length(@active_trips)}
             </span>
@@ -276,6 +277,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
           <div :if={@completed_trips != []} class="mt-6">
             <div class="flex items-center justify-between gap-3">
               <h3 class="font-display text-sm font-bold text-brand-slate">Completed stages</h3>
+
               <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
                 {length(@completed_trips)}
               </span>
@@ -309,11 +311,12 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         <summary class="flex cursor-pointer list-none items-start justify-between gap-3 p-4 transition hover:bg-app-mist/60 [&::-webkit-details-marker]:hidden">
           <div class="min-w-0">
             <p class="truncate font-display text-sm font-bold text-brand-slate">
-              {@trip.origin_name} <span class="text-brand-cyan-deep">→</span> {@trip.destination_name}
+              {@trip.origin_name}
+              <span class="text-brand-cyan-deep">&rarr;</span> {@trip.destination_name}
             </p>
 
             <p class="mt-1 text-[11px] text-muted">
-              {VirtualStageWeb.ViewModels.date_label(@trip.departure_time)} · {VirtualStageWeb.ViewModels.time_hhmm(
+              {VirtualStageWeb.ViewModels.date_label(@trip.departure_time)} &middot; {VirtualStageWeb.ViewModels.time_hhmm(
                 @trip.departure_time
               )}
             </p>
@@ -326,6 +329,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             ]}>
               {status_label(@trip.status)}
             </span>
+
             <.icon
               name="hero-chevron-down"
               class="size-4 text-muted transition-transform group-open:rotate-180"
@@ -336,8 +340,9 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
         <div class="border-t border-slate-100 px-4 pb-4 pt-3">
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <span class="text-muted">
-              {@trip.available_seats}/{@trip.total_seats} seats open · {@trip.fuel_share_price_kes} KES/seat
+              {@trip.available_seats}/{@trip.total_seats} seats open &middot; {@trip.fuel_share_price_kes} KES/seat
             </span>
+
             <a href={"/trip/#{@trip.id}"} class="font-semibold text-brand-cyan-deep">Share preview</a>
           </div>
 
