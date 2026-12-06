@@ -1037,6 +1037,9 @@ defmodule VirtualStageWeb.RideLive.Active do
     }
   end
 
+  defp contact_locked?(:traveler, %{pin_verified_at: nil}), do: true
+  defp contact_locked?(_role, _booking), do: false
+
   defp driver_contact(%{pin_verified_at: nil}, _role), do: nil
 
   defp driver_contact(booking, :traveler)
@@ -1107,10 +1110,21 @@ defmodule VirtualStageWeb.RideLive.Active do
           <PC.status_pill label={elem(@chip, 0)} tone={elem(@chip, 1)} dot />
         </div>
 
-        <h1 class="mt-4 font-display text-2xl leading-tight font-extrabold">
-          {if @role == :driver,
-            do: "Pick up " <> @traveler_view.name,
-            else: "Your ride with " <> @driver_view.name}
+        <h1 class="mt-4 flex items-center gap-2 font-display text-2xl leading-tight font-extrabold">
+          <span class="min-w-0">
+            {if @role == :driver,
+              do: "Pick up " <> @traveler_view.name,
+              else: "Your ride with " <> @driver_view.name}
+          </span>
+
+          <span
+            :if={contact_locked?(@role, @booking)}
+            title="Contact, chat and Pochi unlock at the handshake PIN"
+            aria-label="Contact and chat locked until the handshake PIN"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/25"
+          >
+            <.icon name="hero-lock-closed" class="size-4" />
+          </span>
         </h1>
 
         <p class="mt-1 text-sm text-white/80">
@@ -1127,28 +1141,6 @@ defmodule VirtualStageWeb.RideLive.Active do
       </div>
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
-        <div
-          :if={@booking.status in [:pending_payment, :pending_driver]}
-          id="privacy-lock"
-          class="mb-4 flex items-start gap-3 rounded-3xl bg-app-mist p-4 ring-1 ring-slate-200"
-        >
-          <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-white text-brand-slate ring-1 ring-slate-200">
-            <.icon name="hero-lock-closed" class="size-5" />
-          </span>
-
-          <div class="min-w-0">
-            <p class="font-display text-sm font-bold text-brand-slate">
-              Contact and chat stay private
-            </p>
-
-            <p class="mt-1 text-[11px] leading-relaxed text-muted">
-              Phone numbers, in-app chat and the Lipa na Pochi collection number stay private
-              while you wait. Chat opens once payment and a match are confirmed; phone and Pochi
-              unlock at the handshake PIN.
-            </p>
-          </div>
-        </div>
-
         <PC.mpesa_progress
           :if={@booking.status == :pending_payment}
           step={@payment_step}
@@ -1260,8 +1252,16 @@ defmodule VirtualStageWeb.RideLive.Active do
             <div class="mt-3 flex items-center gap-3">
               <PC.avatar initials={@driver_view.initials} tone={@driver_view.tone} size="md" ring />
               <div class="min-w-0">
-                <p class="truncate font-display text-base font-bold text-brand-slate">
-                  {@driver_view.name}
+                <p class="flex items-center gap-1.5 font-display text-base font-bold text-brand-slate">
+                  <span class="truncate">{@driver_view.name}</span>
+                  <span
+                    :if={contact_locked?(@role, @booking)}
+                    title="Contact and chat unlock at the handshake PIN"
+                    aria-label="Contact and chat locked"
+                    class="shrink-0 text-brand-cyan-deep"
+                  >
+                    <.icon name="hero-lock-closed" class="size-3.5" />
+                  </span>
                 </p>
                 <PC.rating rating={@driver_view.rating} rides={@driver_view.rides} />
               </div>

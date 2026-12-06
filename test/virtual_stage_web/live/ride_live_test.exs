@@ -54,7 +54,9 @@ defmodule VirtualStageWeb.RideLiveTest do
     assert html =~ vehicle.make_model
     assert html =~ vehicle.license_plate
     assert html =~ "Booking fee received"
-    assert has_element?(view, "#privacy-lock")
+    assert has_element?(view, "span[aria-label='Contact and chat locked']")
+    refute has_element?(view, "#privacy-lock")
+    refute html =~ "Contact and chat stay private"
     refute html =~ "Ride chat"
     refute html =~ driver.pochi_phone_number
     refute html =~ "Call driver"
@@ -90,7 +92,7 @@ defmodule VirtualStageWeb.RideLiveTest do
     # The payer number is editable; this one is different from the traveler's.
     assert booking.payment_phone == "+254711000999"
 
-    {:ok, view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Complete your M-Pesa payment"
     assert html =~ "Processing"
@@ -128,7 +130,7 @@ defmodule VirtualStageWeb.RideLiveTest do
 
   test "the traveler sees the driver but contact stays locked until the PIN",
        %{conn: conn, traveler: traveler, booking: booking, driver: driver} do
-    {:ok, view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
+    {:ok, _view, html} = live(sign_in(conn, traveler), "/rides/#{booking.id}")
 
     assert html =~ "Handshake PIN"
     assert html =~ driver.full_name
@@ -175,6 +177,7 @@ defmodule VirtualStageWeb.RideLiveTest do
     html = render(traveler_view)
     assert html =~ driver.pochi_phone_number
     assert html =~ driver.phone_number
+    refute has_element?(traveler_view, "span[aria-label='Contact and chat locked']")
   end
 
   test "a wrong PIN shows remaining attempts", %{conn: conn, driver: driver, booking: booking} do
