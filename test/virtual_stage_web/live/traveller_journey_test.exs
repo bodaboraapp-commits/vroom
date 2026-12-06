@@ -181,7 +181,10 @@ defmodule VirtualStageWeb.TravellerJourneyTest do
     assert has_element?(driver_ride, "#driver-receipt")
     assert render(driver_ride) =~ "Ride receipt"
 
-    # 10. Both participants can rate each other after completion.
+    # 10. Both participants rate each other with the star control.
+    assert has_element?(driver_ride, "#rating-stars")
+    assert has_element?(traveller_view, "#rating-stars")
+
     render_click(driver_ride, "rate_star", %{"rating" => "5"})
 
     driver_ride
