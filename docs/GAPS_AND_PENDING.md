@@ -72,14 +72,15 @@ production-only.
 3. **Rider navigation proposal (pending approval):** `Stages · Rides · Account` is **PROPOSED
    and NOT shipped**; rider navigation is unchanged in this iteration. Do not start it until
    product approval.
-4. **Post-launch enhancements:** optional AI extraction from uploaded vehicle photos; notification
-   preferences and deeper route-alert management. These are not launch blockers.
+4. **Post-launch enhancements (optional):** AI extraction from uploaded vehicle photos; deeper
+   notification/route-alert controls beyond the shipped channel preferences. Not launch blockers.
 
 Closed in this cycle: driver stage fee/activation, stage edit/close/cancel/expiry, acceptance
 fee removal, rider + driver ride history/receipt indexes, live tracking link, geofence
 completion, pre-PIN contact privacy, pending-request navigation continuity, rider
 cancellation/refunds, seat holds, M-Pesa reconciliation, PIN-lock recovery, notification
-inbox, vehicle photo upload, saved M-Pesa payer number and the driver bottom navigation
+inbox, per-channel notification preferences, route-alert edit/pause/resume/cancel/delete,
+vehicle photo upload, saved M-Pesa payer number and the driver bottom navigation
 (Request · Stage · Trips · Account) with its `/driver/requests` queue, 15-minute response
 countdown and count badges.
 
