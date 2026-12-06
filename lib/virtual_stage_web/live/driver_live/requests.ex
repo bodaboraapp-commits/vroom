@@ -187,7 +187,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
               navigate="/driver/create"
               class="mt-4 inline-flex min-h-11 items-center rounded-full bg-brand-slate px-5 text-sm font-semibold text-white"
             >
-              Offer a stage
+              Enter a Stage
             </.link>
           </div>
 

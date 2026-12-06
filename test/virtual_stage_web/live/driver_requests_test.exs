@@ -220,7 +220,7 @@ defmodule VirtualStageWeb.DriverRequestsTest do
 
     {:ok, view, html} = live(sign_in(conn, driver_without_requests), "/driver/requests")
 
-    assert has_element?(view, "a[href='/driver/create']")
+    assert has_element?(view, "a[href='/driver/create']", "Enter a Stage")
     refute html =~ ~r/id="request-\d+"/
   end
 
