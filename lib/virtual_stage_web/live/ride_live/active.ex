@@ -590,6 +590,44 @@ defmodule VirtualStageWeb.RideLive.Active do
     end
   end
 
+  def handle_event("cancel_accepted", _params, socket) do
+    case VirtualStage.Transit.cancel_accepted_booking(
+           socket.assigns.user,
+           socket.assigns.booking.id
+         ) do
+      {:ok, _} ->
+        {:noreply,
+         Phoenix.LiveView.put_flash(
+           reload(socket),
+           :info,
+           "Match cancelled. The traveller was refunded and the seats were released."
+         )}
+
+      {:error, _} ->
+        {:noreply,
+         Phoenix.LiveView.put_flash(socket, :error, "Could not cancel this match.")}
+    end
+  end
+
+  def handle_event("traveller_no_show", _params, socket) do
+    case VirtualStage.Transit.traveller_no_show(
+           socket.assigns.user,
+           socket.assigns.booking.id
+         ) do
+      {:ok, _} ->
+        {:noreply,
+         Phoenix.LiveView.put_flash(
+           reload(socket),
+           :info,
+           "Traveller marked as a no-show. Their fee was refunded and the seats were released."
+         )}
+
+      {:error, _} ->
+        {:noreply,
+         Phoenix.LiveView.put_flash(socket, :error, "Could not record the no-show.")}
+    end
+  end
+
   def handle_event("complete", _params, socket) do
     case VirtualStage.Transit.complete_booking(socket.assigns.user, socket.assigns.booking.id) do
       {:ok, _} ->
@@ -1192,6 +1230,40 @@ defmodule VirtualStageWeb.RideLive.Active do
                 class="min-h-10 flex-1 rounded-full bg-brand-slate text-xs font-bold text-white"
               >
                 Verify
+              </button>
+            </div>
+          </div>
+
+          <div
+            :if={@role == :driver && @booking.status == :accepted}
+            class="mt-4 rounded-2xl bg-rose-50 p-3 ring-1 ring-rose-200"
+          >
+            <p class="text-xs font-bold text-rose-900">Post-accept safety</p>
+
+            <p class="mt-1 text-[11px] leading-relaxed text-rose-800">
+              If you cannot make it, or the traveller does not show up, release the match.
+              The traveller's matchmaking fee is refunded and the seats reopen.
+            </p>
+
+            <div class="mt-2 flex gap-2">
+              <button
+                type="button"
+                id="cancel-accepted-match"
+                phx-click="cancel_accepted"
+                data-confirm="Cancel this accepted match? The traveller's matchmaking fee will be refunded."
+                class="min-h-10 flex-1 rounded-full bg-rose-600 px-3 text-xs font-bold text-white"
+              >
+                Cancel match
+              </button>
+
+              <button
+                type="button"
+                id="traveller-no-show"
+                phx-click="traveller_no_show"
+                data-confirm="Mark the traveller as a no-show? Their matchmaking fee will be refunded."
+                class="min-h-10 flex-1 rounded-full bg-white px-3 text-xs font-bold text-rose-700 ring-1 ring-rose-300"
+              >
+                Traveller no-show
               </button>
             </div>
           </div>

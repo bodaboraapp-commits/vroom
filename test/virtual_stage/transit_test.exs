@@ -9,6 +9,7 @@ defmodule VirtualStage.TransitTest do
   alias VirtualStage.Transit.{Booking, Review, Trip}
 
   alias VirtualStage.Workers.{
+    ExpireAcceptedBookingWorker,
     ExpireBookingWorker,
     GenerateDisputeDossierWorker,
     PendingPaymentExpiryWorker
@@ -484,6 +485,62 @@ defmodule VirtualStage.TransitTest do
 
       assert :ok = perform_job(ExpireBookingWorker, %{"booking_id" => booking.id})
       assert Repo.get!(Booking, booking.id).status == :accepted
+    end
+  end
+
+  describe "D5 post-accept safety" do
+    setup context do
+      traveler =
+        Fixtures.user!(%{
+          full_name: "Refund Rider",
+          wallet_balance_kes: Decimal.new("500.00"),
+          free_traveler_credits: 0
+        })
+
+      trip = Fixtures.trip!(context.driver, context.vehicle)
+
+      {:ok, {:pending_driver, booking}} =
+        Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
+
+      {:ok, accepted} = Transit.accept_booking(context.driver, booking.id)
+
+      %{trip: trip, traveler: traveler, booking: accepted}
+    end
+
+    test "driver cancel refunds the traveller and reopens the seats", context do
+      assert_enqueued(worker: ExpireAcceptedBookingWorker)
+
+      assert {:ok, cancelled} =
+               Transit.cancel_accepted_booking(context.driver, context.booking.id)
+
+      assert cancelled.status == :cancelled
+
+      assert Decimal.equal?(
+               Repo.get!(User, context.traveler.id).wallet_balance_kes,
+               Decimal.new("500.00")
+             )
+
+      trip = Repo.get!(Trip, context.trip.id)
+      assert trip.available_seats == 3
+      assert Enum.sort(trip.open_seat_positions) == ["front_left", "rear_left", "rear_right"]
+    end
+
+    test "traveller no-show refunds the traveller and reopens the seats", context do
+      assert {:ok, cancelled} =
+               Transit.traveller_no_show(context.driver, context.booking.id)
+
+      assert cancelled.status == :cancelled
+      assert trip = Repo.get!(Trip, context.trip.id)
+      assert trip.available_seats == 3
+    end
+
+    test "accepted-booking timeout worker releases the match", context do
+      assert :ok =
+               perform_job(ExpireAcceptedBookingWorker, %{
+                 "booking_id" => context.booking.id
+               })
+
+      assert Repo.get!(Booking, context.booking.id).status == :cancelled
     end
   end
 

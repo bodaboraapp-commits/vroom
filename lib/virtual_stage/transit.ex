@@ -20,6 +20,7 @@ defmodule VirtualStage.Transit do
   alias VirtualStage.Transit.{Booking, Review, RouteAlert, Trip, Vehicle}
 
   alias VirtualStage.Workers.{
+    ExpireAcceptedBookingWorker,
     ExpireBookingWorker,
     GenerateDisputeDossierWorker,
     PendingPaymentExpiryWorker,
@@ -30,6 +31,8 @@ defmodule VirtualStage.Transit do
 
   @booking_expiry_minutes 15
   @pin_max_attempts 5
+  # A driver who accepted must verify the PIN within this window or the match is released.
+  @pin_verification_window_minutes 20
   @stage_expiry_grace_minutes 30
   # Arrival radius for automatic destination-geofence ride completion.
   @destination_geofence_m 200
@@ -1139,6 +1142,7 @@ defmodule VirtualStage.Transit do
         })
 
         Chat.post_meetup_tip(booking, trip)
+        schedule_pin_expiry(booking)
 
         {:ok, booking}
 
@@ -1157,6 +1161,17 @@ defmodule VirtualStage.Transit do
   defp generate_pin do
     pin = 1000 + rem(:crypto.bytes_to_integer(:crypto.strong_rand_bytes(4)), 9000)
     Integer.to_string(pin)
+  end
+
+  defp schedule_pin_expiry(booking) do
+    scheduled_at =
+      DateTime.add(DateTime.utc_now(), @pin_verification_window_minutes * 60, :second)
+
+    %{"booking_id" => booking.id}
+    |> ExpireAcceptedBookingWorker.new(scheduled_at: scheduled_at)
+    |> Oban.insert()
+
+    :ok
   end
 
   ## Decline / timeout / refunds
@@ -1226,6 +1241,99 @@ defmodule VirtualStage.Transit do
       {:error, _step, reason, _changes} ->
         {:error, reason}
     end
+  end
+
+  ## Post-accept safety: driver cancel / traveller no-show / PIN timeout
+
+  @doc "Driver releases an accepted match, refunding the traveller and freeing the seats."
+  def cancel_accepted_booking(%User{} = driver, booking_id) do
+    do_release_accepted(booking_id, {:driver, driver.id}, :driver_cancelled)
+  end
+
+  @doc "Driver marks the traveller as a no-show after accepting the match."
+  def traveller_no_show(%User{} = driver, booking_id) do
+    do_release_accepted(booking_id, {:driver, driver.id}, :traveller_no_show)
+  end
+
+  @doc "Oban fallback: release an accepted match whose PIN was not verified in time."
+  def expire_accepted_booking(booking_id) do
+    do_release_accepted(booking_id, :system, :pin_timeout)
+  end
+
+  defp do_release_accepted(booking_id, actor, reason) do
+    multi =
+      Ecto.Multi.new()
+      |> Ecto.Multi.run(:booking, fn repo, _ -> lock_booking(repo, booking_id) end)
+      |> Ecto.Multi.run(:trip, fn repo, %{booking: booking} ->
+        trip =
+          repo.one!(from t in Trip, where: t.id == ^booking.trip_id, lock: "FOR UPDATE")
+
+        cond do
+          actor == :system -> {:ok, trip}
+          match?({:driver, _}, actor) and trip.driver_id == elem(actor, 1) -> {:ok, trip}
+          true -> {:error, :not_authorized}
+        end
+      end)
+      |> Ecto.Multi.run(:valid_status, fn _repo, %{booking: booking} ->
+        if booking.status == :accepted, do: {:ok, :ok}, else: {:error, :invalid_status}
+      end)
+      |> Ecto.Multi.run(:refund, fn repo, %{booking: booking} ->
+        Billing.refund_traveler(repo, booking)
+      end)
+      |> Ecto.Multi.run(:seats_released, fn repo, %{booking: booking, trip: trip} ->
+        seats = Enum.uniq(trip.open_seat_positions ++ booking.selected_seats)
+
+        trip
+        |> Trip.changeset(%{
+          open_seat_positions: seats,
+          available_seats: length(seats),
+          status: :open
+        })
+        |> repo.update()
+      end)
+      |> Ecto.Multi.run(:cancelled, fn repo, %{booking: booking} ->
+        booking
+        |> Booking.changeset(%{status: :cancelled, expiry_job_id: nil})
+        |> repo.update()
+      end)
+
+    case Repo.transaction(multi) do
+      {:ok, %{cancelled: booking, refund: refund}} ->
+        cancel_expiry(booking)
+        booking = Repo.preload(booking, [:traveler, :trip], force: true)
+
+        broadcast_booking(booking.id, {:booking_cancelled, booking})
+        broadcast_driver(booking.trip.driver_id, {:booking_cancelled, booking})
+
+        enqueue_push(booking.traveler_id, %{
+          title: "Match cancelled",
+          body: release_message(reason, refund),
+          url: "/explore"
+        })
+
+        {:ok, booking}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
+    end
+  end
+
+  defp release_message(reason, refund) do
+    refund_text =
+      case refund do
+        %{refunded_to: :free_credit} -> "Your free swipe has been restored."
+        %{refunded_to: :wallet} -> "Your matchmaking fee has been refunded to your wallet."
+        _ -> "No payment was taken."
+      end
+
+    prefix =
+      case reason do
+        :driver_cancelled -> "The driver cancelled this match."
+        :traveller_no_show -> "The driver marked this match as a traveller no-show."
+        :pin_timeout -> "The meetup PIN was not verified in time."
+      end
+
+    prefix <> " " <> refund_text
   end
 
   ## PIN handshake
