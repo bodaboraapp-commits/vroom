@@ -379,14 +379,14 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   :if={trip.status == :pending_activation}
                   navigate={"/driver/trips/#{trip.id}/activate"}
                   id={"activate-stage-#{trip.id}"}
-                  class="min-h-9 rounded-full bg-amber-600 px-3 text-[11px] font-bold text-white"
+                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-amber-600 px-4 text-[11px] font-bold text-white leading-none"
                 >
                   Activate stage
                 </.link>
 
                 <.link
                   navigate={"/driver/trips/#{trip.id}/edit"}
-                  class="min-h-9 rounded-full bg-white px-3 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200"
+                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold text-brand-slate ring-1 ring-slate-200 leading-none"
                 >
                   Edit stage
                 </.link>
@@ -397,7 +397,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   phx-click="ask_stage_action"
                   phx-value-id={trip.id}
                   phx-value-action="close"
-                  class="min-h-9 rounded-full bg-white px-3 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200 leading-none"
                 >
                   Close stage
                 </button>
@@ -408,7 +408,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                   phx-click="ask_stage_action"
                   phx-value-id={trip.id}
                   phx-value-action="cancel"
-                  class="min-h-9 rounded-full bg-white px-3 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                  class="inline-flex min-h-9 items-center justify-center rounded-full bg-white px-4 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 leading-none"
                 >
                   Cancel stage
                 </button>
