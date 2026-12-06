@@ -18,7 +18,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
 
     {:ok,
      socket
-     |> assign(:page_title, "Match requests")
+     |> assign(:page_title, "Match Request")
      |> assign(:user, user)
      |> reload()
      |> schedule_tick()}
@@ -132,7 +132,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
               Driver console
             </p>
 
-            <h1 class="mt-1 font-display text-2xl leading-tight font-extrabold">Match requests</h1>
+            <h1 class="mt-1 font-display text-2xl leading-tight font-extrabold">Match Request</h1>
 
             <p class="mt-1.5 max-w-[290px] text-sm leading-snug text-brand-slate/75">
               Accept a rider to lock their seat. Matching ends the moment you accept.
