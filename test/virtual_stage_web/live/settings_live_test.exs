@@ -76,6 +76,18 @@ defmodule VirtualStageWeb.SettingsLiveTest do
     assert has_element?(rider_view, "details#settings-profile-card[open]")
   end
 
+  test "driver delete-verification-data card is collapsed by default", %{conn: conn} do
+    %{driver: driver} = Fixtures.driver!()
+
+    {:ok, view, _html} = live(sign_in(conn, driver, "driver"), "/settings")
+
+    refute has_element?(view, "details#settings-delete-data-card[open]")
+    assert has_element?(view, "details#settings-delete-data-card summary")
+
+    # The delete action stays in the DOM and expands from the summary.
+    assert has_element?(view, "#delete-verification-data")
+  end
+
   test "a driver can delete their verification data and is sent back to verification", %{
     conn: conn
   } do

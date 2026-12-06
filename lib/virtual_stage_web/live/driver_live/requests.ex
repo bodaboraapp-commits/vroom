@@ -144,7 +144,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
           </span>
         </div>
 
-        <div class="mt-5 grid grid-cols-2 gap-2">
+        <div class="mt-5 grid grid-cols-2 gap-3">
           <div class="rounded-2xl bg-white/20 px-3 py-2.5">
             <p class="text-[10px] text-brand-slate/60">Waiting now</p>
 
@@ -171,7 +171,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
 
           <div
             :if={@pending == []}
-            class="mt-3 rounded-3xl bg-app-mist p-7 text-center ring-1 ring-slate-100"
+            class="mt-4 rounded-3xl bg-app-mist p-7 text-center ring-1 ring-slate-100"
           >
             <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-white text-brand-cyan-deep">
               <.icon name="hero-bolt" class="size-6" />
@@ -191,7 +191,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
             </.link>
           </div>
 
-          <div :if={@pending != []} class="mt-3 space-y-3">
+          <div :if={@pending != []} class="mt-4 space-y-4">
             <article
               :for={booking <- @pending}
               id={"request-#{booking.id}"}
@@ -255,7 +255,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
         <section :if={@active_rides != []} class="mt-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Active trips</h2>
 
-          <div class="mt-3 space-y-2">
+          <div class="mt-4 space-y-3">
             <.link
               :for={booking <- @active_rides}
               navigate={~p"/rides/#{booking.id}"}

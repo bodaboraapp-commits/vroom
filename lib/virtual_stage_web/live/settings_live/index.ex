@@ -523,13 +523,26 @@ defmodule VirtualStageWeb.SettingsLive.Index do
           </.link>
         </section>
 
-        <section
+        <details
           :if={@role == "driver"}
-          class="mt-6 rounded-3xl border border-rose-200 bg-rose-50/60 p-4"
+          id="settings-delete-data-card"
+          class="group mt-6 rounded-3xl border border-rose-200 bg-rose-50/60 p-4"
         >
-          <h2 class="font-display text-base font-bold text-rose-900">Delete verification data</h2>
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span class="flex items-center gap-2">
+              <.icon name="hero-trash" class="size-4 text-rose-700" />
+              <h2 class="font-display text-base font-bold text-rose-900">
+                Delete verification data
+              </h2>
+            </span>
 
-          <p class="mt-1 text-xs leading-relaxed text-rose-800/80">
+            <span class="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-rose-700">
+              Tap to manage
+              <.icon name="hero-chevron-down" class="size-4 transition group-open:rotate-180" />
+            </span>
+          </summary>
+
+          <p class="mt-3 text-xs leading-relaxed text-rose-800/80">
             Removes your ID front and rear, selfie, car/plate and liveness documents, and resets
             your verified badge. Your profile and vehicle stay, but you must complete verification
             again before driving.
@@ -570,7 +583,7 @@ defmodule VirtualStageWeb.SettingsLive.Index do
               </button>
             </div>
           </div>
-        </section>
+        </details>
 
         <a
           href="/logout"

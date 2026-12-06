@@ -192,7 +192,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
           </.link>
         </div>
 
-        <div class="mt-4 grid grid-cols-3 gap-2">
+        <div class="mt-4 grid grid-cols-3 gap-3">
           <div class="rounded-2xl bg-white/15 px-3 py-2.5">
             <p class="text-xs text-white/70">Wallet</p>
 
@@ -243,12 +243,12 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
 
           <div
             :if={@pending == []}
-            class="mt-3 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
+            class="mt-4 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
           >
             No requests yet. Share your stage link on WhatsApp to fill seats.
           </div>
 
-          <div :if={@pending != []} class="mt-3 space-y-3">
+          <div :if={@pending != []} class="mt-4 space-y-4">
             <article
               :for={booking <- @pending}
               id={"request-#{booking.id}"}
@@ -309,12 +309,12 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
 
           <div
             :if={@active_rides == []}
-            class="mt-3 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
+            class="mt-4 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
           >
             Nothing on the road right now.
           </div>
 
-          <div :if={@active_rides != []} class="mt-3 space-y-2">
+          <div :if={@active_rides != []} class="mt-4 space-y-3">
             <a
               :for={booking <- @active_rides}
               href={"/rides/#{booking.id}"}
@@ -341,7 +341,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
 
           <div
             :if={@trips == []}
-            class="mt-3 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
+            class="mt-4 rounded-2xl bg-app-mist p-4 text-sm text-muted ring-1 ring-slate-100"
           >
             You have not published a virtual stage yet. <.link
               navigate="/driver/create"
@@ -349,7 +349,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
             >Create one</.link>.
           </div>
 
-          <div :if={@trips != []} class="mt-3 space-y-2">
+          <div :if={@trips != []} class="mt-4 space-y-4">
             <article :for={trip <- @trips} class="rounded-2xl bg-app-mist p-4 ring-1 ring-slate-100">
               <div class="flex items-start justify-between">
                 <div>

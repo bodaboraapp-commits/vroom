@@ -96,10 +96,10 @@ defmodule VirtualStageWeb.DriverLive.History do
       </div>
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
-        <section :if={@active_rides != []} class="mb-5">
+        <section :if={@active_rides != []} class="mb-6">
           <h2 class="font-display text-base font-bold text-brand-slate">Active trips</h2>
 
-          <div class="mt-3 space-y-2">
+          <div class="mt-4 space-y-3">
             <.link
               :for={booking <- @active_rides}
               navigate={~p"/rides/#{booking.id}"}
@@ -139,7 +139,7 @@ defmodule VirtualStageWeb.DriverLive.History do
           </.link>
         </div>
 
-        <div :if={@bookings != []} class="space-y-3">
+        <div :if={@bookings != []} class="space-y-4">
           <div
             :for={booking <- @bookings}
             class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-100"
@@ -191,7 +191,7 @@ defmodule VirtualStageWeb.DriverLive.History do
           </div>
         </div>
 
-        <p class="mt-5 rounded-2xl bg-app-mist px-4 py-3 text-[11px] leading-relaxed text-muted">
+        <p class="mt-6 rounded-2xl bg-app-mist px-4 py-3 text-[11px] leading-relaxed text-muted">
           You pay one non-refundable virtual-stage fee per published stage; accepting matches is
           free. The fuel share is paid directly to your Lipa na Pochi number and is not platform
           earnings.
