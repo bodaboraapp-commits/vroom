@@ -280,7 +280,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
             />
             <button
               type="submit"
-              phx-disable-with="Sendingâ€¦"
+              phx-disable-with="Sending..."
               class="min-h-12 w-full rounded-full bg-brand-cyan py-3 text-sm font-bold text-white shadow-md"
             >
               Lipa Na M-Pesa
@@ -297,7 +297,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
               <button
                 type="button"
                 phx-click="check_mpesa"
-                phx-disable-with="Checkingâ€¦"
+                phx-disable-with="Checking..."
                 class="min-h-11 flex-1 rounded-full bg-app-mist py-2.5 text-sm font-semibold text-brand-slate ring-1 ring-slate-200"
               >
                 Check status
@@ -342,7 +342,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
             <h2 class="font-display text-base font-bold text-brand-slate">Eco-impact</h2>
 
             <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-cyan-deep ring-1 ring-brand-cyan/20">
-              ðŸŒ± {Decimal.round(@impact.co2_saved_kg, 1)} kg COâ‚‚
+              🌱 {Decimal.round(@impact.co2_saved_kg, 1)} kg CO₂
             </span>
           </div>
 
@@ -383,7 +383,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
           <div class="mt-3">
             <div class="flex items-center justify-between text-[11px] text-muted">
               <span class="font-semibold text-brand-slate">Next Karura tree</span>
-              <span>{@impact.kg_to_next_tree} kg to go Â· {@impact.next_tree_kg} kg target</span>
+              <span>{@impact.kg_to_next_tree} kg to go - {@impact.next_tree_kg} kg target</span>
             </div>
 
             <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white ring-1 ring-brand-cyan/15">
@@ -395,7 +395,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
             </div>
 
             <p class="mt-1 text-[10px] text-muted">
-              {@impact.cars_off_road} solo car(s) removed Â· 20 kg COâ‚‚ saved = 1 Karura tree equivalent
+              {@impact.cars_off_road} solo car(s) removed - 20 kg CO₂ saved = 1 Karura tree equivalent
             </p>
           </div>
         </section>
@@ -421,7 +421,7 @@ defmodule VirtualStageWeb.WalletLive.Index do
                 </p>
 
                 <p class="text-xs text-muted">
-                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} Â· {VirtualStageWeb.ViewModels.time_hhmm(
+                  {VirtualStageWeb.ViewModels.date_label(transaction.inserted_at)} - {VirtualStageWeb.ViewModels.time_hhmm(
                     transaction.inserted_at
                   )}
                 </p>

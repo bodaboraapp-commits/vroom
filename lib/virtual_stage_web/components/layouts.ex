@@ -296,8 +296,8 @@ defmodule VirtualStageWeb.Layouts do
         <header class="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-8 backdrop-blur lg:flex">
           <div class="min-w-0">
             <p class="text-xs font-medium tracking-wide text-muted">
-              Vroom{(@current_user && @current_user.role == :admin && " Â· Admin") ||
-                " Â· Commuter app"}
+              Vroom{(@current_user && @current_user.role == :admin && " - Admin") ||
+                " - Commuter app"}
             </p>
 
             <h1 class="truncate font-display text-lg font-bold text-brand-slate">
