@@ -41,7 +41,7 @@ defmodule VirtualStageWeb.DriverHistoryTest do
     assert html =~ "Completed rides"
     assert html =~ completed.trip.origin_name
     assert has_element?(view, "a[href='/rides/#{booking.id}']", "View receipt")
-    assert has_element?(view, "a[data-nav-screen='driver_history'][href='/driver/history']")
+    assert has_element?(view, "a[data-nav-screen='trips'][href='/driver/history']")
   end
 
   test "shows an empty history state", %{conn: conn} do

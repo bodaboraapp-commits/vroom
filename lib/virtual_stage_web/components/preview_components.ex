@@ -1291,6 +1291,7 @@ defmodule VirtualStageWeb.PreviewComponents do
   attr :active, :atom, default: :home
   attr :role, :string, default: nil
   attr :ride_href, :string, default: "/ride"
+  attr :badges, :map, default: %{}
 
   def bottom_nav(assigns) do
     role = if is_atom(assigns[:role]), do: to_string(assigns[:role]), else: assigns[:role]
@@ -1308,11 +1309,10 @@ defmodule VirtualStageWeb.PreviewComponents do
 
         "driver" ->
           [
-            {:home, "hero-home", "Home"},
-            {:drive, "hero-car", "Drive"},
-            {:create, "hero-plus", "Offer"},
-            {:driver_history, "hero-clock", "History"},
-            {:wallet, "hero-wallet", "Wallet"}
+            {:requests, "hero-bolt", "Request"},
+            {:stage, "hero-calendar-days", "Stage"},
+            {:trips, "hero-car", "Trips"},
+            {:account, "hero-user-circle", "Account"}
           ]
 
         _ ->
@@ -1353,11 +1353,22 @@ defmodule VirtualStageWeb.PreviewComponents do
             />
           </span>
 
-          <span class={[
-            "pb-0.5 text-[10px] leading-none font-semibold transition-colors duration-150",
-            @active == screen && "text-brand-cyan-deep",
-            @active != screen && "text-slate-400 group-hover:text-brand-slate"
-          ]}>
+          <span
+            :if={Map.get(@badges, screen, 0) > 0}
+            class="absolute top-0 right-[18%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[8px] font-bold leading-4 text-white ring-2 ring-white"
+            aria-label={"#{Map.get(@badges, screen, 0)} pending"}
+          >
+            {Map.get(@badges, screen, 0)}
+          </span>
+
+          <span
+            data-nav-label={label}
+            class={[
+              "pb-0.5 text-[10px] leading-none font-semibold transition-colors duration-150",
+              @active == screen && "text-brand-cyan-deep",
+              @active != screen && "text-slate-400 group-hover:text-brand-slate"
+            ]}
+          >
             {label}
           </span>
         </.link>
@@ -1369,6 +1380,10 @@ defmodule VirtualStageWeb.PreviewComponents do
   defp nav_href(:ride, ride_href), do: ride_href
   defp nav_href(:home, _), do: "/explore"
   defp nav_href(:explore, _), do: "/explore"
+  defp nav_href(:requests, _), do: "/driver/requests"
+  defp nav_href(:stage, _), do: "/driver"
+  defp nav_href(:trips, _), do: "/driver/history"
+  defp nav_href(:account, _), do: "/settings"
   defp nav_href(:drive, _), do: "/driver"
   defp nav_href(:create, _), do: "/driver/create"
   defp nav_href(:wallet, _), do: "/wallet"

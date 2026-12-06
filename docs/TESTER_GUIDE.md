@@ -44,18 +44,22 @@ log). Codes expire after 5 minutes.
    **Send M-Pesa STK push** → **Simulate M-Pesa confirmation** → **Confirm seat**
    again.
 6. **Driver accepts** — in an incognito window sign in as any driver (e.g.
-   Brian `+254711000111`), choose **Driver**, open `/driver` and tap **Accept** on the
-   pending request.
+   Brian `+254711000111`) and choose **Driver**. A driver with a pending request
+   lands on the **Request** tab (`/driver/requests`); otherwise open it from the
+   bottom nav. The pending request shows a 15-minute response countdown; an
+   unanswered request expires and refunds the traveller. Tap **Accept** (free for
+   the driver, and matching is successful at this point): the driver lands on
+   `/rides/:id` to verify the handshake PIN.
 7. **Handshake** — the traveller sees the 4-digit **Handshake PIN**, the driver
-   opens the same ride from their dashboard and enters the PIN on the keypad.
-   PIN verification unlocks the driver’s **Lipa na Pochi** number for the
-   traveller. Try the in-ride chat; phone/Pochi numbers are masked until the PIN
-   is verified.
-8. **Complete & rate** — target: the rider’s GPS reaching the destination stage completes
-   the ride automatically. In the current demo, the driver taps **Complete ride**; only the
-   driver sees this control, though the backend also authorises the traveller. The traveller
-   gets the green receipt and eco-impact card, rates the ride, and can check the
-   stage-fee debit on `/wallet`.
+   opens the same ride from their dashboard or the Trips tab and enters the PIN
+   on the keypad. PIN verification unlocks the driver’s **Lipa na Pochi** number
+   for the traveller. Try the in-ride chat; phone/Pochi numbers are masked until
+   the PIN is verified.
+8. **Complete & rate** — the ride completes automatically when the rider’s shared
+   GPS reaches the destination stage (200 m geofence, idempotent). If GPS is
+   denied or in a dead zone, the driver’s **Complete ride** button is the manual
+   fallback. The traveller then gets the green receipt and eco-impact card, rates
+   the ride, and can check the stage-fee debit on `/wallet`.
 9. **Fallbacks** — on an empty corridor use **Notify me** to create a route
    alert; test notifications/push prompts from the browser separately.
 
@@ -65,13 +69,72 @@ The dev database seeds at least three open stages on every corridor for today, t
 Peter for a clean “deck → book” run, or cancel the seeded ride first if you want
 to book as Wanjiku.
 
+## Driver navigation smoke test
+
+Sign in as a driver (e.g. Brian `+254711000111`) and choose **Driver**.
+
+1. **Four tabs** — the bottom nav has exactly `Request`, `Stage`, `Trips`,
+   `Account` (singular labels, in that order) and no rider tabs. Request, Trips
+   and Account carry small count badges (pending requests, active trips,
+   setup needed).
+2. **Request** — `/driver/requests` is the match-request queue: incoming pending
+   requests (oldest first) with traveller, seat count and corridor, a live
+   seconds-left countdown from the 15-minute response window, and
+   **Accept**/**Decline**. Accepting is free, moves the booking to `accepted`,
+   generates the handshake PIN and opens `/rides/:id`; declining refunds the
+   traveller and drops the request. The page also lists **Active trips**
+   (`meetup pending` for accepted, `on the road` for in transit) linking to the
+   ride, reloads live over PubSub when a request is created, accepted, declined
+   or cancelled, and with an empty queue shows the empty state plus
+   **Offer a stage** → `/driver/create`.
+3. **Stage** — `/driver` (dashboard) and `/driver/create` highlight Stage on the
+   bottom nav; stage edit and activation (`/driver/trips/:id/edit`,
+   `/driver/trips/:id/activate`) stay in the Stage section. Stages can be
+   offered, activated, edited and closed/cancelled/expired; the dashboard also
+   surfaces current match requests and active rides.
+4. **Trips** — `/driver/history` highlights Trips and lists active trips for
+   resume (accepted = meetup pending, in transit = on the road) plus completed
+   rides, receipts, CO₂, stage-fee spend and the direct fuel-share reference.
+5. **Account** — `/settings` and `/wallet` highlight Account for a driver;
+   `/settings` hosts wallet, stage-fee history, vehicle/KYC/Pochi, preferences
+   and the rider/driver role switch.
+6. **Desktop rail** (`>= 1024px`) — Drive shows **Request**, **Stage** and
+   **Trips** (the separate Offer shortcut was removed; create a stage from the
+   Stage tab); the Account group holds Notifications, Wallet, Settings and
+   Verify identity. `/driver/requests` highlights Request, `/driver` plus the
+   stage create/edit/activate routes highlight Stage, `/driver/history`
+   highlights Trips, and `/wallet` + `/settings` highlight their Account-group
+   items. The shared `/rides/:id` ride screen does not highlight Trips yet
+   (`GAPS_AND_PENDING.md` D10).
+7. **Bell** — the header bell opens the `/notifications` inbox.
+8. **Landing & badges (shipped)** — a driver with a pending request lands on
+   Request (`/driver/requests`); otherwise on Stage (`/driver`). Readiness gates
+   (`/onboarding?role=driver`, `/driver/verify`) still run first. Request, Trips
+   and Account carry count badges on every driver screen, including `/settings`
+   and `/wallet`. Remaining non-blocking polish: the shared `/rides/:id` ride
+   screen does not highlight Trips yet (D10).
+
+Rider navigation is unchanged in this iteration: `Home · Explore · Ride ·
+History · Wallet`. The `Stages · Rides · Account` rider nav is **proposed only,
+not shipped** — do not test it as an acceptance requirement.
+
 ## Automated check
 
 ```powershell
 mix test test/virtual_stage_web/live/traveller_journey_test.exs
+mix test test/virtual_stage_web/live/driver_requests_test.exs
+mix test test/virtual_stage_web/live/driver_live_test.exs test/virtual_stage_web/live/driver_history_test.exs
 mix precommit
 ```
 
 `traveller_journey_test.exs` covers OTP → role choice → explore → seat →
 payment → top-up simulator → driver accept → PIN → chat → completion → rating
 → wallet, plus the notify-me fallback.
+
+`driver_requests_test.exs` pins the approved navigation contract: the exact
+four driver tabs and routes, the mobile active states (`/driver/requests` →
+Request, `/driver` + `/driver/create` → Stage, `/driver/history` → Trips,
+`/wallet` + `/settings` → Account), accept redirecting to `/rides/:id`, decline
+refunding the traveller, the empty-queue **Offer a stage** link, and the
+unchanged rider bottom nav. `driver_live_test.exs` and
+`driver_history_test.exs` cover the Stage dashboard and Trips history.

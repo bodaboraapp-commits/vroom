@@ -439,7 +439,12 @@ defmodule VirtualStageWeb.WalletLive.Index do
           </div>
         </section>
       </div>
-      <PC.bottom_nav active={:wallet} role={@role} />
+
+      <PC.bottom_nav
+        active={if(to_string(@role) == "driver", do: :account, else: :wallet)}
+        role={@role}
+        badges={Transit.driver_nav_badges(@user)}
+      />
     </div>
     """
   end

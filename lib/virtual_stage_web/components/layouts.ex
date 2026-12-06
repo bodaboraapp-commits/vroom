@@ -116,22 +116,22 @@ defmodule VirtualStageWeb.Layouts do
             </p>
 
             <.desktop_nav_link
+              href="/driver/requests"
+              icon="hero-bolt"
+              label="Request"
+              active={@section == :requests}
+            />
+            <.desktop_nav_link
               href="/driver"
-              icon="hero-steering-wheel"
-              label="Driver dashboard"
-              active={@section == :drive}
+              icon="hero-calendar-days"
+              label="Stage"
+              active={@section == :stage}
             />
             <.desktop_nav_link
               href="/driver/history"
-              icon="hero-clock"
-              label="Driver history"
-              active={@section == :driver_history}
-            />
-            <.desktop_nav_link
-              href="/driver/create"
-              icon="hero-plus"
-              label="Offer a stage"
-              active={@section == :create}
+              icon="hero-car"
+              label="Trips"
+              active={@section == :trips}
             />
           </div>
 
@@ -402,9 +402,12 @@ defmodule VirtualStageWeb.Layouts do
       String.contains?(title, "Find your stage") -> :explore
       String.contains?(title, "Your ride") -> :explore
       String.contains?(title, "Ride history") -> :history
-      String.contains?(title, "Driver history") -> :driver_history
-      String.contains?(title, "Driver dashboard") -> :drive
-      String.contains?(title, "Offer a stage") -> :create
+      String.contains?(title, "Driver history") -> :trips
+      String.contains?(title, "Trips") -> :trips
+      String.contains?(title, "Edit stage") -> :stage
+      String.contains?(title, "Match requests") -> :requests
+      String.contains?(title, "Driver dashboard") -> :stage
+      String.contains?(title, "Offer a stage") -> :stage
       String.contains?(title, "Notifications") -> :notifications
       String.contains?(title, "Wallet") -> :wallet
       String.contains?(title, "Settings") -> :settings

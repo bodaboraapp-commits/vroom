@@ -799,7 +799,7 @@ defmodule VirtualStageWeb.DriverLive.CreateTrip do
           </button>
         </form>
       </div>
-      <PC.bottom_nav active={:create} role={@role} />
+      <PC.bottom_nav active={:stage} role={@role} badges={Transit.driver_nav_badges(@user)} />
     </div>
     """
   end

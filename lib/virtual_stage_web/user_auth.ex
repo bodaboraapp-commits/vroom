@@ -162,6 +162,17 @@ defmodule VirtualStageWeb.UserAuth do
   # between rider, driver, admin and shared screens. This hook restores the same
   # authorization rules the old per-role live sessions enforced, using the
   # LiveView module being mounted instead of the session boundary.
+  @traveler_views [
+    VirtualStageWeb.TravelerLive.Explore
+  ]
+
+  @driver_views [
+    VirtualStageWeb.DriverLive.Dashboard,
+    VirtualStageWeb.DriverLive.CreateTrip,
+    VirtualStageWeb.DriverLive.Requests,
+    VirtualStageWeb.DriverLive.History
+  ]
+
   def on_mount(:ensure_app, _params, session, socket) do
     socket = mount_user(socket, session)
     user = socket.assigns[:current_user]
@@ -181,8 +192,7 @@ defmodule VirtualStageWeb.UserAuth do
       match?(%User{role: :admin}, user) ->
         {:cont, socket}
 
-      socket.view in [VirtualStageWeb.DriverLive.Dashboard, VirtualStageWeb.DriverLive.CreateTrip] and
-          user.kyc_status != :verified ->
+      socket.view in @driver_views and user.kyc_status != :verified ->
         {:halt,
          socket
          |> Phoenix.LiveView.put_flash(
@@ -213,15 +223,6 @@ defmodule VirtualStageWeb.UserAuth do
          |> redirect(to: RoleRouting.home_path(user, role))}
     end
   end
-
-  @traveler_views [
-    VirtualStageWeb.TravelerLive.Explore
-  ]
-
-  @driver_views [
-    VirtualStageWeb.DriverLive.Dashboard,
-    VirtualStageWeb.DriverLive.CreateTrip
-  ]
 
   defp required_role(view) do
     cond do

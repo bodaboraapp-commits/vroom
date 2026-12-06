@@ -326,7 +326,8 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
                 </p>
 
                 <p class="text-xs text-muted">
-                  {booking.trip.origin_name} -> {booking.trip.destination_name} booking.status
+                  {booking.trip.origin_name} -> {booking.trip.destination_name} - {status_label(
+                    booking.status
                   )}
                 </p>
               </div>
@@ -455,7 +456,7 @@ defmodule VirtualStageWeb.DriverLive.Dashboard do
           </div>
         </section>
       </div>
-      <PC.bottom_nav active={:drive} role={@role} />
+      <PC.bottom_nav active={:stage} role={@role} badges={Transit.driver_nav_badges(@user)} />
     </div>
     """
   end

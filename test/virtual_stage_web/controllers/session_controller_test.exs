@@ -94,6 +94,29 @@ defmodule VirtualStageWeb.SessionControllerTest do
     assert redirected_to(conn) == "/driver"
   end
 
+  test "a driver with a pending request lands on the request queue", %{conn: conn} do
+    %{driver: driver, vehicle: vehicle} = Fixtures.driver!()
+
+    traveler =
+      Fixtures.user!(%{
+        full_name: "Queue Rider",
+        vibe_tags: ["Quiet Ride"],
+        wallet_balance_kes: Decimal.new("500.00")
+      })
+
+    trip = Fixtures.trip!(driver, vehicle)
+
+    {:ok, {:pending_driver, _booking}} =
+      VirtualStage.Transit.request_booking(traveler, trip.id, Fixtures.booking_params())
+
+    conn =
+      conn
+      |> Plug.Test.init_test_session(%{"user_id" => driver.id})
+      |> get("/auth/role?role=driver")
+
+    assert redirected_to(conn) == "/driver/requests"
+  end
+
   test "an invalid role returns to the chooser", %{conn: conn} do
     user = Fixtures.user!()
 

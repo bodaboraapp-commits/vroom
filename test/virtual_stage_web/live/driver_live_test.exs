@@ -139,7 +139,12 @@ defmodule VirtualStageWeb.DriverLiveTest do
     assert has_element?(view, "#trip-form")
 
     assert has_element?(view, "nav[data-role='driver']")
-    assert has_element?(view, "nav[data-role='driver'] a[data-nav-screen='create']")
+
+    assert has_element?(
+             view,
+             "nav[data-role='driver'] a[data-nav-screen='stage'][aria-current='page']"
+           )
+
     refute has_element?(view, "nav[data-role='traveler']")
 
     # assign_async advisor arrives after the first paint

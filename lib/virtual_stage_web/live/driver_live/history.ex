@@ -15,8 +15,9 @@ defmodule VirtualStageWeb.DriverLive.History do
 
     {:ok,
      socket
-     |> assign(:page_title, "Driver history")
+     |> assign(:page_title, "Trips")
      |> assign(:user, user)
+     |> assign(:active_rides, Transit.list_bookings_for_driver(user))
      |> assign(:bookings, bookings)
      |> assign(:completed_count, length(bookings))
      |> assign(:co2_total, sum_decimal(bookings, :co2_saved_kg))
@@ -53,16 +54,16 @@ defmodule VirtualStageWeb.DriverLive.History do
         <div class="flex items-start justify-between gap-3">
           <div>
             <p class="text-xs font-semibold tracking-[0.16em] text-brand-cyan uppercase">
-              Driver history
+              Driver trips
             </p>
 
             <h1 class="mt-1 font-display text-2xl leading-tight font-extrabold">
-              Rides & receipts
+              Trips &amp; receipts
             </h1>
 
             <p class="mt-1.5 max-w-[290px] text-sm leading-snug text-white/70">
-              Completed rides, carbon impact and platform fees. Fuel share is paid directly to
-              you and is shown for reference only.
+              Active trips, completed rides, carbon impact and platform fees. Fuel share is paid
+              directly to you and is shown for reference only.
             </p>
           </div>
 
@@ -95,8 +96,32 @@ defmodule VirtualStageWeb.DriverLive.History do
       </div>
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28 lg:col-start-2 lg:row-start-1 lg:mx-auto lg:mt-0 lg:w-full lg:max-w-[860px] lg:rounded-[28px] lg:px-7 lg:pt-7 lg:shadow-lg">
+        <section :if={@active_rides != []} class="mb-5">
+          <h2 class="font-display text-base font-bold text-brand-slate">Active trips</h2>
+
+          <div class="mt-3 space-y-2">
+            <.link
+              :for={booking <- @active_rides}
+              navigate={~p"/rides/#{booking.id}"}
+              class="flex items-center justify-between gap-3 rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100"
+            >
+              <div class="min-w-0">
+                <p class="truncate text-xs font-bold text-brand-slate">
+                  {booking.traveler.full_name} · {booking.trip.origin_name} → {booking.trip.destination_name}
+                </p>
+                <p class="mt-0.5 text-[10px] text-muted">
+                  {if booking.status == :in_transit,
+                    do: "On the road · open trip",
+                    else: "Meetup pending · open trip"}
+                </p>
+              </div>
+              <.icon name="hero-arrow-right" class="size-4 shrink-0 text-brand-cyan-deep" />
+            </.link>
+          </div>
+        </section>
+
         <div
-          :if={@bookings == []}
+          :if={@bookings == [] && @active_rides == []}
           class="rounded-3xl bg-app-mist p-8 text-center ring-1 ring-slate-100"
         >
           <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-white text-brand-cyan-deep shadow-sm">
@@ -173,7 +198,7 @@ defmodule VirtualStageWeb.DriverLive.History do
         </p>
       </div>
 
-      <PC.bottom_nav active={:driver_history} role={@role} />
+      <PC.bottom_nav active={:trips} role={@role} badges={Transit.driver_nav_badges(@user)} />
     </div>
     """
   end

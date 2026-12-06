@@ -70,6 +70,7 @@ defmodule VirtualStageWeb.Router do
       live "/driver/create", DriverLive.CreateTrip, :new
       live "/driver/trips/:id/edit", DriverLive.CreateTrip, :edit
       live "/driver/trips/:id/activate", DriverLive.CreateTrip, :activate
+      live "/driver/requests", DriverLive.Requests, :index
       live "/driver/history", DriverLive.History, :index
       live "/driver", DriverLive.Dashboard, :index
       live "/driver/verify", DriverVerifyLive, :index

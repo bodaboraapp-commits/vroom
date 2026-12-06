@@ -46,7 +46,10 @@ defmodule VirtualStageWeb.RoleRouting do
         "/onboarding?role=driver"
 
       true ->
-        "/driver"
+        case Transit.pending_requests_for(user) do
+          [] -> "/driver"
+          _ -> "/driver/requests"
+        end
     end
   end
 

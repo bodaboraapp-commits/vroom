@@ -22,6 +22,8 @@ meetup.
 | Matching complete | Handshake PIN is verified (`accepted → in_transit`). |
 | Ride complete | Rider’s device geolocation matches the destination stage; receipt/impact then generated. |
 | Roadmap order | **1 → 3 → 2**: 1) real providers (Daraja, OTP, KYC), 3) driver virtual-stage fee + activation, 2) trust/safety and recovery. |
+| Driver navigation | Approved bottom navigation: **Request · Stage · Trips · Account** with count badges. A driver with a pending request lands on Request, otherwise on Stage. See `ALIGNED_REQUIREMENTS.md` section 5.1. |
+| Rider navigation | **Unchanged in this iteration** (`Home · Explore · Ride · History · Wallet`). The `Stages · Rides · Account` redesign is **proposed only, pending approval — not shipped**. |
 
 ## 1. System map
 
@@ -202,6 +204,29 @@ increment should end with `mix precommit` green and a demo path.
 - [x] OpenGraph public trip landing data
 - [x] PWA install hook, push permission flow, service worker registration
 - [ ] WhatsApp deep link campaign tracking (next growth increment)
+
+### Increment 7 — "driver navigation" (shipped in the current iteration)
+- [x] Driver bottom navigation with singular labels: **Request · Stage · Trips · Account**
+- [x] Request tab → `/driver/requests`: pending match-request queue with accept/decline and an
+      empty state that links to **Offer a stage**
+- [x] Stage tab → `/driver`: offer a stage and manage, activate, edit, close or expire stages
+- [x] Trips tab → `/driver/history`: active-trip resume plus completed history and receipts
+- [x] Account tab → `/settings`: wallet, stage-fee history, vehicle/KYC/Pochi, preferences and
+      the rider/driver role switch
+- [x] Active states and the desktop driver rail (Request, Stage, Trips; no separate Offer
+      shortcut — stage creation stays in the Stage tab)
+- [x] Desktop rail page-title→section active mapping for every driver screen (Match requests →
+      Request, Driver dashboard/Offer a stage/Edit stage → Stage, Trips/Driver history → Trips,
+      Settings/Wallet → their Account-group items)
+- [x] Header notification bell in the app chrome
+- [x] Driver nav count badges on every driver screen (Request pending count, Trips active-trip
+      count, Account setup-needed marker), including `/settings` and `/wallet`
+- [x] Requests-first driver landing (`/driver/requests` when a request is pending, otherwise
+      `/driver`, after the readiness gates)
+- [ ] Remaining non-blocking polish (`GAPS_AND_PENDING.md` D10): highlight **Trips** on the
+      shared `/rides/:id` ride screen for the driver view
+- [ ] Rider navigation proposal `Stages · Rides · Account` — **PROPOSED and pending approval,
+      not shipped**; rider navigation is unchanged in this iteration
 
 ## 4. Suggested next steps
 

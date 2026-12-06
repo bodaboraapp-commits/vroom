@@ -864,6 +864,15 @@ defmodule VirtualStage.Transit do
     end
   end
 
+  @doc "Counts used by the driver bottom navigation."
+  def driver_nav_badges(%User{} = user) do
+    %{
+      requests: length(pending_requests_for(user)),
+      trips: length(list_bookings_for_driver(user)),
+      account: if(Accounts.driver_ready?(user), do: 0, else: 1)
+    }
+  end
+
   def count_open_alerts do
     Repo.aggregate(
       from(a in RouteAlert, where: a.status == :active and a.fulfilled == false),
@@ -1300,7 +1309,7 @@ defmodule VirtualStage.Transit do
       title: "New match request",
       body:
         "#{booking.traveler.full_name} wants #{booking.seats_booked} seat(s) on your #{booking.trip.origin_name} stage",
-      url: "/driver"
+      url: "/driver/requests"
     })
 
     :ok
@@ -1835,6 +1844,14 @@ defmodule VirtualStage.Transit do
       )
 
     unless has_active, do: Repo.update(Trip.changeset(trip, %{status: :completed}))
+  end
+
+  @doc "Returns true once this participant has already rated the booking."
+  def reviewed_booking?(booking_id, user_id) do
+    Repo.exists?(
+      from r in Review,
+        where: r.booking_id == ^booking_id and r.reviewer_id == ^user_id
+    )
   end
 
   @doc """

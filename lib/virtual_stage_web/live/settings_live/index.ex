@@ -281,6 +281,58 @@ defmodule VirtualStageWeb.SettingsLive.Index do
       </div>
 
       <div class="-mt-4 flex-1 rounded-t-[32px] bg-white px-5 pt-6 pb-28">
+        <section :if={@role == "driver"} id="account-hub" class="mb-5">
+          <h2 class="font-display text-base font-bold text-brand-slate">Account</h2>
+
+          <div class="mt-2 grid grid-cols-2 gap-2">
+            <.link
+              navigate="/wallet"
+              class="rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100 transition hover:bg-white"
+            >
+              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Wallet</p>
+
+              <p class="mt-1 font-display text-lg font-bold text-brand-slate">
+                {VirtualStageWeb.ViewModels.money(@user.wallet_balance_kes)} KES
+              </p>
+
+              <p class="mt-0.5 text-[10px] text-muted">Top up and view transactions</p>
+            </.link>
+
+            <.link
+              navigate="/driver/history"
+              class="rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100 transition hover:bg-white"
+            >
+              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Trips</p>
+
+              <p class="mt-1 font-display text-lg font-bold text-brand-slate">History</p>
+
+              <p class="mt-0.5 text-[10px] text-muted">Receipts and stage fees</p>
+            </.link>
+
+            <.link
+              navigate="/notifications"
+              class="rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100 transition hover:bg-white"
+            >
+              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">Updates</p>
+
+              <p class="mt-1 font-display text-lg font-bold text-brand-slate">Notifications</p>
+
+              <p class="mt-0.5 text-[10px] text-muted">Preferences and route alerts</p>
+            </.link>
+
+            <.link
+              navigate="/auth/role?role=traveler"
+              class="rounded-2xl bg-app-mist p-3 ring-1 ring-slate-100 transition hover:bg-white"
+            >
+              <p class="text-[10px] font-semibold tracking-wide text-muted uppercase">View</p>
+
+              <p class="mt-1 font-display text-lg font-bold text-brand-slate">Rider mode</p>
+
+              <p class="mt-0.5 text-[10px] text-muted">Switch to rider view</p>
+            </.link>
+          </div>
+        </section>
+
         <section>
           <h2 class="font-display text-base font-bold text-brand-slate">Profile</h2>
 
@@ -500,7 +552,12 @@ defmodule VirtualStageWeb.SettingsLive.Index do
           Sign out
         </a>
       </div>
-      <PC.bottom_nav active={:home} role={@role} />
+
+      <PC.bottom_nav
+        active={if(to_string(@role) == "driver", do: :account, else: :home)}
+        role={@role}
+        badges={Transit.driver_nav_badges(@user)}
+      />
     </div>
     """
   end
