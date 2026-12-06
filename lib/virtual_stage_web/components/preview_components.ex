@@ -100,6 +100,49 @@ defmodule VirtualStageWeb.PreviewComponents do
     """
   end
 
+  @doc "Interactive five-star rating control."
+  attr :rating, :integer, default: 0
+  attr :interactive, :boolean, default: true
+  attr :id, :string, default: "star-rating"
+  attr :class, :any, default: nil
+
+  def star_rating(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class={["flex items-center justify-center gap-1.5", @class]}
+      role="group"
+      aria-label="Star rating"
+    >
+      <button
+        :for={star <- 1..5}
+        type="button"
+        phx-click={@interactive && "rate_star"}
+        phx-value-rating={star}
+        aria-label={"Rate #{star} out of 5 stars"}
+        aria-pressed={@rating >= star}
+        class={[
+          "flex size-11 items-center justify-center rounded-full bg-white ring-1 transition",
+          @interactive &&
+            "hover:-translate-y-0.5 hover:ring-amber-300 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan",
+          if(@rating >= star, do: "ring-amber-200", else: "ring-slate-200")
+        ]}
+      >
+        <.icon
+          name="hero-star"
+          class={[
+            "size-6 transition",
+            if(@rating >= star,
+              do: "fill-amber-400 text-amber-400",
+              else: "fill-slate-200 text-slate-300"
+            )
+          ]}
+        />
+      </button>
+    </div>
+    """
+  end
+
   @doc "Small AI footnote used across cards."
   attr :text, :string, required: true
   attr :tone, :atom, default: :soft, values: [:soft, :glass]

@@ -811,7 +811,13 @@ defmodule VirtualStageWeb.RideLive.Active do
   end
 
   def handle_event("rate_star", %{"rating" => rating}, socket) do
-    {:noreply, Phoenix.Component.assign(socket, :rating, :erlang.binary_to_integer(rating))}
+    case Integer.parse(to_string(rating)) do
+      {value, ""} when value in 1..5 ->
+        {:noreply, Phoenix.Component.assign(socket, :rating, value)}
+
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("rate", %{"comment" => comment}, socket) do
@@ -825,13 +831,16 @@ defmodule VirtualStageWeb.RideLive.Active do
                comment: comment
              }) do
           {:ok, _review} ->
+            socket =
+              socket
+              |> Phoenix.Component.assign(:rated?, true)
+              |> Phoenix.Component.assign(:submitted_rating, rating)
+              |> Phoenix.Component.assign(:submitted_comment, String.trim(comment))
+              |> Phoenix.Component.assign(:rating_error, nil)
+
             {:noreply,
              Phoenix.LiveView.put_flash(
-               Phoenix.Component.assign(
-                 Phoenix.Component.assign(socket, :rated?, true),
-                 :rating_error,
-                 nil
-               ),
+               socket,
                :info,
                "Thanks! Your rating keeps the community trustworthy."
              )}
@@ -1718,16 +1727,14 @@ defmodule VirtualStageWeb.RideLive.Active do
           </p>
 
           <form id="rating-form" phx-submit="rate" class="mt-2 space-y-3">
-            <div class="flex justify-center gap-1.5">
-              <button
-                :for={star <- 1..5}
-                type="button"
-                phx-click="rate_star"
-                phx-value-rating={star}
-                class="size-10 rounded-full bg-white text-lg text-amber-500 ring-1 ring-slate-200"
-              >
-                {star}
-              </button>
+            <div class="mt-3">
+              <PC.star_rating rating={@rating} id="rating-stars" />
+
+              <p class="mt-2 text-center text-xs text-muted">
+                {if @rating > 0,
+                  do: "#{@rating} of 5 stars selected",
+                  else: "Tap a star to rate"}
+              </p>
             </div>
 
             <input
@@ -1740,11 +1747,36 @@ defmodule VirtualStageWeb.RideLive.Active do
 
             <button
               type="submit"
-              class="min-h-11 w-full rounded-full bg-brand-slate py-2.5 text-sm font-semibold text-white"
+              disabled={@rating == 0}
+              class={[
+                "min-h-11 w-full rounded-full py-2.5 text-sm font-semibold text-white transition",
+                if(@rating == 0,
+                  do: "cursor-not-allowed bg-slate-300",
+                  else: "bg-brand-slate active:scale-[0.99]"
+                )
+              ]}
             >
               Submit rating
             </button>
           </form>
+        </div>
+
+        <div
+          :if={@booking.status == :completed && @rated?}
+          class="mt-4 rounded-3xl bg-emerald-50 p-4 ring-1 ring-emerald-200"
+        >
+          <p class="font-display text-sm font-bold text-emerald-900">Thanks for your rating!</p>
+
+          <PC.star_rating
+            rating={@submitted_rating || 0}
+            interactive={false}
+            id="submitted-rating"
+            class="mt-3"
+          />
+
+          <p :if={@submitted_comment not in [nil, ""]} class="mt-2 text-center text-xs text-emerald-800">
+            {@submitted_comment}
+          </p>
         </div>
 
         <div :if={@booking.status in [:accepted, :in_transit, :completed]} class="mt-6">
