@@ -177,7 +177,7 @@ defmodule VirtualStageWeb.DriverLive.Requests do
               <.icon name="hero-bolt" class="size-6" />
             </span>
 
-            <p class="mt-3 font-display text-sm font-bold text-brand-slate">No requests right now</p>
+            <p class="mt-3 font-display text-sm font-bold text-brand-slate">No Match right now</p>
 
             <p class="mt-1 text-xs leading-relaxed text-muted">
               Publish a stage so riders can request seats on your route.
